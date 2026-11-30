@@ -36,7 +36,10 @@ ASSESS_SYSTEM = (
     "Give action IDs, task/hypothesis IDs, question, rationale and depends_on ([] if independent). "
     "Use listed tools/schema; omit default scope. get_event_details may bind evidence_from a dependency. "
     "For a strategic change, use replan_reason and replan_evidence_ids with a terminal proposal; otherwise omit them. "
-    "Use task progress; avoid repeating unchanged queries. Keep each text under 12 words where possible."
+    "Prioritize direct tests of the detector claim, not unrelated context. Detector alerts are claims, not independent proof. "
+    "Use task progress and last_rejected_decision; never repeat the same validation error. "
+    "Action IDs A1-A3; dependencies refer only to actions in THIS batch, and only when expanding evidence. "
+    "Copy exact allowed evidence IDs. Keep each text under 12 words where possible."
 )
 
 
@@ -48,13 +51,25 @@ def _json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def _format(task, tools, *, assess=False):
+def _format(task, tools, *, assess=False, visible_refs=()):
     schema = transport_schema(AssessedTaskDecision if assess else TaskDecision)
     if assess:
         defs = schema["$defs"]
         defs["TaskAssessment"]["properties"]["task_id"]["const"] = task["id"]
         defs["FindingAssessment"]["properties"]["hypothesis_ids"]["items"]["enum"] = task["hypotheses"]
         defs["HypothesisAssessment"]["properties"]["hypothesis_id"]["enum"] = task["hypotheses"]
+        refs = sorted(set(visible_refs))
+        fields = [("FindingAssessment", "evidence_ids"), ("HypothesisAssessment", "supporting"),
+                  ("HypothesisAssessment", "refuting"), ("TaskAssessment", "completion_evidence_ids"),
+                  ("TaskAssessment", "replan_evidence_ids")]
+        for definition, name in fields:
+            spec = defs[definition]["properties"][name]
+            if refs:
+                spec["items"]["enum"] = refs
+            else:
+                spec["maxItems"] = 0
+        if not refs:
+            defs["TaskAssessment"]["properties"]["findings"]["maxItems"] = 0
     entry = schema["$defs"]["TaskAction"]
     props = entry["properties"]
     props["task_id"]["const"] = task["id"]
@@ -75,6 +90,11 @@ def _format(task, tools, *, assess=False):
                     option.pop(key, None)
         fields["tool"]["const"] = name
         fields["arguments"] = params
+        if assess:
+            fields["id"]["enum"] = ["A1", "A2", "A3"]
+            fields["depends_on"]["items"]["enum"] = ["A1", "A2", "A3"]
+            if name != "get_event_details":
+                fields["depends_on"]["maxItems"] = 0
         allowed.append(variant)
     actions = schema["properties"]["actions"]
     if allowed:
@@ -118,6 +138,17 @@ class AdaptiveInvestigator:
             # Preserve criteria and question; the objective often repeats them.
             payload.pop("objective", None)
             progress = projection or {}
+            # Batch failures have no actions, so they do not appear in recent_actions.
+            with self.audit.connect() as db:
+                previous = db.execute("""SELECT result FROM calls WHERE incident_id=? AND kind='task_batch'
+                    AND state='completed' AND json_extract(args,'$.plan_version')=?
+                    AND json_extract(args,'$.task_id')=? ORDER BY started DESC,id DESC LIMIT 1""",
+                    (plan["incident_id"], plan["plan_version"], task["id"])).fetchone()
+            if previous:
+                failure = json.loads(previous[0])
+                if failure.get("error"):
+                    detail = failure.get("detail") or failure.get("validation_errors") or failure["error"]
+                    payload["last_rejected_decision"] = {"error": failure["error"], "detail": str(detail)[:125]}
             recent = []
             for action in progress.get("recent_actions", [])[:3]:
                 item = {"tool": action.get("tool"), "status": action.get("status"),
@@ -222,7 +253,8 @@ class AdaptiveInvestigator:
                         model_metrics["calls"] = 1
                         started = time.monotonic()
                         try:
-                            return self.client(messages, schema=_format(task, tools, assess=assess), timeout=timeout)
+                            refs = [e["evidence_id"] for e in view.get("evidence", []) if e["kind"] in FACT_KINDS]
+                            return self.client(messages, schema=_format(task, tools, assess=assess, visible_refs=refs), timeout=timeout)
                         finally:
                             model_metrics["seconds"] = round(time.monotonic() - started, 6)
 

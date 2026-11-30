@@ -1,5 +1,6 @@
 """Conditional, bounded AI PlanPatch; existing plan/task/audit tables remain authoritative."""
 import json
+from copy import deepcopy
 import time
 from uuid import uuid4
 
@@ -22,7 +23,9 @@ SYSTEM = (
     "Keep completed/inconclusive tasks unchanged. New IDs must be distinct; keep dependencies valid. "
     "Use resolves only for a replacement task covering the same gap, hypotheses and unmet criteria of an inconclusive task. "
     "Add hypotheses/gaps only if necessary, with visible factual origins. Guidance is not evidence. "
-    "Use granted sources and short strings. Do not repeat exhausted tasks. Empty data does not establish safety."
+    "Use granted sources and short strings. Do not repeat exhausted tasks. Empty data does not establish safety. "
+    "Prefer unblocking an existing pending/blocked direct-verification task. Do not add an unnecessary dependency. "
+    "Use only editable_task_ids for update/remove, new_task_ids for add, and allowed_origins for origins."
 )
 
 
@@ -253,6 +256,31 @@ class ConditionalReplanner:
                 shown = {"alert", *(e["evidence_id"] for e in packet["evidence"] if e["kind"] in FACT_KINDS)}
                 messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": encode(packet)}]
                 schema = transport_schema(PlanPatch)
+                # Constrain the model's transport grammar using the same permissions as _apply.
+                editable = sorted(t["id"] for t in plan["tasks"] if t["status"] in {"pending", "blocked"})
+                with self.audit.connect() as db:
+                    historical = {r[0] for r in db.execute("SELECT DISTINCT task_id FROM investigation_tasks WHERE incident_id=?", (self.incident_id,))}
+                new_ids = [f"T{i}" for i in range(1, 17) if f"T{i}" not in historical][:2]
+                origins = sorted(shown | {h["id"] for h in plan["triage"]["hypotheses"]} | {g["id"] for g in plan["triage"]["gaps"]})
+                props = schema["properties"]
+                task_schema = schema["$defs"]["InvestigationTask"]
+                for field, ids in (("add", new_ids), ("update", editable)):
+                    if not ids:
+                        props[field]["maxItems"] = 0
+                        continue
+                    spec = deepcopy(task_schema)
+                    spec["properties"]["id"]["enum"] = ids
+                    spec["properties"]["candidate_sources"]["items"]["enum"] = sorted(packet["sources"])
+                    # New hypotheses/gaps can be proposed by the model; validator checks their IDs.
+                    if field == "update":
+                        spec["properties"]["origins"]["items"]["enum"] = sorted(set(origins) | {ref for t in plan["tasks"] if t["id"] in editable for ref in t["origins"]})
+                    props[field]["items"] = spec
+                if editable:
+                    props["remove"]["items"]["enum"] = editable
+                else:
+                    props["remove"]["maxItems"] = 0
+                packet.update(editable_task_ids=editable, new_task_ids=new_ids, allowed_origins=origins)
+                messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": encode(packet)}]
                 budget = self.gate.budget()
                 if self.gate._stop(budget):
                     raise WorkflowError(self.gate._stop(budget), "Insufficient resources for replan")

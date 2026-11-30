@@ -58,8 +58,8 @@ class InvestigationPlanning:
             sources = self.inputs.planning_sources()
             eligible = {name for name in eligible if name == "search_knowledge" or
                         sources.get(registry[name]["source"]) in {"observed", "retained_alert"}}
-        triage_prompt = TRIAGE_PROMPT + (" Use at most one preliminary read only if needed to plan. Keep text short." if lean else "")
-        plan_prompt = PLAN_PROMPT + (" Prefer 1-2 tasks; use 3 only for distinct necessary questions. Use brief non-redundant phrases. Preliminary reads are context, not proof. Prioritize available sources that directly test hypotheses." if lean else "")
+        triage_prompt = TRIAGE_PROMPT + (" Detector claims are not independent observations. Identify the central claim and plausible alternatives. Ask only specific, testable questions about it. Return queries: []." if lean else "")
+        plan_prompt = PLAN_PROMPT + (" Use 1-2 independent tasks, dependencies: []. First/high priority must directly verify the triggering observation using the most specific available source capability. Contextual activity is secondary and needs a concrete link. Criteria must permit confirmation OR disconfirmation; never require malicious evidence. Keep text short." if lean else "")
         deadline = started + limits.seconds
         max_calls = min(limits.model_calls, 4)
         attempts = 0
@@ -140,6 +140,8 @@ class InvestigationPlanning:
             definitions["InitialHypothesis"]["properties"]["origins"]["items"]["enum"] = sorted(refs_shown)
             queries = schema["properties"]["queries"]
             queries["maxItems"] = read_limit
+            if lean:
+                schema["properties"]["gaps"]["maxItems"] = 2
             log_reads = sorted(allowed - {"search_knowledge"})
             if read_limit:
                 variants = []
@@ -152,6 +154,8 @@ class InvestigationPlanning:
 
             def validate(result):
                 validate_triage(result, refs_shown, allowed)
+                if lean and len(result.gaps) > 2:
+                    raise ValueError("Use at most two specific knowledge gaps")
                 if len(result.queries) > read_limit:
                     raise ValueError("Too many preliminary reads")
 
@@ -162,7 +166,7 @@ class InvestigationPlanning:
             available = self.inputs.incident_context()["remaining_calls"]
             if available["model"] is not None:
                 max_calls = min(max_calls, available["model"])
-            read_limit = min(1 if lean else 2, available["tool"] if available["tool"] is not None else limits.tool_calls)
+            read_limit = 0 if lean else min(2, available["tool"] if available["tool"] is not None else limits.tool_calls)
             if max_calls < (2 if lean else 3) or not read_limit:
                 eligible.clear()
             triage_result, triage_view = triage(eligible, read_limit if eligible else 0)
@@ -211,6 +215,9 @@ class InvestigationPlanning:
             factual_refs = _factual_refs(plan_view)
             schema = transport_schema(InvestigationPlan)
             task_schema = schema["$defs"]["InvestigationTask"]["properties"]
+            if lean:
+                schema["properties"]["tasks"]["maxItems"] = 2
+                task_schema["dependencies"]["maxItems"] = 0
             hypotheses = {h.id for h in triage_result.hypotheses}
             gaps = {gap.id for gap in triage_result.gaps}
             task_schema["gap"]["enum"] = sorted(gaps)
@@ -222,6 +229,8 @@ class InvestigationPlanning:
                 task_schema["candidate_sources"]["maxItems"] = 0
             def admit(proposal):
                 nonlocal accepted
+                if lean and (len(proposal.tasks) > 2 or any(t.dependencies for t in proposal.tasks)):
+                    raise ValueError("Initial lean plan must contain one or two independent tasks; dependencies: []")
                 if queue is not None:
                     accepted = queue.submit(proposal, triage_result, factual_refs, expected_version=expected_version)
                     return
