@@ -118,6 +118,7 @@ class InvestigationGraph:
         self.store,self.audit=event_store,audit
         self.checkpoint_path=str(checkpoint_path or Path(audit.path).with_name('soc_checkpoints.sqlite3'))
         self.model=model
+        self.explicit_limits=limits
         self.default_limits=limits or Limits.configured()
         self.client=client or chat_messages
         self.retrieve=retrieve
@@ -631,8 +632,22 @@ class InvestigationGraph:
         from wazuh_integration.mapper import is_security_alert
         if not is_security_alert(alert):
             raise WorkflowError('not_security_alert','Ordinary logs cannot launch an investigation')
+        # Retain the V1 entry point and protect existing running checkpoint layouts.
+        engine=os.getenv('SOC_AI_INVESTIGATION_ENGINE','legacy').strip().lower()
+        if engine not in {'legacy','adaptive_v2'}:
+            raise ValueError('Unknown SOC_AI_INVESTIGATION_ENGINE')
+        previous=self.audit.current(alert['id'])
+        if previous and previous['status']=='running':
+            engine=previous['summary'].get('investigation_engine','legacy')
+        if engine=='adaptive_v2':
+            from agents.investigation_workflow_v2 import AdaptiveWorkflow
+            return AdaptiveWorkflow(self.store,self.audit,checkpoint_path=self.checkpoint_path,
+                model=self.model,limits=self.explicit_limits,client=self.client,retrieve=self.retrieve,
+                on_progress=self.on_progress).run_alert(alert,force_new=force_new)
         with self.audit.lease(alert['id'],315360000 if self.default_limits.progress_mode else self.default_limits.seconds):
             previous=self.audit.current(alert['id'])
+            if previous and previous['status']=='running' and previous['summary'].get('investigation_engine')=='adaptive_v2':
+                raise WorkflowError('engine_mismatch','An adaptive V2 investigation already owns this alert')
             if previous and previous['status']=='completed' and not force_new:
                 return previous['report']
             self.run=previous if previous and previous['status']=='running' else self.audit.create(alert['id'],self.default_limits.model_dump())
