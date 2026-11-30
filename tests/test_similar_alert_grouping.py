@@ -22,6 +22,76 @@ def dns_alert(number, *, seconds=0, agent='001', manager='soc-manager', rule='10
     return map_wazuh_alert(raw)
 
 
+def rootcheck_alert(number, *, seconds=0, full_log="Process '1234' hidden from /proc.", rule_id='521'):
+    when=datetime(2026,11,18,10,0,tzinfo=timezone.utc)+timedelta(seconds=seconds)
+    return map_wazuh_alert({
+        'id': str(number), 'timestamp': when.isoformat(),
+        'agent': {'id': '001', 'name': 'endpoint'}, 'manager': {'name': 'soc-manager'},
+        'rule': {'id': rule_id, 'level': 11, 'description': 'Possible kernel level rootkit',
+                 'groups': ['ossec', 'rootcheck']},
+        'location': 'rootcheck', 'full_log': full_log,
+        'data': {'srcip': '192.0.2.10', 'dstip': '192.0.2.20'},
+    })
+
+
+def test_rule_521_alerts_with_identical_logs_are_not_grouped(tmp_path):
+    store=EventStore(tmp_path/'events.db')
+    first=rootcheck_alert(1)
+    second=rootcheck_alert(2)
+    for alert in (first,second):
+        saved,duplicate=store.accept(alert,True)
+        assert not duplicate and saved['ai_status']=='queued'
+        assert 'ai_group' not in saved and saved['raw_event']==alert['raw_event']
+    assert store.queue_stats()=={'queued':2}
+
+    running=store.claim()
+    late=rootcheck_alert(3,seconds=1)
+    assert store.accept(late,True)[0]['ai_status']=='queued'
+    assert store.queue_stats()=={'queued':2,'running':1}
+    assert store.finish(running)
+    after=rootcheck_alert(4,seconds=2)
+    assert store.accept(after,True)[0]['ai_status']=='queued'
+    assert store.queue_stats()=={'completed':1,'queued':3}
+    assert all('ai_group' not in store.get(item['id']) for item in (first,second,late,after))
+
+
+def test_rule_521_exact_source_id_replay_remains_idempotent(tmp_path):
+    store=EventStore(tmp_path/'events.db')
+    first=rootcheck_alert(1)
+    assert store.accept(first,True)[1] is False
+    assert store.accept(rootcheck_alert(1),True)[1] is True
+    assert store.queue_stats()=={'queued':1}
+
+
+def test_other_rootcheck_rule_still_groups_identical_source_logs(tmp_path):
+    store=EventStore(tmp_path/'events.db')
+    first=rootcheck_alert(1,rule_id='5132')
+    second=rootcheck_alert(2,rule_id='5132')
+    store.accept(first,True)
+    saved,_=store.accept(second,True)
+    assert saved['ai_status']=='skipped'
+    assert saved['ai_group']['representative_alert_id']==first['id']
+
+
+def test_old_grouped_rule_521_can_be_investigated_separately(tmp_path):
+    store=EventStore(tmp_path/'events.db')
+    first=rootcheck_alert(1)
+    old_grouped=rootcheck_alert(2)
+    store.accept(first,True)
+    store.accept(old_grouped,True)
+    with store.connect() as db:
+        saved=store.get(old_grouped['id'])
+        saved['ai_status']='skipped'
+        saved['ai_group']={'representative_alert_id':first['id'], 'policy':'exact_source_event'}
+        db.execute('UPDATE events SET payload=? WHERE id=?',(json.dumps(saved),old_grouped['id']))
+        db.execute("UPDATE ai_jobs SET state='skipped' WHERE event_id=?",(old_grouped['id'],))
+    assert store.retry(old_grouped['id']) is True
+    updated=store.get(old_grouped['id'])
+    assert updated['ai_status']=='queued' and 'ai_group' not in updated
+    assert updated['source_event_id']==old_grouped['source_event_id']
+    assert updated['raw_event']==old_grouped['raw_event']
+
+
 def test_queued_dns_duplicates_are_grouped_when_first_is_claimed(tmp_path):
     store=EventStore(tmp_path/'events.db')
     first=dns_alert(1);same=dns_alert(2,seconds=1);other=dns_alert(3,seconds=2,dst='192.0.2.21')

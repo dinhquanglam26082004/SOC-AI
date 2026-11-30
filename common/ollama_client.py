@@ -63,6 +63,7 @@ def chat_messages(messages, *, tools=None, schema=None, timeout=None, model=None
         raise WorkflowError('invalid_model_response','Ollama returned an invalid message')
     message=_normalize_tool_call(message, tools)
     return {'message':message,'done_reason':body.get('done_reason'),
+            'prompt_eval_count':body.get('prompt_eval_count'),
             'eval_count':body.get('eval_count'),'eval_duration':body.get('eval_duration')}
 
 

@@ -75,7 +75,7 @@ def embedding_status() -> dict:
     }
 
 
-def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None) -> dict:
+def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None, *, strict_corpus=False) -> dict:
     """
     Truy van thong minh da tang (Hybrid Exact + Semantic):
     1. Kiem tra CVE ID (CVE-YYYY-NNNNN): neu co -> tim exact theo cve_id metadata.
@@ -92,7 +92,8 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None) -> dict:
     """
     try:
         collection = _get_collection()
-        embedder = _get_embedder()
+        # The V2 caller selects one corpus. An exact hit can answer without an embedding.
+        embedder = None if strict_corpus else _get_embedder()
 
         count = collection.count()
         if count == 0:
@@ -111,11 +112,12 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None) -> dict:
 
         # 1. Kiem tra CVE ID
         cve_match = re.search(r"\b(CVE-\d{4}-\d{4,7})\b", query, re.IGNORECASE)
-        if cve_match:
+        if cve_match and (not strict_corpus or doc_type == "cve"):
             cve_id = cve_match.group(1).upper()
             try:
                 exact_cve = collection.get(
-                    where={"cve_id": cve_id},
+                    where={"$and": [{"type": doc_type}, {"cve_id": cve_id}]} if strict_corpus else {"cve_id": cve_id},
+                    **({"limit": effective_top_k} if strict_corpus else {}),
                     include=["documents", "metadatas"]
                 )
                 if exact_cve and exact_cve["ids"]:
@@ -131,11 +133,12 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None) -> dict:
 
         # 2. Kiem tra MITRE Tech ID
         tech_match = re.search(r"\b(T\d{4}(?:\.\d{3})?)\b", query, re.IGNORECASE)
-        if tech_match and len(retrieved_ids) < effective_top_k:
+        if tech_match and len(retrieved_ids) < effective_top_k and (not strict_corpus or doc_type == "mitre"):
             tech_id = tech_match.group(1).upper()
             try:
                 exact_tech = collection.get(
-                    where={"tech_id": tech_id},
+                    where={"$and": [{"type": doc_type}, {"tech_id": tech_id}]} if strict_corpus else {"tech_id": tech_id},
+                    **({"limit": effective_top_k} if strict_corpus else {}),
                     include=["documents", "metadatas"]
                 )
                 if exact_tech and exact_tech["ids"]:
@@ -150,7 +153,7 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None) -> dict:
                 logger.debug("Exact Tech ID lookup error: %s", e)
 
         # 3. Neu da du top_k ket qua tu exact lookup -> return ngay
-        if len(retrieved_ids) >= effective_top_k:
+        if len(retrieved_ids) >= effective_top_k or (strict_corpus and retrieved_ids):
             return {
                 "documents": retrieved_docs[:effective_top_k],
                 "metadatas": retrieved_metas[:effective_top_k],
@@ -160,7 +163,7 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None) -> dict:
 
         # 4. Semantic Search bo sung
         needed = effective_top_k - len(retrieved_ids)
-        query_embedding = embedder.encode(query)
+        query_embedding = (embedder or _get_embedder()).encode(query)
 
         where_filter = None
         if doc_type:

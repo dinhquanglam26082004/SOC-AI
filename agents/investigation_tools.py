@@ -530,6 +530,17 @@ class LocalTools:
         return {'status':status,'items':[], 'scope':{'agent_id':self.agent,'since':self.since,'until':self.until},
                 'coverage':'Only events actually retained in SOC SQLite; absence is not proof of safety. Empty results cannot establish whether collection is configured.', **kwargs}
 
+    def validate_event_scope(self, args):
+        if args['agent_id'] not in (None,self.agent):
+            raise ValueError('agent_id outside incident scope')
+        if args['ip'] is not None and args['ip'] not in self.scoped_ips():
+            raise ValueError('IP not present in alert or collected incident evidence')
+        since=utc_stamp(args['since']) if args['since'] else self.since
+        until=utc_stamp(args['until']) if args['until'] else self.until
+        if since<self.since or until>self.until or since>until:
+            raise ValueError('time window outside incident scope')
+        return since,until
+
     def execute(self, name, arguments, timeout=None):
         if name not in MODELS or name not in self.allowed_tools:
             return self.envelope('error',error='tool_not_allowed')
@@ -549,14 +560,7 @@ class LocalTools:
                 return self.summarize_flows(args,min(timeout or self.seconds,self.seconds))
             if name=='get_event_details':
                 return self.event_details(args,min(timeout or self.seconds,self.seconds))
-            if args['agent_id'] not in (None,self.agent):
-                raise ValueError('agent_id outside incident scope')
-            if args['ip'] is not None and args['ip'] not in self.scoped_ips():
-                raise ValueError('IP not present in alert or collected incident evidence')
-            since=utc_stamp(args['since']) if args['since'] else self.since
-            until=utc_stamp(args['until']) if args['until'] else self.until
-            if since<self.since or until>self.until or since>until:
-                raise ValueError('time window outside incident scope')
+            since,until=self.validate_event_scope(args)
             args.update(agent_id=self.agent,since=since,until=until)
             if name == 'search_rootkit_evidence':
                 return self.rootkit_evidence(args, min(timeout or self.seconds, self.seconds,),)

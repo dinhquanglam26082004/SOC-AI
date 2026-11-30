@@ -75,6 +75,15 @@ def test_unknown_alert_keeps_full_tool_set():
     assert set(tools_for(alert, list(MODELS))) == set(MODELS) - {'get_alert'}
 
 
+@pytest.mark.parametrize('routing', ['true', 'false'])
+def test_rootkit_rule_521_offers_runbook(routing, monkeypatch):
+    monkeypatch.setenv('AI_TOOL_ROUTING', routing)
+    alert = {'source': 'wazuh', 'rule': {'id': '521', 'groups': ['rootcheck']}}
+    offered = tools_for(alert, list(MODELS))
+    assert 'search_runbook' in offered
+    assert 'search_rootkit_evidence' in offered
+
+
 @pytest.mark.parametrize(('rule', 'expected'), [
     ({'id': '101200', 'level': 5, 'description': 'Linux account created',
       'groups': ['account_management']}, 'account_management'),
