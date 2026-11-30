@@ -39,6 +39,8 @@ class TaskAssessment(StructuredOutput):
     proposed_outcome: Literal["continue", "completed", "inconclusive"] = "continue"
     outcome_reason: Text | None = None
     completion_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
+    replan_reason: Text | None = None
+    replan_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
 
 
 def _key(*parts):
@@ -164,6 +166,12 @@ class FindingsBoard:
             raise ValueError("Completion requires evidence and no unresolved task questions")
         if value.proposed_outcome != "completed" and refs:
             raise ValueError("Completion evidence belongs to a completion proposal only")
+        if value.replan_reason is not None:
+            if value.proposed_outcome == "continue" or not value.replan_evidence_ids:
+                raise ValueError("A strategic replan signal needs a terminal task proposal and factual references")
+            refs.update(value.replan_evidence_ids)
+        elif value.replan_evidence_ids:
+            raise ValueError("Replan references require a replan reason")
         for finding in value.findings:
             if set(finding.hypothesis_ids) - hypotheses:
                 raise ValueError("Finding hypothesis outside task")
@@ -217,7 +225,7 @@ class FindingsBoard:
                 if latest_questions is None:
                     latest_questions = item["open_questions"]
                     latest_outcome = {key: item.get(key) for key in
-                                      ("proposed_outcome", "outcome_reason", "completion_evidence_ids", "model_call_id")}
+                                      ("proposed_outcome", "outcome_reason", "completion_evidence_ids", "replan_reason", "replan_evidence_ids", "model_call_id")}
         # Include initial factual origins, not just evidence collected by this task.
         plan = self.queue.snapshot(version)
         origins = list(task["origins"])
@@ -231,6 +239,7 @@ class FindingsBoard:
         cited.extend(ref for h in hypotheses.values() for ref in h["supporting"] + h["refuting"])
         if latest_outcome:
             cited.extend(latest_outcome.get("completion_evidence_ids") or [])
+            cited.extend(latest_outcome.get("replan_evidence_ids") or [])
         for ref, item in self._evidence(cited).items():
             if item["evidence_type"] in FACT_KINDS:
                 facts.setdefault(ref, evidence_summary(item))

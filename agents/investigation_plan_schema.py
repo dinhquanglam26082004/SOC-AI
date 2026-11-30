@@ -74,6 +74,11 @@ class InvestigationPlan(StructuredOutput):
     limitations: list[Text] = Field(max_length=4)
 
 
+class RevisedInvestigationPlan(InvestigationPlan):
+    """Phase 6 preserves terminal tasks while allowing a small number of new tasks."""
+    tasks: list[InvestigationTask] = Field(min_length=1, max_length=8)
+
+
 def unique_ids(items):
     ids = {item.id for item in items}
     if len(ids) != len(items):
@@ -109,10 +114,10 @@ def schema_issues(error):
             for item in error.errors(include_url=False, include_context=False, include_input=False)]
 
 
-def validate_plan(plan, triage, factual_refs, sources, *, remaining_tools=None, known_sources=None):
+def validate_plan(plan, triage, factual_refs, sources, *, remaining_tools=None, known_sources=None, revised=False):
     """Validate the draft and return the initial block reason for each deferred task."""
     try:
-        plan = InvestigationPlan.model_validate(plan)
+        plan = (RevisedInvestigationPlan if revised else InvestigationPlan).model_validate(plan)
     except ValidationError as exc:
         raise PlanValidationError(schema_issues(exc)) from exc
     issues = []

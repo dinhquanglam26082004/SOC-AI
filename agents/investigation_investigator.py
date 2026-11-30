@@ -35,6 +35,7 @@ ASSESS_SYSTEM = (
     "leave no task questions; otherwise continue or inconclusive. Terminal proposals have no actions. "
     "Give action IDs, task/hypothesis IDs, question, rationale and depends_on ([] if independent). "
     "Use listed tools/schema; omit default scope. get_event_details may bind evidence_from a dependency. "
+    "For a strategic change, use replan_reason and replan_evidence_ids with a terminal proposal; otherwise omit them. "
     "Keep assessment and actions concise."
 )
 
@@ -168,7 +169,7 @@ class AdaptiveInvestigator:
             model_metrics = {"calls": 0, "seconds": 0, "prompt_tokens": None, "output_tokens": None}
             outcomes = []
             result = {"task_id": task["id"], "plan_version": checkpoint["plan_version"],
-                      "batch_id": executor.batch_id, "actions": outcomes}
+                      "batch_id": executor.batch_id, "actions": outcomes, "claim_token": checkpoint["claim_token"]}
             model_call_id = None
             try:
                 revision = event_revision(executor.tools.store.path)
@@ -238,7 +239,8 @@ class AdaptiveInvestigator:
                                  "wall_seconds": round(time.monotonic() - batch_started, 6)}
             result["evidence_ids"] = list(dict.fromkeys(ref for item in outcomes for ref in item["evidence_ids"]))
             saved = self.audit.call(incident, executor.batch_id, "task_batch", "task_investigator",
-                                    {"task_id": task["id"], "plan_version": checkpoint["plan_version"]},
+                                    {"task_id": task["id"], "plan_version": checkpoint["plan_version"],
+                                     "claim_token": checkpoint["claim_token"]},
                                     None, lambda: result)
             if board is not None:
                 # Persist facts separately from the AI assessment. Recovery can
