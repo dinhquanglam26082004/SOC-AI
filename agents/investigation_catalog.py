@@ -55,11 +55,11 @@ CAPABILITIES = {
     "summarize_dns_activity": ("zeek.dns", "Count queries for a domain and its subdomains", "Explicit scoped interval"),
     "compare_dns_baseline": ("zeek.dns", "Compare two DNS distributions", "Equal non-overlapping scoped intervals"),
     "search_file_changes": ("fim", "Read recorded file changes", "Attribution requires who-data"),
-    "search_process_events": ("process", "Read recorded command execution", "Historical audit_command records only"),
+    "search_process_events": ("process", "Read historical audit commands; does not independently verify hidden processes", "Historical audit_command records only"),
     "search_file_access": ("file_access", "Read audited file accesses", "Requires audit_watch_read records"),
     "search_privilege_events": ("privilege", "Read sudo and su events", "Request alone cannot establish execution"),
     "search_account_events": ("account", "Read recorded account and group changes", "Historical alerts only"),
-    "search_rootkit_evidence": ("rootcheck", "Correlate retained endpoint observations", "Legacy executor enforces trigger eligibility and correlation windows"),
+    "search_rootkit_evidence": ("rootcheck", "Correlate hidden PID, Rootcheck, kernel modules/taint and endpoint snapshots", "Executor enforces trigger eligibility and correlation windows"),
     "get_event_details": ("evidence_store", "Expand a collected event", "Requires incident event evidence ID and scoped retained original"),
     "search_runbook": ("playbooks", "Read local playbook guidance", "Legacy retriever prioritizes exact identifiers"),
 }

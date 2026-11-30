@@ -48,12 +48,18 @@ class InvestigationPlanning:
         self.inputs = inputs
         self.client = client
 
-    def run(self, *, enqueue=False, expected_version=0):
+    def run(self, *, enqueue=False, expected_version=0, lean=False):
         started = time.monotonic()
         limits = self.inputs.limits
         metrics, reads = [], []
         registry = self.inputs.registry()
         eligible = set(registry) & (PRELIMINARY_READS | {"search_knowledge"})
+        if lean:
+            sources = self.inputs.planning_sources()
+            eligible = {name for name in eligible if name == "search_knowledge" or
+                        sources.get(registry[name]["source"]) in {"observed", "retained_alert"}}
+        triage_prompt = TRIAGE_PROMPT + (" Use at most one preliminary read only if needed to plan. Keep text short." if lean else "")
+        plan_prompt = PLAN_PROMPT + (" Prefer 1-2 tasks; use 3 only for distinct necessary questions. Use brief non-redundant phrases. Preliminary reads are context, not proof. Prioritize available sources that directly test hypotheses." if lean else "")
         deadline = started + limits.seconds
         max_calls = min(limits.model_calls, 4)
         attempts = 0
@@ -118,13 +124,14 @@ class InvestigationPlanning:
         def packet(role, prompt, extra=None, refs=()):
             reserve = 300 + len(prompt.encode("utf-8")) + len(_json(extra or {}).encode("utf-8"))
             try:
-                return json.loads(self.inputs.model_context(role, evidence_ids=refs, reserved_tokens=reserve, compact=True))
+                return json.loads(self.inputs.model_context(role, evidence_ids=refs, reserved_tokens=reserve,
+                    compact=True, offered_tools={} if lean else None))
             except ValueError as exc:
                 raise WorkflowError("planning_context_unavailable", str(exc)) from exc
 
         def triage(allowed, read_limit, refs=()):
             previous = {"preliminary_reads": reads} if reads else {}
-            view = packet("triage", TRIAGE_PROMPT, previous, refs)
+            view = packet("triage", triage_prompt, {**previous, "tools": sorted(allowed)} if lean else previous, refs)
             view["tools"] = sorted(allowed)
             refs_shown = _factual_refs(view)
             schema = transport_schema(TriageResult)
@@ -148,21 +155,21 @@ class InvestigationPlanning:
                 if len(result.queries) > read_limit:
                     raise ValueError("Too many preliminary reads")
 
-            return request("triage", TRIAGE_PROMPT, TriageResult, {**view, **previous},
+            return request("triage", triage_prompt, TriageResult, {**view, **previous},
                            validate, schema), view
 
         try:
             available = self.inputs.incident_context()["remaining_calls"]
             if available["model"] is not None:
                 max_calls = min(max_calls, available["model"])
-            read_limit = min(2, available["tool"] if available["tool"] is not None else limits.tool_calls)
-            if max_calls < 3 or not read_limit:
+            read_limit = min(1 if lean else 2, available["tool"] if available["tool"] is not None else limits.tool_calls)
+            if max_calls < (2 if lean else 3) or not read_limit:
                 eligible.clear()
-            triage_result, _ = triage(eligible, read_limit if eligible else 0)
-            refs = []
+            triage_result, triage_view = triage(eligible, read_limit if eligible else 0)
+            refs = [item["evidence_id"] for item in triage_view.get("evidence", []) if item.get("kind") == "trigger"][:1] if lean else []
             seen = set()
             for query in triage_result.queries:
-                if max_calls - attempts < 2:
+                if max_calls - attempts < (1 if lean else 2):
                     reads.append({"tool": query.tool, "status": "skipped_model_budget", "items": 0})
                     break
                 lookup = isinstance(query, KnowledgeLookup)
@@ -177,14 +184,29 @@ class InvestigationPlanning:
                     result = self.inputs.preliminary_read(query.tool, timeout=remaining())
                 refs.extend(item.get("guidance_id") or item["evidence_id"] for item in result["items"])
                 reads.append({"tool": query.tool, "status": result["status"], "items": len(result["items"])})
-            if any(row["status"] != "skipped_model_budget" for row in reads):
+            if not lean and any(row["status"] != "skipped_model_budget" for row in reads):
                 triage_result, _ = triage(set(), 0, tuple(dict.fromkeys(refs)))
             handoff = {"triage": {"hypotheses": [h.model_dump() for h in triage_result.hypotheses],
                                   "gaps": [g.model_dump() for g in triage_result.gaps]},
                        "preliminary_reads": reads}
             sources = self.inputs.planning_sources()
             handoff["candidate_sources"] = sources
-            plan_view = packet("planner", PLAN_PROMPT, handoff, tuple(dict.fromkeys(refs)))
+            if lean:
+                # A bounded capability glossary, ranked by source availability;
+                # never select or force a tool based on alert type.
+                capabilities = {}
+                for name, entry in registry.items():
+                    source = entry["source"]
+                    if sources.get(source) not in {"observed", "retained_alert"}:
+                        continue
+                    description = entry["capability"][:80]
+                    if source in capabilities:
+                        continue
+                    candidate = {**capabilities, source: description}
+                    if len(_json(candidate).encode("utf-8")) <= 360:
+                        capabilities = candidate
+                handoff["source_capabilities"] = capabilities
+            plan_view = packet("planner", plan_prompt, handoff, tuple(dict.fromkeys(refs)))
             plan_view.pop("tools")
             factual_refs = _factual_refs(plan_view)
             schema = transport_schema(InvestigationPlan)
@@ -207,7 +229,7 @@ class InvestigationPlanning:
                 validate_plan(proposal, triage_result, factual_refs, sources,
                               remaining_tools=remaining_tools, known_sources=KNOWN_SOURCES | sources.keys())
 
-            plan = request("planner", PLAN_PROMPT, InvestigationPlan, {**plan_view, **handoff}, admit, schema)
+            plan = request("planner", plan_prompt, InvestigationPlan, {**plan_view, **handoff}, admit, schema)
             if accepted is not None:
                 sources = accepted["source_status"]
             task_checks = {task.id: {source: sources[source] for source in task.candidate_sources}

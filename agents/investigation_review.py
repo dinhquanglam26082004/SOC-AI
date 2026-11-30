@@ -60,6 +60,38 @@ class ReviewGate:
         return self.audit.call(self.incident_id, key, "review_gate", "review_gate", {"plan_version": plan["plan_version"]},
                                None, lambda: result)
 
+    def _unresolved(self, plan):
+        tasks = {t["id"]: t for t in plan["tasks"]}
+        with self.audit.connect() as db:
+            rows = db.execute("SELECT result FROM calls WHERE incident_id=? AND kind='plan_patch' AND state='completed' ORDER BY started,id", (self.incident_id,)).fetchall()
+        links = {}
+        for row in rows:
+            item = json.loads(row["result"])
+            if item.get("plan_version", 0) <= plan["plan_version"]:
+                patch = item.get("patch", {})
+                replacements = {t["id"]: t for t in patch.get("add", []) + patch.get("update", [])}
+                for link in patch.get("resolves", []):
+                    replacement = replacements.get(link["replacement_task_id"])
+                    if replacement:
+                        links[link["task_id"]] = (link["replacement_task_id"], replacement)
+        # Only an explicitly linked replacement completed under the current plan
+        # resolves an earlier inconclusive task. Never change its recorded status.
+        resolved = {tid for tid, t in tasks.items() if t["status"] == "completed"}
+        changed = True
+        while changed:
+            changed = False
+            for tid, (replacement, definition) in links.items():
+                a, b = tasks.get(tid), tasks.get(replacement)
+                if (a and b and tid not in resolved and a["status"] == "inconclusive"
+                        and replacement in resolved and all(b.get(k) == v for k, v in definition.items())
+                        and a["gap"] == b["gap"]
+                        and set(a["hypotheses"]) <= set(b["hypotheses"])):
+                    resolved.add(tid)
+                    changed = True
+        uncovered = [g["id"] for g in plan["triage"]["gaps"] if not set(g["hypotheses"]) <= {
+            h for t in tasks.values() if t["status"] == "completed" and t["gap"] == g["id"] for h in t["hypotheses"]}]
+        return set(tasks) - resolved, uncovered
+
     def idle(self):
         """Call only between task leases. An ordinary completed task never implies replan."""
         self.queue.recover()
@@ -69,18 +101,19 @@ class ReviewGate:
         tasks = plan["tasks"]
         if any(t["status"] == "in_progress" for t in tasks):
             raise WorkflowError("plan_busy", "Use after_batch with the active checkpoint")
+        unresolved, uncovered = self._unresolved(plan)
+        if not unresolved and not uncovered:
+            return self._decision(plan, "CONCLUDE", "plan_completed", unresolved=False)
         budget = self.budget()
         reason = self._stop(budget)
         if reason:
-            return self._decision(plan, "CONCLUDE", reason, unresolved=any(t["status"] != "completed" for t in tasks))
+            return self._decision(plan, "CONCLUDE", reason, unresolved=True)
         completed = {t["id"] for t in tasks if t["status"] == "completed"}
         if any(t["status"] == "pending" and set(t["dependencies"]) <= completed for t in tasks):
             return self._decision(plan, "CONTINUE", "ready_task")
-        if any(t["status"] != "completed" for t in tasks):
+        if unresolved:
             return self._replan(plan, "unresolved_or_blocked_tasks")
-        gaps = {g["id"] for g in plan["triage"]["gaps"]}
-        covered = {t["gap"] for t in tasks if t["status"] == "completed"}
-        if gaps - covered:
+        if uncovered:
             return self._replan(plan, "uncovered_knowledge_gaps")
         # Completing all tasks is not an incident verdict; Conclude still needs evidence/policy checks.
         return self._decision(plan, "CONCLUDE", "plan_completed", unresolved=False)

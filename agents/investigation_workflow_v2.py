@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import sqlite3
+from statistics import median
 import time
 from typing import TypedDict
 from zoneinfo import ZoneInfo
@@ -86,6 +87,14 @@ class AdaptiveWorkflow(InvestigationGraph):
             return 'time_reserved_for_conclusion'
         if self.audit.counts(self.id).get('model', 0) >= self.limits.model_calls - 1:
             return 'model_budget_reserved'
+        # A new non-final model request with almost no usable time is usually wasteful.
+        # Use only observed completed Investigator calls, not a guessed hardware speed.
+        with self.audit.connect() as db:
+            rows = db.execute("SELECT started,finished FROM calls WHERE incident_id=? AND kind='model' AND name='task_investigator' AND state='completed' AND finished IS NOT NULL ORDER BY started DESC LIMIT 2", (self.id,)).fetchall()
+        if rows:
+            threshold = max(15., min(60., .75 * median(max(0., r['finished']-r['started']) for r in rows)))
+            if self._left() - self.final_seconds < threshold:
+                return 'insufficient_time_for_next_inference'
         return None
 
     def _model(self, messages, *, timeout=None, **kwargs):
@@ -147,7 +156,7 @@ class AdaptiveWorkflow(InvestigationGraph):
             # Planning has its own max-call logic; use a reduced model budget to reserve one final call.
             self.inputs.limits = original.model_copy(update={'model_calls': original.model_calls - 1,
                 'seconds': max(1, self._left() - self.final_seconds)})
-            result = InvestigationPlanning(self.inputs, client=self._model).run(enqueue=True)
+            result = InvestigationPlanning(self.inputs, client=self._model).run(enqueue=True, lean=True)
         except (WorkflowError, ValueError, PermissionError) as exc:
             return self._end(getattr(exc, 'code', 'planning_failed'))
         finally:
@@ -277,8 +286,14 @@ class AdaptiveWorkflow(InvestigationGraph):
         for row in rows:
             result = json.loads(row['result']) if row['result'] else {}
             if row['kind'] == 'tool':
-                outcomes.append({'tool': row['name'], 'status': result.get('status') or 'error',
-                                 'error': result.get('error'), 'count': len(result.get('items', []))})
+                outcome = {'tool': row['name'], 'status': result.get('status') or 'error',
+                           'error': result.get('error'), 'count': len(result.get('items', []))}
+                for key in ('scope', 'authentication_summary', 'total_matched'):
+                    if key in result:
+                        outcome[key] = result[key]
+                if 'summary' in result and row['name'] in {'summarize_zeek_flows', 'summarize_dns_activity'}:
+                    outcome['flow_summary' if row['name'] == 'summarize_zeek_flows' else 'dns_summary'] = result['summary']
+                outcomes.append(outcome)
             elif row['kind'] == 'findings_assessment' and row['state'] == 'completed':
                 meta = json.loads(row['args'])
                 latest[(meta.get('plan_version'), result.get('task_id'))] = result
@@ -289,7 +304,7 @@ class AdaptiveWorkflow(InvestigationGraph):
             hypotheses = [{'id': h['id'], 'explanation': h['explanation'][:130]} for h in plan['triage']['hypotheses']]
         # Preserve useful task context but give factual evidence most of the input allowance.
         base = {'scope': self.tools.envelope('ok')['scope'], 'task_status': task_status,
-                'hypotheses': hypotheses, 'tool_outcomes': outcomes[-12:]}
+                'hypotheses': hypotheses, 'tool_outcomes': [{k:o[k] for k in ('tool','status','error','count')} for o in outcomes[-8:]]}
         ctx = int(os.getenv('OLLAMA_NUM_CTX', '4096'))
         prediction = int(os.getenv('OLLAMA_NUM_PREDICT', '1024'))
         allowance = min(self.limits.context_chars, max(0, 3 * (ctx - prediction - 256) - len(REPORT_PROMPT)))
@@ -482,6 +497,7 @@ class AdaptiveWorkflow(InvestigationGraph):
                 # Explicit backend read-only grant; source/capability selection belongs to the AI.
                 self.inputs = InvestigationInputs(self.store, self.audit, incident_id=self.id, agent_id=agent,
                                                    allowed_tools=set(MODELS) | {'search_knowledge'})
+                self.inputs.context_bytes_per_token = 1.5
                 self.tools = self.inputs.task_tools()
                 if self.retrieve is not None:
                     self.tools.retrieve = self.retrieve

@@ -36,7 +36,7 @@ ASSESS_SYSTEM = (
     "Give action IDs, task/hypothesis IDs, question, rationale and depends_on ([] if independent). "
     "Use listed tools/schema; omit default scope. get_event_details may bind evidence_from a dependency. "
     "For a strategic change, use replan_reason and replan_evidence_ids with a terminal proposal; otherwise omit them. "
-    "Keep assessment and actions concise."
+    "Use task progress; avoid repeating unchanged queries. Keep each text under 12 words where possible."
 )
 
 
@@ -93,7 +93,7 @@ class AdaptiveInvestigator:
         self.queue = inputs.task_queue()
         self.audit = inputs.task_tools().audit
 
-    def _context(self, task, plan, evidence_ids, *, assess=False):
+    def _context(self, task, plan, evidence_ids, *, assess=False, projection=None):
         if not isinstance(evidence_ids, (tuple, list)) or len(evidence_ids) > 12:
             raise ValueError("Expected a sequence of at most 12 evidence IDs")
         triage = plan["triage"]
@@ -102,25 +102,55 @@ class AdaptiveInvestigator:
         origins = task["origins"] + [ref for hyp in hypotheses for ref in hyp["origins"]]
         seed_refs = [ref for ref in origins if re.fullmatch(r"EV-[0-9a-f]{24}", ref)]
         refs = tuple(dict.fromkeys([*evidence_ids, *seed_refs]))[:12]
+        if assess:
+            # The alert origin can be the symbolic "alert" rather than an EV ID.
+            # Keep its actual factual reference available without treating it as independent proof.
+            with self.audit.connect() as db:
+                row = db.execute("SELECT id FROM evidence WHERE incident_id=? AND kind='trigger' ORDER BY id LIMIT 1", (plan["incident_id"],)).fetchone()
+            if row and row[0] not in refs:
+                refs = (*refs[:11], row[0])
         payload = {key: bounded(task[key], text=130, width=5) for key in
                    ("id", "objective", "question", "candidate_sources", "required_evidence", "completion_criteria")}
         payload["hypotheses"] = [{"id": hyp["id"], "kind": hyp["kind"],
                                  "explanation": bounded(hyp["explanation"], text=130)} for hyp in hypotheses]
         payload["gap"] = bounded(gap["question"], text=130)
+        if assess:
+            # Preserve criteria and question; the objective often repeats them.
+            payload.pop("objective", None)
+            progress = projection or {}
+            recent = []
+            for action in progress.get("recent_actions", [])[:3]:
+                item = {"tool": action.get("tool"), "status": action.get("status"),
+                        "args": bounded(action.get("arguments") or {}, text=48, width=4),
+                        "count": action.get("returned_count", len(action.get("evidence_ids", [])))}
+                if action.get("error"):
+                    item["error"] = action["error"]
+                if len(_json([*recent, item]).encode()) <= 290:
+                    recent.append(item)
+            if recent:
+                payload["prior_queries"] = recent
+            if progress.get("hypotheses"):
+                payload["hypothesis_status"] = {h["hypothesis_id"]: h["status"] for h in progress["hypotheses"]}
+            if progress.get("action_count") and progress.get("open_questions"):
+                payload["open_question"] = bounded(progress["open_questions"][0], text=72)
+            if progress.get("findings"):
+                last = progress["findings"][0]
+                payload["prior_ai_finding"] = {"text": bounded(last["statement"], text=72),
+                    "refs": last["evidence_ids"]}
         registry = self.inputs.registry()
         sources = self.inputs.planning_sources()
         ordered = sorted(registry, key=lambda name: (
             registry[name]["source"] not in task["candidate_sources"],
-            name not in {"get_event_details", "get_alert"},
-            sources.get(registry[name]["source"]) not in {"observed", "retained_alert"},
+            (sources.get(registry[name]["source"]) not in {"observed", "retained_alert"}) if assess else name not in {"get_event_details", "get_alert"},
+            name in {"get_event_details", "get_alert"} if assess else sources.get(registry[name]["source"]) not in {"observed", "retained_alert"},
             name,
         ))
         tools = {}
         for name in ordered:
             detail = registry[name]
             descriptor = {"source": detail["source"], "coverage": sources.get(detail["source"], "reference_or_detail"),
-                          "use": bounded(detail["capability"], text=65)}
-            if len(_json({**tools, name: descriptor}).encode("utf-8")) <= 850:
+                          "use": bounded(detail["capability"], text=100 if assess else 65)}
+            if len(_json({**tools, name: descriptor}).encode("utf-8")) <= (1050 if assess else 850):
                 tools[name] = descriptor
         system = ASSESS_SYSTEM if assess else SYSTEM
         reserve = 160 + len(system.encode("utf-8")) + len(_json(payload).encode("utf-8"))
@@ -139,6 +169,9 @@ class AdaptiveInvestigator:
                 if len(tools) <= 1 or "window too small" not in str(exc):
                     raise WorkflowError("investigator_context_unavailable", str(exc)) from exc
                 tools.pop(next(reversed(tools)))
+        prior_finding = payload.get("prior_ai_finding")
+        if prior_finding and not set(prior_finding["refs"]) <= {e["evidence_id"] for e in view.get("evidence", [])}:
+            payload.pop("prior_ai_finding")
         return {**view, "task": payload}, {name: registry[name] for name in tools}
 
     def run(self, checkpoint, *, evidence_ids=(), assess=False):
@@ -156,12 +189,13 @@ class AdaptiveInvestigator:
             task = self.queue.resume(checkpoint)
             plan = self.queue.snapshot(checkpoint["plan_version"])
             board = FindingsBoard(self.inputs) if assess else None
+            projection = None
             if board is not None:
                 projection = board.task_projection(checkpoint["plan_version"], task["id"])
                 # Explicit caller selections first; reuse bounded task evidence.
                 evidence_ids = tuple(dict.fromkeys([*evidence_ids, *(
                     item["evidence_id"] for item in projection["evidence"])]))[:12]
-            view, tools = self._context(task, plan, evidence_ids, assess=assess)
+            view, tools = self._context(task, plan, evidence_ids, assess=assess, projection=projection)
             system = ASSESS_SYSTEM if assess else SYSTEM
             decision_type = AssessedTaskDecision if assess else TaskDecision
             executor = TaskToolExecutor(self.inputs, checkpoint, task, tools)

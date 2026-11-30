@@ -116,7 +116,7 @@ class FindingsBoard:
             # Association records provenance only; it is not a support/refute judgment.
             actions.append({k: action.get(k) for k in (
                 "action_id", "tool", "hypothesis_ids", "question", "status", "error",
-                "observations", "returned_count", "call_id", "fingerprint", "cache_hit",
+                "observations", "returned_count", "call_id", "fingerprint", "cache_hit", "arguments", "rationale",
             )} | {"evidence_ids": refs, "guidance_ids": guides,
                    "read_usable": action["status"] in READ_OK})
         projection = {"plan_version": version, "task_id": task_id, "batch_id": batch_id,

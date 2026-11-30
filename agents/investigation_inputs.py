@@ -208,7 +208,13 @@ class InvestigationInputs:
         prediction = int(os.getenv("OLLAMA_NUM_PREDICT", "1024"))
         if type(reserved_tokens) is not int or reserved_tokens < 0 or prediction <= 0:
             raise ValueError("A finite response and non-negative message reserve are required")
-        budget = min(self.limits.context_chars, int(os.getenv("OLLAMA_NUM_CTX", "4096")) - prediction - reserved_tokens)
+        # Existing callers reserve byte lengths, not actual tokenizer counts.
+        # Only the Phase 9 V2 runner opts in to the conservative 1.5 byte/token
+        # estimate; retain a separate 256-token margin and the real context cap.
+        factor = getattr(self, "context_bytes_per_token", 1.0) if compact else 1.0
+        margin = 256 if factor > 1 else 0
+        budget = min(self.limits.context_chars, int(max(0, int(os.getenv("OLLAMA_NUM_CTX", "4096"))
+                     - prediction - margin) * factor) - reserved_tokens)
         context = self.incident_context()
         catalog = self.catalog()
         if source_name is not None and source_name not in catalog["sources"]:
