@@ -194,7 +194,7 @@ class InvestigationPlanning:
                                   "gaps": [g.model_dump() for g in triage_result.gaps]},
                        "preliminary_reads": reads}
             sources = self.inputs.planning_sources()
-            handoff["candidate_sources"] = sources
+            handoff["candidate_sources"] = {k:v for k,v in sources.items() if not lean or v in {"observed","retained_alert"}}
             if lean:
                 # A bounded capability glossary, ranked by source availability;
                 # never select or force a tool based on alert type.
@@ -210,6 +210,8 @@ class InvestigationPlanning:
                     if len(_json(candidate).encode("utf-8")) <= 360:
                         capabilities = candidate
                 handoff["source_capabilities"] = capabilities
+            if lean:
+                plan_prompt += " Select sources only from candidate_sources. An absent source is not executable; choose another relevant available capability or explicitly leave a gap. A high-priority direct task must not be replaced by unrelated context."
             plan_view = packet("planner", plan_prompt, handoff, tuple(dict.fromkeys(refs)))
             plan_view.pop("tools")
             factual_refs = _factual_refs(plan_view)
@@ -223,12 +225,15 @@ class InvestigationPlanning:
             task_schema["gap"]["enum"] = sorted(gaps)
             task_schema["hypotheses"]["items"]["enum"] = sorted(hypotheses)
             task_schema["origins"]["items"]["enum"] = sorted(hypotheses | gaps | factual_refs)
-            if sources:
-                task_schema["candidate_sources"]["items"]["enum"] = sorted(sources)
+            selectable = {k:v for k,v in sources.items() if not lean or v in {"observed", "retained_alert"}}
+            if selectable:
+                task_schema["candidate_sources"]["items"]["enum"] = sorted(selectable)
             else:
                 task_schema["candidate_sources"]["maxItems"] = 0
             def admit(proposal):
                 nonlocal accepted
+                if lean and any(set(t.candidate_sources) - set(selectable) for t in proposal.tasks):
+                    raise PlanValidationError([{"code":"unavailable_source", "message":"Choose only available sources; use [] for a genuinely unavailable gap."}])
                 if lean and (len(proposal.tasks) > 2 or any(t.dependencies for t in proposal.tasks)):
                     raise ValueError("Initial lean plan must contain one or two independent tasks; dependencies: []")
                 if queue is not None:

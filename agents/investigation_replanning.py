@@ -1,5 +1,6 @@
 """Conditional, bounded AI PlanPatch; existing plan/task/audit tables remain authoritative."""
 import json
+import os
 from copy import deepcopy
 import time
 from uuid import uuid4
@@ -7,6 +8,7 @@ from uuid import uuid4
 from pydantic import Field, ValidationError
 
 from agents.investigation_findings import FACT_KINDS, FindingsBoard
+from agents.investigation_evidence_rank import rank_evidence, pack_ranked, size, AVAILABLE
 from agents.investigation_plan_schema import (
     InitialHypothesis, InvestigationTask, KnowledgeGap, Label, RevisedInvestigationPlan,
     StructuredOutput, Text, TriageResult, transport_schema, validate_plan, validate_triage, _normalized,
@@ -25,7 +27,8 @@ SYSTEM = (
     "Add hypotheses/gaps only if necessary, with visible factual origins. Guidance is not evidence. "
     "Use granted sources and short strings. Do not repeat exhausted tasks. Empty data does not establish safety. "
     "Prefer unblocking an existing pending/blocked direct-verification task. Do not add an unnecessary dependency. "
-    "Use only editable_task_ids for update/remove, new_task_ids for add, and allowed_origins for origins."
+    "Use only editable_task_ids for update/remove, new_task_ids for add, and allowed_origins for origins. "
+    "Use only available_sources, never a missing source. New or revised tasks have dependencies:[]. Prefer one executable task that tests the central gap."
 )
 
 
@@ -69,7 +72,7 @@ class ConditionalReplanner:
                     cited.extend(f["evidence_ids"])
             else:
                 facts.extend(e["evidence_id"] for e in value["facts"])
-        return list(dict.fromkeys([*cited, *facts]))[:limit]
+        return [e["evidence_id"] for e in rank_evidence(self.audit.evidence(self.incident_id), preferred=cited)][:limit]
 
     def history_evidence_ids(self):
         """Phase 7 may use this bounded selection in the next task's context."""
@@ -78,7 +81,7 @@ class ConditionalReplanner:
     def _context(self, plan, gate):
         # Preserve task IDs, statuses and dependencies even when text must be shortened.
         sources = self.inputs.planning_sources()
-        refs = list(dict.fromkeys([*gate.get("evidence_ids", []), *self._historical_refs()]))[:12]
+        refs = [e["evidence_id"] for e in rank_evidence(self.audit.evidence(self.incident_id), plan["objective"], gate.get("evidence_ids", []))][:12]
         # Only the latest assessment per active task is needed for the patch prompt.
         assessments = {}
         with self.audit.connect() as db:
@@ -104,18 +107,24 @@ class ConditionalReplanner:
                                     for h in plan["triage"]["hypotheses"]],
                      "gaps": [{"id": g["id"], "hypotheses": g["hypotheses"], "question": g["question"][:width]}
                               for g in plan["triage"]["gaps"]], "sources": sources,
+                     "available_sources": {k: next((v["capability"][:85] for v in self.inputs.registry().values() if v["source"]==k), k) for k,status in sources.items() if status in AVAILABLE},
                      "budget": self.gate.budget()}
-            reserve = 160 + len(SYSTEM.encode()) + len(encode(extra).encode())
-            try:
-                view = json.loads(self.inputs.model_context("planner", evidence_ids=refs, reserved_tokens=reserve,
-                                    compact=True, include_recent_evidence=False, offered_tools={}))
-            except ValueError as exc:
-                if "window too small" not in str(exc):
-                    raise
+            context = self.inputs.incident_context()
+            base = {"source": context["source"], "scope": context["scope"], **extra}
+            ctx = int(os.getenv("OLLAMA_NUM_CTX", "4096"))
+            prediction = int(os.getenv("OLLAMA_NUM_PREDICT", "1024"))
+            factor = getattr(self.inputs, "context_bytes_per_token", 1.0)
+            budget = min(self.inputs.limits.context_chars, int(max(0,ctx-prediction-256)*factor)) - len(SYSTEM.encode()) - 500
+            # Reserve room for editable IDs and transport constraints added in run().
+            if budget - size(base) < 650:
                 continue
-            if gate.get("evidence_ids") and not set(gate["evidence_ids"]) & {e["evidence_id"] for e in view["evidence"]}:
+            packed = pack_ranked(self.audit.evidence(self.incident_id), budget-size(base)-16,
+                                 question=plan["objective"], preferred=refs, guidance_budget=240)
+            if not packed["evidence"]:
                 continue
-            return {**view, **extra}
+            if gate.get("evidence_ids") and not set(gate["evidence_ids"]) & set(packed["allowed_factual_evidence_ids"]):
+                continue
+            return {**base, **packed}
         raise WorkflowError("replan_context_unavailable", "Insufficient bounded context for safe plan revision")
 
     def _apply(self, version, patch, shown, *, attempt_id):
@@ -254,7 +263,7 @@ class ConditionalReplanner:
             try:
                 packet = self._context(plan, decision)
                 shown = {"alert", *(e["evidence_id"] for e in packet["evidence"] if e["kind"] in FACT_KINDS)}
-                messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": encode(packet)}]
+                messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(packet, ensure_ascii=False, separators=(",", ":"))}]
                 schema = transport_schema(PlanPatch)
                 # Constrain the model's transport grammar using the same permissions as _apply.
                 editable = sorted(t["id"] for t in plan["tasks"] if t["status"] in {"pending", "blocked"})
@@ -270,7 +279,13 @@ class ConditionalReplanner:
                         continue
                     spec = deepcopy(task_schema)
                     spec["properties"]["id"]["enum"] = ids
-                    spec["properties"]["candidate_sources"]["items"]["enum"] = sorted(packet["sources"])
+                    available = sorted(packet["available_sources"])
+                    if available:
+                        spec["properties"]["candidate_sources"]["items"]["enum"] = available
+                        spec["properties"]["candidate_sources"]["minItems"] = 1
+                    else:
+                        props[field]["maxItems"] = 0
+                    spec["properties"]["dependencies"]["maxItems"] = 0
                     # New hypotheses/gaps can be proposed by the model; validator checks their IDs.
                     if field == "update":
                         spec["properties"]["origins"]["items"]["enum"] = sorted(set(origins) | {ref for t in plan["tasks"] if t["id"] in editable for ref in t["origins"]})
@@ -280,7 +295,7 @@ class ConditionalReplanner:
                 else:
                     props["remove"]["maxItems"] = 0
                 packet.update(editable_task_ids=editable, new_task_ids=new_ids, allowed_origins=origins)
-                messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": encode(packet)}]
+                messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(packet, ensure_ascii=False, separators=(",", ":"))}]
                 budget = self.gate.budget()
                 if self.gate._stop(budget):
                     raise WorkflowError(self.gate._stop(budget), "Insufficient resources for replan")
@@ -295,6 +310,8 @@ class ConditionalReplanner:
                 if reply.get("done_reason") == "length":
                     raise WorkflowError("patch_truncated", "Model output reached token limit")
                 patch = PlanPatch.model_validate_json(reply["message"].get("content", ""))
+                if any(t.dependencies or not t.candidate_sources or not set(t.candidate_sources) <= set(packet["available_sources"]) for t in patch.add + patch.update):
+                    raise ValueError("Revised tasks must be independent and use available sources")
                 result = self._apply(plan["plan_version"], patch, shown, attempt_id=attempt_id)
                 return {"status": "ok", **result, "metrics": metrics}
             except WorkflowError as exc:

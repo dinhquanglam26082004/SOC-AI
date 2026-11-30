@@ -174,8 +174,19 @@ class ReviewGate:
                 return self.idle()
         budget = self.budget()
         stop = self._stop(budget, need_tools=False)
-        if stop or len(batches) >= self.max_batches or self._progress(batches) >= 2:
-            reason = stop or ("task_batch_limit" if len(batches) >= self.max_batches else "no_new_information")
+        # Repeating the same normalized query with no new evidence is a stop signal,
+        # even when the SQLite WAL revision changed. Do not claim success from repetition.
+        def signatures(b):
+            return {encode([a.get("tool"), a.get("arguments")]) for a in b.get("actions", []) if a.get("status") in {"ok","empty","truncated"}}
+        repeated = False
+        if len(batches)>1:
+            earlier = batches[:-1]
+            prior_queries = set().union(*(signatures(b) for b in earlier))
+            prior_refs = {ref for b in earlier for ref in b.get("evidence_ids", [])}
+            current_queries = signatures(batch)
+            repeated = bool(current_queries and current_queries <= prior_queries and not set(batch.get("evidence_ids", []))-prior_refs)
+        if stop or repeated or len(batches) >= self.max_batches or self._progress(batches) >= 2:
+            reason = stop or ("no_new_information" if repeated else "task_batch_limit" if len(batches) >= self.max_batches else "no_new_information")
             self.queue.finish(checkpoint, "inconclusive", reason=reason)
             return self.idle()
         # Allow the next assessed round to interpret prior evidence even when tool slots are zero.
