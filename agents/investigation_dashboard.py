@@ -2,6 +2,7 @@
 No raw model messages, full logs, claim tokens or internal cache keys are exposed.
 """
 import json
+from collections import defaultdict
 
 
 def _pick(value, keys):
@@ -15,18 +16,47 @@ def add_adaptive_detail(audit, detail):
     with audit.connect() as db:
         plans = db.execute('SELECT version,draft,triage FROM investigation_plans WHERE incident_id=? ORDER BY version DESC LIMIT 3', (incident,)).fetchall()
         states = db.execute('SELECT plan_version,task_id,status,reason,attempts FROM investigation_tasks WHERE incident_id=? ORDER BY plan_version,task_id', (incident,)).fetchall()
-        rows = db.execute("""SELECT id,kind,name,state,args,result FROM calls WHERE incident_id=?
+        rows = db.execute("""SELECT id,kind,name,state,args,result,started,finished FROM calls WHERE incident_id=?
             AND kind IN ('task_batch','findings_assessment','review_gate','plan_patch','replan_attempt')
-            ORDER BY started DESC,id DESC LIMIT 100""", (incident,)).fetchall()
+            ORDER BY started DESC,id DESC LIMIT 201""", (incident,)).fetchall()
+        call_rows = db.execute("""SELECT id,kind,name,state,args,result,started,finished FROM calls
+            WHERE incident_id=? AND kind IN ('model','tool')
+            ORDER BY started DESC,id DESC LIMIT 201""", (incident,)).fetchall()
+        stages = db.execute("""SELECT node AS name,state,started,finished FROM workflow_steps
+            WHERE incident_id=? ORDER BY started,id LIMIT 201""", (incident,)).fetchall()
     latest = plans[0] if plans else None
     latest_version = latest['version'] if latest else None
     assessment_by_task, explanations, selections, metadata, patches, resolutions = {}, {}, {}, {}, [], {}
-    for row in rows:
+    batches, task_calls = defaultdict(list), defaultdict(list)
+    model_calls = []
+    # Model/tool audit can precede the durable batch; keep only explicitly linked IDs.
+    for row in reversed(call_rows[:200]):
+        args = json.loads(row['args'])
+        result = json.loads(row['result']) if row['result'] else {}
+        info = {**_pick(dict(row), ('id','kind','name','state','started','finished')),
+                **_pick(args, ('task_id','plan_version','batch_id','action_id','hypothesis_ids'))}
+        if row['kind'] == 'model':
+            info['error'] = result.get('detail') if row['state'] == 'error' else None
+            model_calls.append(info)
+        else:
+            info.update(arguments=args.get('arguments', {}), outcome=result.get('status'),
+                        returned_count=len(result.get('items', [])), total_matched=result.get('total_matched'),
+                        error=result.get('error'))
+        if info.get('task_id') and info.get('plan_version') is not None:
+            task_calls[(info['plan_version'], info['task_id'])].append(info)
+    for row in rows[:200]:
         v = json.loads(row['result']) if row['result'] else {}
         m = json.loads(row['args'])
         kind = row['kind']
         item = _pick(m, ('task_id','plan_version'))
         if kind == 'task_batch' and row['state'] == 'completed':
+            key = (v.get('plan_version', m.get('plan_version')), v.get('task_id', m.get('task_id')))
+            batch = {**_pick(v, ('batch_id','model_call_id','status','error','reason','decision_reused','metrics')),
+                     'batch_id': v.get('batch_id', row['id']), 'started': row['started'], 'finished': row['finished'],
+                     'actions': [_pick(a, ('action_id','task_id','tool','hypothesis_ids','question','rationale',
+                         'arguments','status','error','evidence_ids','guidance_ids','returned_count','observations',
+                         'call_id','cache_hit','executed','query_seconds')) for a in v.get('actions', [])]}
+            batches[key].append(batch)
             for a in v.get('actions', []):
                 call = a.get('call_id')
                 if call and not a.get('cache_hit'):
@@ -53,7 +83,7 @@ def add_adaptive_detail(audit, detail):
         elif kind == 'replan_attempt':
             item.update(_pick(v, ('status','error')))
         metadata[row['id']] = item
-    # Preserve earlier plan versions as compact history; detailed current tasks only.
+    # Detailed current tasks and bounded earlier batch history, linked by plan version.
     current_tasks, hypotheses = [], []
     if latest:
         draft, triage = json.loads(latest['draft']), json.loads(latest['triage'])
@@ -61,11 +91,19 @@ def add_adaptive_detail(audit, detail):
         for t in draft['tasks']:
             current_tasks.append({**_pick(t, ('id','objective','question','gap','hypotheses','candidate_sources','completion_criteria','dependencies','priority')),
                 **_pick(state.get(t['id'], {}), ('status','reason','attempts')),
-                'assessment': assessment_by_task.get(t['id']), 'replacement_task_id': resolutions.get(t['id'])})
+                'assessment': assessment_by_task.get(t['id']), 'replacement_task_id': resolutions.get(t['id']),
+                'batches': list(reversed(batches.get((latest_version, t['id']), []))),
+                'calls': task_calls.get((latest_version, t['id']), [])})
         hypotheses = triage.get('hypotheses', [])
     detail['adaptive'] = {'engine':'adaptive_v2','plan_version':latest_version,
         'objective':json.loads(latest['draft'])['objective'] if latest else None,
         'tasks':current_tasks,'hypotheses':hypotheses,'patches':patches[:3],
+        'stages':[dict(r) for r in stages[:200]],
+        'model_stages':[c for c in model_calls if not c.get('task_id')],
+        'history':[{'plan_version':version,'task_id':task_id,'batches':list(reversed(items))}
+                   for (version,task_id),items in batches.items() if version != latest_version],
+        'projection_truncated': len(rows)>200 or len(call_rows)>200 or len(stages)>200,
+        'stop_reason':(detail.get('report') or {}).get('stop_reason') or detail['summary'].get('stop_reason'),
         'performance':detail['summary'].get('performance') or (detail.get('report') or {}).get('performance') or {}}
     for item in detail['items']:
         if item['id'] in metadata:

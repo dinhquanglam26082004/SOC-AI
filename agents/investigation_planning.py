@@ -21,6 +21,7 @@ TRIAGE_PROMPT = (
     "Turn uncertainty into questions G1,G2 linked to hypotheses. Guidance is background only. "
     "Request at most two necessary scoped reads from tools, or return queries: []. "
     "For search_knowledge choose mitre, cve or playbooks. Missing logs leave uncertainty. "
+    "Write human-readable facts, explanations and questions in Vietnamese; preserve IDs, entities, keys and enums. "
     "Use brief phrases. Output structured JSON."
 )
 PLAN_PROMPT = (
@@ -29,6 +30,7 @@ PLAN_PROMPT = (
     "Describe what evidence could distinguish the explanations, where to look, and a testable completion criterion. "
     "Use only candidate_sources keys. Mention coverage limits and use [] when the required source is missing. "
     "An empty result does not establish safety. Use task IDs T1,T2,T3 and earlier IDs for real dependencies. "
+    "Write task objectives, questions, rationale and completion criteria in Vietnamese; keep IDs, source keys and enums unchanged. "
     "Keep strings short. Output structured JSON."
 )
 

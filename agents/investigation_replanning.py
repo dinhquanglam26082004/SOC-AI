@@ -28,6 +28,7 @@ SYSTEM = (
     "Use granted sources and short strings. Do not repeat exhausted tasks. Empty data does not establish safety. "
     "Prefer unblocking an existing pending/blocked direct-verification task. Do not add an unnecessary dependency. "
     "Use only editable_task_ids for update/remove, new_task_ids for add, and allowed_origins for origins. "
+    "Write human-readable plan text in Vietnamese; preserve IDs, source keys, entities and enums. "
     "Use only available_sources, never a missing source. New or revised tasks have dependencies:[]. Prefer one executable task that tests the central gap."
 )
 

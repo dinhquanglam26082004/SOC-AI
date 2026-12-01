@@ -151,6 +151,34 @@
     /* Investigation reading layout: one main scroll, distinct summary and evidence. */
     #view-investigations .workspace{align-items:start;gap:24px}
     #view-investigations .workspace>.card:first-child{position:sticky;top:20px}
+    #view-investigations .workspace.investigation-list-hidden{grid-template-columns:38px minmax(0,1fr);gap:10px}
+    #view-investigations .workspace.investigation-list-hidden>#investigation-rail{width:38px;min-width:0;align-self:start;overflow:hidden}
+    #view-investigations .workspace.investigation-list-hidden #investigation-rail .card-head{justify-content:center;padding:6px 4px;border-bottom:0;min-height:0}
+    #view-investigations .workspace.investigation-list-hidden #investigation-rail :is(.card-head h2,#ai-toggle-investigation,#analyst-queue,#investigation-list){display:none!important}
+    @media(max-width:800px){#view-investigations .workspace.investigation-list-hidden{grid-template-columns:minmax(0,1fr);gap:8px}#view-investigations .workspace.investigation-list-hidden>#investigation-rail{justify-self:start;position:static}}
+    #view-investigations .investigation-view-controls{display:flex;align-items:center;gap:8px;padding:16px 22px 0}
+    #view-investigations .investigation-view-controls:empty{display:none}
+    #investigation-rail .card-head{display:flex;align-items:center;gap:7px;padding:10px 12px}
+    #investigation-rail .card-head h2{margin-right:auto;min-width:0;font-size:13px;gap:5px;white-space:nowrap}
+    #investigation-rail #ai-toggle-investigation{padding:6px 8px;font-size:11px;white-space:nowrap}
+    #investigation-list-toggle{flex:0 0 27px;width:27px;height:29px;display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:17px;line-height:1}
+    #investigation-list-toggle-home{display:inline-flex;flex:none}
+    /* Two-line rows, consistent with the log table. */
+    #view-investigations #investigation-list{padding:0;min-height:0;overscroll-behavior:contain}
+    #view-investigations #investigation-list>button[data-investigation]{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:start;width:100%;margin:0;padding:12px 12px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;text-align:left;min-width:0;box-shadow:none;transform:none}
+    #view-investigations #investigation-list>button[data-investigation]:nth-of-type(even){background:#101b29}
+    #view-investigations #investigation-list>button[data-investigation]:hover{background:#132435}
+    #view-investigations #investigation-list>button[data-investigation][aria-current=true]{background:#132b3d;box-shadow:inset 3px 0 var(--cyan)}
+    #view-investigations #investigation-list>button[data-investigation]:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+    #view-investigations #investigation-list .rail-title{font-size:13px;line-height:1.45;font-weight:600;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+    #investigation-list .rail-agent{font-size:12px;color:var(--muted);min-width:0;line-height:1.5;display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+    #investigation-list .rail-agent-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+    #investigation-list .rail-severity{flex:none}
+    #investigation-list .rail-time{font-size:10px;line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+    #investigation-list .investigation-list-status{font-size:11px;line-height:1.5;letter-spacing:0;text-align:right;white-space:nowrap;color:var(--muted)}
+    #investigation-list .investigation-list-status[data-result=running],#investigation-list .investigation-list-status[data-result=completed]{color:#8edbea}
+    #investigation-list .investigation-list-status[data-result=failed]{color:#e5a0a8}
+    #view-investigations .investigation-view-controls:has(#investigation-back[hidden]){display:none}
     #investigation-list button{display:flex;flex-direction:column;gap:7px;text-align:left;width:100%;padding:16px}
     #investigation-list .event{font-size:13px;line-height:1.65;font-weight:600}
     #investigation-list .sub{font-size:12px}
@@ -237,6 +265,116 @@
     .clear-dialog .clear-note{color:var(--muted);font-size:12px}.clear-dialog-actions{display:flex;justify-content:flex-end;gap:9px;padding:16px 24px;border-top:1px solid var(--border)}
     .clear-dialog .danger{background:#a52d42;border-color:#d45467;color:#fff}.clear-dialog .danger:hover{background:#bd3b50}.clear-dialog button:disabled{opacity:.6;cursor:wait}.clear-dialog .clear-error{color:#ff9aa8;min-height:1.5em;font-size:12px}
     #clear-logs-open:hover{border-color:#d45467;color:#ffb7c1}
+    /* Investigation detail: flat layout, details on demand. */
+    .investigation-plan{margin:12px 0 18px;min-width:0}.investigation-plan h3{margin:0 0 6px}.investigation-plan p{margin:6px 0;line-height:1.5;overflow-wrap:anywhere}
+    .task-heading,.task-round{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;min-width:0}.task-heading b{flex:1;min-width:0;overflow-wrap:anywhere}.task-state,.task-round span,.task-note{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+    .investigation-task{border-top:1px solid var(--border);padding:13px 0;margin:0;min-width:0}.investigation-task>summary,.evidence-compact>summary{cursor:pointer}.investigation-task>summary .task-heading{display:inline-flex;width:calc(100% - 22px);vertical-align:top}.task-body{padding:10px 0 0 18px;min-width:0}
+    .task-batch{margin:14px 0;padding:0;min-width:0}.task-round{padding:5px 0;border-bottom:1px solid var(--border);font-size:12px}.task-action{padding:10px 0 10px 12px;border-left:1px solid var(--border);margin:7px 0;min-width:0;overflow-wrap:anywhere}.task-action p,.task-assessment p{margin:5px 0;font-size:13px}.task-action p>span,.task-assessment p>span{color:var(--muted)}.task-assessment{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--border);min-width:0}.task-assessment>b{font-size:13px}
+    .task-secondary,.investigation-secondary{margin:9px 0;min-width:0;overflow-wrap:anywhere}.task-secondary>summary,.investigation-secondary>summary{cursor:pointer;color:var(--muted);font-size:12px}.task-secondary p{font-size:12px}.investigation-secondary{border-top:1px solid var(--border);padding:10px 0}.task-stage{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px;color:var(--muted)}.task-ref{font-size:11px;white-space:normal;overflow-wrap:anywhere;color:var(--cyan)}.task-body .detail,.evidence-expanded .detail{max-width:100%;overflow:auto}
+    .audit-compact .ai-action{margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent}.audit-compact .ai-action>summary{font-size:12px}.audit-compact .ai-action>summary small{font-size:11px}
+    .evidence-compact{margin:0;padding:12px 0;border-bottom:1px solid var(--border);min-width:0;overflow-wrap:anywhere}.evidence-row{display:inline-flex;width:calc(100% - 22px);vertical-align:top;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap}.evidence-row>div{flex:1;min-width:0}.evidence-row b{font-size:14px}.evidence-row p{margin:4px 0;font-size:13px;line-height:1.4}.evidence-row small{color:var(--muted);font-size:11px}.evidence-expanded{padding:12px 0 0 18px;min-width:0}.evidence-expanded>details{margin:8px 0}.evidence-expanded>details>summary{color:var(--cyan);cursor:pointer;font-size:12px}
+    @media(max-width:600px){.task-body,.evidence-expanded{padding-left:6px}.task-heading,.evidence-row{gap:5px}.task-heading b,.evidence-row>div{flex-basis:100%}.task-action{padding-left:8px}}
+    /* SOC investigation reading layout: use the existing dashboard design tokens. */
+    .investigation-plan .investigation-task{padding:0;margin:0;border-top:1px solid var(--border);border-radius:0;background:transparent}
+    .investigation-plan .investigation-task>summary{padding:12px 10px;background:var(--card);cursor:pointer;list-style:none}
+    .investigation-plan .investigation-task>summary::-webkit-details-marker,.investigation-action-row>summary::-webkit-details-marker{display:none}
+    .investigation-plan .investigation-task>summary:hover,.investigation-action-row>summary:hover{background:var(--card2)}
+    .investigation-plan .investigation-task>summary .task-heading{display:grid;width:100%;grid-template-columns:14px minmax(0,1fr) auto;gap:9px;align-items:start;vertical-align:top}
+    .investigation-plan .investigation-task>summary .task-heading b{font-size:13px;font-weight:600;line-height:1.5}
+    .investigation-caret{color:var(--muted);font-size:12px;line-height:1.7;text-align:center}.investigation-caret:before{content:'›'}
+    .investigation-task[open]>summary .investigation-caret:before,.investigation-action-row[open]>summary .investigation-caret:before{content:'⌄'}
+    .investigation-plan .task-body{padding:12px 10px 14px;min-width:0;background:transparent}
+    .investigation-task-list{border:1px solid var(--border);border-radius:7px;overflow:hidden;margin-top:8px}.investigation-task-list>.investigation-task:first-child{border-top:0}
+    .investigation-section-heading{font-size:13px;font-weight:600;margin:16px 0 8px;color:var(--text)}
+    .investigation-plan .task-assessment{margin:0 0 12px;padding:0 0 10px;border:0;border-bottom:1px solid var(--border);background:transparent;border-radius:0}
+    .investigation-plan .task-assessment p{font:inherit;font-size:13px;line-height:1.6;margin:5px 0}
+    .investigation-action-table{border:1px solid var(--border);border-radius:6px;overflow:hidden;min-width:0}
+    .investigation-action-columns,.investigation-action-row>summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,34%);gap:10px;padding:10px 12px;align-items:center;min-width:0}
+    .investigation-action-columns{background:var(--panel);color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+    .investigation-action-row{border-top:1px solid var(--border);min-width:0;margin:0}
+    .investigation-action-row>summary{list-style:none;cursor:pointer;font-size:12px;background:transparent}
+    .investigation-action-name{display:grid;grid-template-columns:12px minmax(0,1fr);gap:7px;align-items:start;overflow-wrap:anywhere;min-width:0}.investigation-action-name b{font-weight:600}
+    .investigation-action-result{text-align:right;min-width:0;overflow-wrap:anywhere;color:var(--muted);line-height:1.5}.investigation-action-result strong{display:block;color:var(--text);font-weight:500}
+    .investigation-action-detail{border-top:1px solid var(--border);padding:12px 14px 12px 30px;background:var(--panel);min-width:0;overflow-wrap:anywhere}
+    .investigation-action-detail dl{display:grid;grid-template-columns:minmax(90px,25%) minmax(0,1fr);gap:8px 12px;margin:0;font-size:12px;line-height:1.6}.investigation-action-detail dt{color:var(--muted)}.investigation-action-detail dd{margin:0;min-width:0}
+    .investigation-action-detail .detail{margin:8px 0 0;max-width:100%;max-height:240px;font-size:11px}.investigation-action-detail details{margin-top:9px}.investigation-action-detail details>summary{font-size:12px;color:var(--muted);cursor:pointer}
+    .investigation-round-divider{padding:7px 12px;background:var(--card);border-top:1px solid var(--border);font-size:11px;color:var(--muted);display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between}.investigation-round-divider b{font-weight:600;color:var(--text)}
+    .investigation-round-note{padding:8px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);overflow-wrap:anywhere}.investigation-round-note summary{cursor:pointer}
+    .investigation-ref-link{display:inline-block;max-width:100%;border:0;background:none;color:var(--cyan);font:inherit;font-size:11px;text-align:left;overflow-wrap:anywhere;padding:3px 0;cursor:pointer}.investigation-ref-link:hover{text-decoration:underline}
+    .investigation-ref-list{display:flex;flex-direction:column;align-items:flex-start;margin-top:5px}.investigation-plan .task-state{font-family:inherit;font-size:11px;white-space:normal;text-align:right}.investigation-plan .task-state small{display:block;color:var(--muted);font-size:11px}
+    .investigation-audit>.investigation-secondary{border:0;margin:0;padding:8px 0}.investigation-audit .ai-action{margin:0;padding:9px 0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent}
+    @media(max-width:600px){.investigation-plan .investigation-task>summary .task-heading{grid-template-columns:12px minmax(0,1fr)}.investigation-plan .task-state{grid-column:2;text-align:left}.investigation-action-columns,.investigation-action-row>summary{grid-template-columns:minmax(0,1fr) minmax(76px,35%);padding:9px 8px;gap:6px}.investigation-action-detail{padding:10px}.investigation-action-detail dl{grid-template-columns:1fr;gap:2px}.investigation-action-detail dd{margin-bottom:6px}}
+    /* Analyst workspace: three views, one selected task / action / evidence. */
+    .soc-overview,.soc-plan,.soc-evidence{min-width:0;font:inherit;color:var(--text);container-type:inline-size}
+    .soc-overview p,.soc-plan p,.soc-evidence p{font-size:13px;line-height:1.65;margin:6px 0;overflow-wrap:anywhere}
+    .soc-overview h3,.soc-plan h3,.soc-evidence h3{margin:0;font-size:15px;font-weight:600;color:var(--text)}
+    .soc-overview h4,.soc-plan h4,.soc-evidence h4{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--text);overflow-wrap:anywhere}
+    .soc-inspector h5{font-size:12px;font-weight:600;margin:14px 0 5px}
+    .soc-section-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px 14px;flex-wrap:wrap;margin:0 0 10px}
+    .soc-section-title small,.soc-muted,.soc-overview-meta small,.soc-inspector small{color:var(--muted);font-size:12px;line-height:1.5}
+    .soc-overview-meta{display:flex;flex-wrap:wrap;gap:12px 28px;padding:4px 0 14px}.soc-overview-meta>div{display:flex;flex-direction:column;gap:5px;min-width:0}.soc-overview-meta b{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+    .soc-section{padding:14px 0;border-top:1px solid var(--border);min-width:0}.soc-section:last-child{padding-bottom:0}.soc-flat-list{display:grid;gap:0}.soc-finding{padding:9px 0;border-bottom:1px solid var(--border)}.soc-finding:last-child{border-bottom:0;padding-bottom:0}.soc-finding p{margin:0 0 5px}.soc-split-line{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}.soc-split-line b{font-size:13px;font-weight:500;min-width:0;overflow-wrap:anywhere}.soc-split-line .status{flex:none}.soc-plain-list{padding-left:18px;margin:6px 0;color:var(--text);font-size:13px;line-height:1.65}.soc-plain-list li{margin:4px 0;overflow-wrap:anywhere}
+    .soc-secondary{margin:8px 0;padding:9px 0;border:0;border-bottom:1px solid var(--border);background:transparent;min-width:0}.soc-secondary>summary{cursor:pointer;color:var(--muted);font-size:12px;line-height:1.5}.soc-secondary[open]>summary{margin-bottom:7px}
+    .soc-data-list{border:1px solid var(--border);border-radius:6px;overflow:hidden;min-width:0;align-self:start}.soc-table-row{width:100%;padding:10px 12px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:12px;line-height:1.5;cursor:pointer;text-align:left;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}.soc-data-list>.soc-table-row:first-child{border-top:0}.soc-table-row:hover{background:var(--card2)}.soc-table-row[aria-pressed=true]{background:var(--card2);box-shadow:inset 3px 0 var(--cyan)}.soc-table-row>span{min-width:0;overflow-wrap:anywhere}.soc-table-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px;line-height:1.5}.soc-table-row b{font-weight:600}.soc-task-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(75px,25%);gap:12px;align-items:start}.soc-task-row>span:last-child{color:var(--muted);text-align:right}.soc-task-detail{margin-top:18px;min-width:0}.soc-task-detail>.soc-section-title{margin-top:16px}.soc-task-detail>.soc-section{margin-top:14px}.soc-question{margin:5px 0 10px!important}
+    .soc-master-detail{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;min-width:0}.soc-action-grid{display:grid;grid-template-columns:minmax(0,1fr) 38px minmax(65px,22%);gap:8px;align-items:start}.soc-table-head{padding:8px 12px;background:var(--panel);color:var(--muted);font-size:11px;font-weight:600;line-height:1.4;min-width:0}.soc-inspector{min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--panel);padding:14px;overflow-wrap:anywhere;font-size:13px;line-height:1.55}.soc-inspector .detail{max-width:100%;max-height:260px;margin:8px 0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.soc-inspector .soc-empty{margin:0;color:var(--muted)}.soc-detail-fields{display:grid;grid-template-columns:minmax(84px,27%) minmax(0,1fr);gap:8px 12px;margin:10px 0;font-size:12px;line-height:1.6}.soc-detail-fields dt{color:var(--muted)}.soc-detail-fields dd{margin:0;min-width:0;overflow-wrap:anywhere}.soc-empty{color:var(--muted);padding:12px;font-size:12px;margin:0}
+    .soc-ref-list{display:flex;gap:4px 12px;flex-wrap:wrap;margin:5px 0}.soc-ref{color:var(--cyan);padding:0;font-size:12px;cursor:pointer;text-align:left}.soc-ref:hover{text-decoration:underline}.soc-report-links{margin-top:12px}
+    .soc-evidence-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;min-width:0}.soc-evidence-filters input,.soc-evidence-filters select{font:inherit;font-size:12px;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:5px;padding:8px 10px;min-width:0;max-width:100%;box-sizing:border-box}.soc-evidence-filters input{flex:1 1 170px}.soc-evidence-filters select{flex:0 1 155px}.soc-evidence-grid{display:grid;grid-template-columns:minmax(64px,22%) minmax(0,1fr) minmax(50px,18%);gap:8px;align-items:start}.soc-time{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;color:var(--muted)}.soc-evidence-detail{min-width:0;overflow-wrap:anywhere}.soc-evidence-detail .evidence-grid,.soc-evidence-detail .evidence-meta-grid{grid-template-columns:minmax(0,1fr)}.soc-evidence-detail .evidence-field{min-width:0}.soc-evidence-detail .evidence-field dd{overflow-wrap:anywhere}.soc-evidence-detail .evidence-log{white-space:pre-wrap;overflow-wrap:anywhere}.soc-evidence-detail details{border-top:1px solid var(--border);padding:8px 0;margin:4px 0}.soc-evidence-detail summary{cursor:pointer;font-size:12px;color:var(--muted)}.soc-evidence #dossier-more{margin-top:12px}
+    @container (min-width: 850px){.soc-master-detail{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}.soc-inspector{position:sticky;top:86px;max-height:calc(100dvh - 110px);overflow:auto}}
+    @container (max-width: 420px){.soc-table-row,.soc-table-head{padding:9px 8px}.soc-task-row{grid-template-columns:minmax(0,1fr);gap:3px}.soc-task-row>span:last-child{text-align:left;font-size:11px}.soc-action-grid{grid-template-columns:minmax(0,1fr) 28px minmax(50px,23%);gap:5px}.soc-evidence-grid{grid-template-columns:minmax(58px,24%) minmax(0,1fr) minmax(40px,17%);gap:5px}.soc-detail-fields{grid-template-columns:minmax(0,1fr);gap:2px}.soc-detail-fields dd{margin-bottom:6px}.soc-inspector{padding:11px}.soc-split-line{flex-wrap:wrap}}
+
+    /* SOC workspace refinement: reuse shared palette and typography. */
+    #investigation-context .soc-severity,.soc-overview .soc-severity{display:inline;font:inherit;font-weight:600;letter-spacing:0;text-transform:none;border:0;padding:0;background:transparent;border-radius:0;color:var(--muted)}
+    #investigation-context .soc-severity-high,.soc-overview .soc-severity-high{color:var(--orange)}
+    #investigation-context .soc-severity-critical,.soc-overview .soc-severity-critical{color:var(--red)}
+    #investigation-context .soc-severity-medium,.soc-overview .soc-severity-medium{color:var(--amber)}
+    .soc-verdict{font-size:13px;font-weight:600;color:var(--text)}.soc-hyp-status{flex:none;text-align:right}
+    .soc-ref-list{display:flex;align-items:baseline;gap:3px 6px;margin:4px 0;flex-wrap:wrap}.soc-ref-label,.soc-ref-sep{color:var(--muted);font-size:12px}.soc-ref{font:12px/1.5 Inter,Segoe UI,sans-serif;overflow-wrap:anywhere;max-width:100%}
+    .soc-overview-meta{padding-bottom:12px}.soc-overview .soc-section{padding:12px 0}.soc-overview .soc-finding{padding:7px 0}.soc-overview .soc-plain-list li{margin:2px 0}
+    .soc-evidence .soc-evidence-grid{grid-template-columns:30px minmax(72px,20%) minmax(0,1fr) minmax(50px,17%);gap:8px}.soc-evidence .soc-row-no{font:11px/1.5 "JetBrains Mono",Consolas,monospace;color:var(--muted);text-align:center;align-self:start}.soc-evidence .soc-table-head>span:first-child{text-align:center}
+    .soc-evidence-scroll{max-height:clamp(300px,62dvh,680px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}.soc-evidence-scroll>.soc-table-head{position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border)}
+    .soc-evidence .soc-table-row{padding-block:9px}.soc-evidence-excerpt{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.soc-evidence .soc-time{font-size:11px;font-variant-numeric:tabular-nums}
+    .soc-evidence .soc-inspector{position:static;max-height:clamp(300px,62dvh,680px);overflow:auto;scrollbar-width:thin}
+    @container(max-width:420px){.soc-evidence .soc-evidence-grid{grid-template-columns:24px minmax(57px,23%) minmax(0,1fr) minmax(40px,16%);gap:5px}.soc-hyp-status{text-align:left}.soc-evidence .soc-time{font-size:10px}}
+  
+    /* SOC overview: compact report hierarchy */
+    .soc-overview-compact{font:inherit;min-width:0;color:var(--text)}
+    .soc-overview-compact>h3{font-size:14px;margin:0 0 14px;font-weight:600}
+    .soc-overview-compact .soc-overview-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px;padding:0 0 16px}
+    .soc-overview-kpis>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+    .soc-overview-kpis small{font-size:12px;color:var(--muted);line-height:1.45}
+    .soc-overview-kpis strong,.soc-overview-kpis .soc-severity{font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+    .soc-overview-compact .soc-overview-verdict.inconclusive{color:var(--amber)}.soc-overview-compact .soc-overview-verdict.malicious{color:var(--red)}.soc-overview-compact .soc-overview-verdict.benign{color:var(--green)}
+    .soc-overview-stop{font-size:11px;color:var(--muted);overflow-wrap:anywhere;line-height:1.45}
+    .soc-overview-compact .soc-overview-block{padding:14px 0;border-top:1px solid var(--border);min-width:0}
+    .soc-overview-compact .soc-overview-block h4{font-size:13px;font-weight:600;margin:0 0 10px}
+    .soc-overview-compact .soc-overview-block p{margin:0;line-height:1.65;font-size:13px}
+    .soc-overview-findings,.soc-overview-bullets{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:13px;line-height:1.65}
+    .soc-overview-findings>li,.soc-overview-bullets>li{position:relative;padding-left:15px;min-width:0;overflow-wrap:anywhere}
+    .soc-overview-findings>li:before,.soc-overview-bullets>li:before{content:'›';position:absolute;left:0;top:0;color:var(--muted)}
+    .soc-overview-compact .soc-overview-findings .soc-ref-list{display:flex;gap:2px 5px;margin:4px 0 0;max-width:100%}
+    .soc-overview-compact .soc-ref-label{display:none}
+    .soc-overview-compact .soc-overview-findings .soc-ref-label{display:inline}
+    .soc-overview-table-wrap{max-width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:6px}
+    .soc-overview-table{width:100%;min-width:420px;table-layout:fixed;border-collapse:collapse}
+    .soc-overview-table th{padding:9px 12px;color:var(--muted);font:600 12px/1.5 Inter,Segoe UI,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;background:var(--panel)}
+    .soc-overview-table td{padding:10px 12px;vertical-align:top;font-size:13px;line-height:1.65;overflow-wrap:anywhere;white-space:normal}
+    .soc-overview-table tbody tr{cursor:default}.soc-overview-table .soc-overview-id{width:52px;text-align:center}
+    .soc-overview-table .soc-overview-evidence-col{width:170px}.soc-overview-table .soc-ref-list{margin:0}
+    .soc-overview-hyp-table{min-width:580px}.soc-overview-hyp-table .soc-overview-status-col{width:120px}
+    .soc-overview-table .soc-overview-assessment{display:block;margin-top:5px;color:var(--muted);font-size:12px;line-height:1.6}
+    .soc-overview-table .soc-overview-evidence-group+.soc-overview-evidence-group{margin-top:7px}
+    .soc-overview-evidence-group>span{display:block;color:var(--muted);font-size:12px}
+    .soc-overview-hypotheses{display:grid;gap:9px}
+    .soc-overview-hyp-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(75px,auto);gap:10px 16px;align-items:baseline;font-size:13px;line-height:1.6}
+    .soc-overview-hyp-line>span:first-child{min-width:0;overflow-wrap:anywhere}.soc-overview-hyp-line b{font-weight:600}
+    .soc-overview-hyp-state{font-size:12px;color:var(--muted);text-align:right}
+    .soc-overview-hyp-refs{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;font-size:12px;color:var(--muted);padding-left:18px}.soc-overview-hyp-refs .soc-ref-list{margin:0}
+    .soc-overview-compact .soc-overview-checks{margin-top:12px}.soc-overview-checks>summary{cursor:pointer;font-size:12px;color:var(--muted)}.soc-overview-checks[open]>summary{margin-bottom:9px}
+    .soc-overview-compact .soc-overview-response .response-workspace,.soc-overview-compact .soc-overview-response .assessment-section{margin:12px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent;box-shadow:none}
+    .soc-overview-compact .soc-overview-response .response-workspace>summary,.soc-overview-compact .soc-overview-response .assessment-section>details>summary{padding:0;color:var(--text);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+    .soc-overview-compact .soc-overview-response .response-workspace[open]>summary{margin-bottom:10px}
+    .soc-overview-compact .soc-report-links{margin-top:2px}
+    @container(max-width:480px){.soc-overview-compact .soc-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.soc-overview-kpis>div:last-child{grid-column:1/-1}.soc-overview-hyp-line{grid-template-columns:minmax(0,1fr) minmax(65px,32%);gap:8px}}
   </style>
   <style>
     body.chat-view .page{width:100%;max-width:none;height:calc(100dvh - 72px);padding:14px 18px;display:flex}
@@ -306,7 +444,7 @@
           </div>
           <footer class="card logs-pagination"><span id="logs-page-info">Trang 1</span><div class="buttons"><label>Số dòng mỗi trang <select id="logs-limit"><option value="25">25</option><option value="50">50</option><option value="100" selected>100</option></select></label><button id="logs-latest" class="btn"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>Mới nhất</button><button id="logs-back" class="btn" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-left"></use></svg>Trước</button><button id="logs-more" class="btn" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-right"></use></svg>Cũ hơn</button></div></footer>
         </section>
-        <section id="view-investigations" class="hidden"><div class="workspace"><section class="card"><div class="card-head"><h2><svg class="ui-icon" aria-hidden="true"><use href="#icon-cpu"></use></svg>Điều tra AI</h2><button id="ai-toggle-investigation" class="btn" type="button" disabled>Đang tải…</button></div><div id="investigation-list" class="list"></div></section><section class="card"><button id="investigation-back" class="btn" type="button" style="margin:16px 22px 0" hidden>← Trở lại cảnh báo</button><div id="investigation-progress"></div><div id="investigation-context"></div><pre id="investigation-detail" class="detail">Chọn cảnh báo để xem kết quả.</pre></section></div><details class="card response-history"><summary>Lịch sử phản ứng</summary><div id="response-history"></div></details></section>
+        <section id="view-investigations" class="hidden"><div class="workspace"><section id="investigation-rail" class="card"><div class="card-head"><h2><svg class="ui-icon" aria-hidden="true"><use href="#icon-cpu"></use></svg>Điều tra AI</h2><button id="ai-toggle-investigation" class="btn" type="button" disabled>Đang tải…</button><span id="investigation-list-toggle-home"><button id="investigation-list-toggle" class="btn" type="button" aria-controls="investigation-list" aria-expanded="true" aria-label="Ẩn danh sách điều tra" title="Ẩn danh sách điều tra">&lt;</button></span></div><div id="investigation-list" class="list"></div></section><section class="card"><div class="investigation-view-controls"><button id="investigation-back" class="btn" type="button" hidden>← Trở lại cảnh báo</button></div><div id="investigation-progress"></div><div id="investigation-context"></div><pre id="investigation-detail" class="detail">Chọn cảnh báo để xem kết quả.</pre></section></div><details class="card response-history"><summary>Lịch sử phản ứng</summary><div id="response-history"></div></details></section>
         <section id="view-intel" class="hidden">
           <section class="card knowledge-browser"><form id="knowledge-filters" class="knowledge-filters"><label>Loại tài liệu<select id="knowledge-type"><option value="">Tất cả loại</option><option value="cve">CVE</option><option value="mitre">MITRE ATT&amp;CK</option><option value="playbooks">Playbooks</option><option value="policies">Chính sách</option></select></label><label>Tìm nội dung đã lập chỉ mục<input id="knowledge-search" type="search" maxlength="200" placeholder="Văn bản chính xác, phân biệt chữ hoa/thường"></label><button class="btn" type="submit">Tìm kiếm</button><button class="link" type="button" id="knowledge-clear">Xóa</button></form><div class="knowledge-browser-meta"><span id="knowledge-count" role="status">Đang tải kho tri thức…</span><span class="muted">Chỉ đọc · không gọi AI</span></div><div class="knowledge-split"><div id="knowledge-list" aria-label="Các đoạn tri thức đã lập chỉ mục"></div><section id="knowledge-detail" aria-label="Nội dung tri thức đã chọn"><div class="empty">Chọn một đoạn đã lập chỉ mục để xem nội dung.</div></section></div><footer class="knowledge-pagination"><button class="btn" id="knowledge-prev" disabled>Trước</button><span id="knowledge-page">Trang 1</span><button class="btn" id="knowledge-next" disabled>Tiếp</button></footer></section>
           <details class="card knowledge-health"><summary>Trạng thái kho tri thức và mô hình</summary><div id="knowledge-status" class="knowledge-status">Đang tải trạng thái nguồn…</div></details>
@@ -514,7 +652,31 @@
     function row(a,full=false){const title=a.rule?.description||a.attack_type||'Historical event';const con=`${esc(a.agent?.name)} · ${esc(a.agent?.ip)} / rule ${esc(a.rule?.id)} · level ${esc(a.rule?.level)}`;const aiState=a.ai_status==='skipped'&&a.ai_group?'grouped':(a.ai_status||a.status);return`<tr data-alert="${esc(a.id||'')}"><td><span class="event">${esc(title)}</span><span class="sub">${esc(a.source_product==='zeek'?'Zeek · via Wazuh':(a.source||'historical'))}</span></td><td class="mono">${con}</td><td>${badge(a.severity)}</td><td>${state(aiState)}</td><td class="mono" style="color:var(--muted)">${date(a.created_at||a.timestamp)}</td></tr>`}
     function empty(cols,message){return`<tr><td colspan="${cols}" class="empty">${message}</td></tr>`}
     function wireRows(root){root.querySelectorAll('tr[data-alert]').forEach(r=>r.onclick=()=>openAlert(r.dataset.alert))}
-    function renderAlerts(){const recent=$('recent-alerts'),all=$('all-alerts');recent.innerHTML=attentionHTML();all.innerHTML=alerts.length?alerts.map(a=>row(a,true)).join(''):empty(5,'Chưa có cảnh báo.');recent.querySelectorAll('[data-next-investigation]').forEach(b=>b.onclick=()=>goInvestigation(b.dataset.nextInvestigation));wireRows(all);$('alert-summary').textContent=alerts.length===alertTotal?`${alertTotal} cảnh báo bảo mật`:`${alerts.length} đã tải · ${alertTotal} đã lưu`;const list=$('investigation-list');list.innerHTML=alerts.length?[...alerts].filter(a=>['queued','running','completed','failed'].includes(a.ai_status)||a.investigation_report).sort((a,b)=>({completed:2,running:0,failed:3,queued:1,skipped:4}[a.ai_status]??5)-({completed:2,running:0,failed:3,queued:1,skipped:4}[b.ai_status]??5)).map(a=>`<button data-investigation="${esc(a.id)}" aria-current="${String(a.id)===String(selectedInvestigation)}"><span class="event">${esc(a.rule?.description||a.attack_type||a.id)}</span><span class="sub">${esc(a.agent?.name)} · ${esc(severityName(a.severity))}</span><span class="investigation-list-status">${esc({running:'Đang điều tra',queued:'Đang chờ',completed:'Hoàn tất',failed:'Cần chú ý'}[a.ai_status]||a.ai_status||'Đang chờ')}</span></button>`).join(''):'<div class="empty">Không có cảnh báo để điều tra.</div>';if(!list.innerHTML)list.innerHTML='<div class="empty">Chưa có cuộc điều tra. Hãy chọn cảnh báo để đưa vào hàng đợi.</div>';list.querySelectorAll('[data-investigation]').forEach(b=>b.onclick=()=>investigate(b.dataset.investigation))}
+    // Compact investigation rail; display only, not investigation logic.
+    function investigationRailTime(value){
+      if(value==null||value==='')return {day:'—',clock:'—',ms:0,full:'Chưa ghi thời gian cảnh báo'};
+      const d=new Date(typeof value==='number'?value*1000:value);
+      if(Number.isNaN(d.getTime()))return {day:'—',clock:'—',ms:0,full:'Thời gian cảnh báo không hợp lệ'};
+      return {day:d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}),clock:d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}),ms:d.getTime(),full:localTime(value)};
+    }
+    function investigationRailResult(a){
+      const status=a.ai_status||'pending';
+      return {label:{running:'Đang điều tra',queued:'Đang chờ',completed:'Hoàn tất',failed:'Thất bại',skipped:'Đã bỏ qua',pending:'Đang chờ'}[status]||'Chưa xác định',kind:status};
+    }
+    function investigationRailRow(a){
+      const title=a.rule?.description||a.attack_type||a.id||'Cảnh báo bảo mật',agent=a.agent?.name||a.agent?.id||'Chưa rõ agent';
+      const severity=a.severity?severityName(a.severity):'Chưa rõ mức độ',time=investigationRailTime(a.timestamp),result=investigationRailResult(a);
+      const shortTime=time.ms?time.day.slice(0,5)+' '+time.clock:'—';
+      return `<button type="button" data-investigation="${esc(a.id)}" aria-current="${String(a.id)===String(selectedInvestigation)}" title="${esc(title+' · '+agent+' · '+severity+' · '+time.full+' · '+result.label)}"><span class="rail-title">${esc(title)}</span><span class="rail-time" title="${esc(time.full)}">${esc(shortTime)}</span><span class="rail-agent" title="${esc(agent+' · '+severity)}"><span class="rail-agent-name">${esc(agent)}</span><span class="rail-severity">· ${esc(severity)}</span></span><span class="investigation-list-status" data-result="${esc(result.kind)}">${esc(result.label)}</span></button>`;
+    }
+    function renderInvestigationRail(){
+      const list=$('investigation-list'),scroll=list.scrollTop,order={running:0,queued:1,completed:2,failed:3,skipped:4};
+      const rows=alerts.filter(a=>['queued','running','completed','failed'].includes(a.ai_status)||a.investigation_report).sort((a,b)=>(order[a.ai_status]??5)-(order[b.ai_status]??5)||investigationRailTime(b.timestamp).ms-investigationRailTime(a.timestamp).ms);
+      list.innerHTML=rows.length?rows.map(investigationRailRow).join(''):'<div class="empty">Chưa có cuộc điều tra.</div>';
+      list.scrollTop=scroll;
+      list.querySelectorAll('[data-investigation]').forEach(b=>b.onclick=()=>investigate(b.dataset.investigation));
+    }
+    function renderAlerts(){const recent=$('recent-alerts'),all=$('all-alerts');recent.innerHTML=attentionHTML();all.innerHTML=alerts.length?alerts.map(a=>row(a,true)).join(''):empty(5,'Chưa có cảnh báo.');recent.querySelectorAll('[data-next-investigation]').forEach(b=>b.onclick=()=>goInvestigation(b.dataset.nextInvestigation));wireRows(all);$('alert-summary').textContent=alerts.length===alertTotal?`${alertTotal} cảnh báo bảo mật`:`${alerts.length} đã tải · ${alertTotal} đã lưu`;renderInvestigationRail()}
     function render(data){const m=data.metrics||{};$('total').textContent=m.total??alerts.length;$('critical').textContent=m.critical??0;$('high').textContent=m.high??0;$('case-count').textContent=cases.length;renderAlerts()}
     async function refreshAll(){if(document.hidden||refreshing)return;refreshing=true;try{const [a,c,source,responses]=await Promise.all([api('/api/alerts'),api('/api/cases'),api('/api/sources/status'),api('/api/response/history')]);alerts=a.alerts||[];alertTotal=a.metrics?.total??alerts.length;alertNextCursor=a.next_cursor;$('alerts-older').hidden=!alertNextCursor;alertRevision=source.alert_revision;cases=c.cases||[];render(a);renderProgress();if(openedAlert)openAlert(openedAlert);if(selectedInvestigation)investigate(selectedInvestigation);else{const ready=alerts.find(x=>x.ai_status==='running')||alerts.find(x=>x.ai_status==='queued')||alerts.find(x=>x.ai_status==='completed'&&x.investigation_report);if(ready)investigate(ready.id)}renderResponse(responses.history||[]);backend(true,'Backend đang hoạt động');renderCollection(source);if(location.protocol==='file:')throw Error('Mở http://localhost:8100 để kết nối backend.')}catch(e){backend(false,'Backend không khả dụng');toast(e.message,true)}finally{refreshing=false}try{await refreshLogs()}catch(e){$('logs-summary').textContent='Không thể tải log: '+e.message}}
     function openAlert(id){openedAlert=id;const a=alerts.find(x=>String(x.id)===String(id));if(!a)return;$('modal-title').textContent=a.rule?.description||a.attack_type||'Historical alert';$('modal-meta').textContent=`${a.source_product==='zeek'?'Zeek · ':''}${a.agent?.name||'—'} · rule ${a.rule?.id||'—'} / level ${a.rule?.level??'—'}`;$('modal-content').innerHTML=alertSummary(a);if($('view-group-investigation'))$('view-group-investigation').onclick=()=>goInvestigation(a.ai_group.representative_alert_id);$('modal-view-investigation').onclick=()=>goInvestigation(id);$('modal-view-log').onclick=()=>goSourceLog(a);$('retry-ai').disabled=a.ai_allowed!==true||a.source!=='wazuh'||['queued','running'].includes(a.ai_status);$('retry-ai').hidden=$('retry-ai').disabled;$('retry-ai').textContent=['completed','failed'].includes(a.ai_status)?'Điều tra lại':'Điều tra bằng AI';$('retry-ai').onclick=async()=>{try{const result=await api('/api/alerts/'+encodeURIComponent(id)+'/investigate',{method:'POST'});toast(result.queued?'Đã đưa yêu cầu điều tra vào hàng đợi.':'Cảnh báo đang chờ hoặc đang được điều tra.');await refreshAll();openAlert(id)}catch(e){toast(e.message,true)}};$('modal').classList.remove('hidden')};function closeModal(){openedAlert=null;$('modal').classList.add('hidden')}function investigationText(a){
@@ -595,14 +757,217 @@
         <section class="assessment-section"><h3>Bằng chứng thiếu hoặc chưa đầy đủ</h3>${gaps.length?list(gaps.slice(0,2)):outcomes.length?'<p>Không có công cụ nào được ghi là rỗng, lỗi hoặc bị cắt.</p>':'<p>Không có trạng thái công cụ được ghi trong báo cáo này.</p>'}<details class="assessment-more"><summary>Chi tiết và việc cần xác minh${unknowns.length||questions.length||gaps.length>2?` (${unknowns.length+questions.length+Math.max(0,gaps.length-2)})`:''}</summary><div>${gaps.length>2?list(gaps.slice(2)):''}${unknowns.length?`<p>Thông tin AI cho biết chưa xác minh:</p>${list(unknowns)}`:''}${questions.length?`<p>Việc cần xác minh:</p>${list(questions)}`:'<p>AI chưa ghi câu hỏi xác minh cụ thể trong phần đang tải.</p>'}</div></details></section>
         ${analystReviewControl(data,r,a)}<div class="buttons report-links"><button class="btn" id="investigation-source">Xem log gốc</button><button class="btn" id="download-report">Tải báo cáo đầy đủ</button></div></div></section>`;
     }
+    // Presentation only: do not turn statuses or source names into investigation rules.
+    const investigationLabels={pending:'Chờ thực hiện',in_progress:'Đang thực hiện',running:'Đang chạy',completed:'Hoàn thành',inconclusive:'Chưa đủ kết luận',blocked:'Bị chặn',superseded:'Đã thay thế',failed:'Thất bại',error:'Lỗi',ok:'Có kết quả',empty:'Không có bản ghi khớp',truncated:'Kết quả bị giới hạn',unavailable:'Nguồn không khả dụng',partial:'Một phần',interrupted:'Bị gián đoạn',continue:'Tiếp tục điều tra',open:'Chưa xác minh',supported:'Được ủng hộ',refuted:'Bị phản bác',malicious:'Độc hại',benign:'Lành tính',uncertain:'Chưa xác định',high:'Cao',medium:'Trung bình',low:'Thấp','zeek.conn':'Kết nối mạng','zeek.dns':'DNS','zeek.http':'HTTP',auth:'Xác thực',privilege:'Đặc quyền',rootcheck:'Rootcheck',process:'Tiến trình',account:'Tài khoản',fim:'Toàn vẹn tệp',file_access:'Truy cập tệp',event_store:'Kho sự kiện',listener:'Cổng lắng nghe',service:'Dịch vụ',mitre:'MITRE ATT&CK',cve:'CVE',playbooks:'Playbook',interrupted_model_call:'Lượt suy luận bị gián đoạn',ollama_timeout:'Mô hình hết thời gian xử lý',time_budget:'Hết ngân sách thời gian',time_reserved_for_conclusion:'Dành thời gian kết luận',model_budget:'Hết ngân sách lượt suy luận',invalid_task_decision:'Quyết định AI không hợp lệ',invalid_plan_patch:'Bản điều chỉnh kế hoạch không hợp lệ',task_batch_limit:'Đạt giới hạn lượt điều tra',no_new_information:'Không thu được thông tin mới',no_observed_source:'Chưa quan sát được nguồn dữ liệu',dependency_blocked:'Nhiệm vụ phụ thuộc bị chặn'};
+    function investigationLabel(v){return esc(investigationLabels[v]||v||'Chưa ghi nhận')}
+    function investigationRefs(ids){return (ids||[]).length?ids.map(id=>`<code class="task-ref">${esc(id)}</code>`).join(' '):'Chưa ghi nhận';}
+    function investigationToolTitle(name){return ({get_alert:'Đọc cảnh báo gốc',search_auth_events:'Tra cứu sự kiện xác thực',search_privilege_events:'Tra cứu Privilege Events',search_account_events:'Tra cứu tài khoản',search_rootkit_evidence:'Tra cứu Kernel & Host',search_process_events:'Tra cứu tiến trình',search_related_alerts:'Tra cứu cảnh báo liên quan',search_file_changes:'Tra cứu thay đổi tệp',search_file_access:'Tra cứu truy cập tệp',search_zeek_connections:'Tra cứu kết nối mạng',search_zeek_dns:'Tra cứu DNS',search_zeek_http:'Tra cứu HTTP',summarize_zeek_flows:'Tổng hợp lưu lượng mạng',summarize_dns_activity:'Tổng hợp DNS',compare_dns_baseline:'So sánh hoạt động DNS',get_event_details:'Mở chi tiết sự kiện',search_runbook:'Tra cứu playbook',search_knowledge:'Tra cứu Knowledge Base'}[name]||name||'Công cụ')}
+    function investigationTextValue(v){return typeof v==='string'&&v.trim()?socViText(v):'Chưa ghi nhận'}
+    function investigationEvidenceLinks(ids){
+      const refs=[...new Set((ids||[]).filter(id=>typeof id==='string'&&id))];
+      if(!refs.length)return 'Chưa ghi nhận';
+      return `<details class="task-secondary"><summary>Xem ${refs.length} bằng chứng</summary><div class="investigation-ref-list">${refs.map(id=>`<button type="button" class="investigation-ref-link" data-investigation-evidence="${esc(id)}">${esc(id)}</button>`).join('')}</div></details>`;
+    }
+    function investigationAction(a,key){
+      const o=a.observations||{},total=o.total_matched,returned=a.returned_count;
+      const counts=Number.isFinite(returned)?`${returned} mục${Number.isFinite(total)?` / ${total} bản ghi`:''}`:'Chưa ghi số lượng';
+      const state=investigationLabel(a.status)+(a.cache_hit?' · Dùng lại kết quả':'')+(o.truncated&&a.status!=='truncated'?' · Bị giới hạn':'');
+      const json=esc(JSON.stringify({arguments:a.arguments??null,scope:o.scope??null,summary:o.summary??o.authentication_summary??null},null,2));
+      return `<details class="investigation-action-row" data-activity-id="${esc(key)}"><summary><span class="investigation-action-name"><span class="investigation-caret" aria-hidden="true"></span><b>${esc(investigationToolTitle(a.tool))}</b></span><span class="investigation-action-result"><strong>${esc(counts)}</strong>${state}</span></summary><div class="investigation-action-detail"><dl><dt>Câu hỏi</dt><dd>${investigationTextValue(a.question)}</dd><dt>Lý do lựa chọn</dt><dd>${investigationTextValue(a.rationale)}</dd><dt>Giả thuyết</dt><dd>${investigationRefs(a.hypothesis_ids)}</dd><dt>Kết quả</dt><dd>${esc(counts)} · ${state}${a.error?' · '+investigationLabel(a.error):''}</dd><dt>Bằng chứng</dt><dd>${investigationEvidenceLinks(a.evidence_ids)}</dd>${a.guidance_ids?.length?`<dt>Tài liệu tham khảo</dt><dd>${investigationRefs(a.guidance_ids)}</dd>`:''}</dl><details class="task-secondary"><summary>Tham số thực tế và dữ liệu tổng hợp</summary><p><code>${esc(a.tool)}</code></p><pre class="detail">${json}</pre></details></div></details>`;
+    }
+    function investigationBatches(batches,version,taskId){
+      if(!(batches||[]).length)return '';
+      return `<div class="investigation-action-table"><div class="investigation-action-columns"><span>Công cụ</span><span style="text-align:right">Kết quả</span></div>${batches.map((b,i)=>{const key='batch:'+version+':'+taskId+':'+(b.batch_id||i);return `<div class="investigation-round-divider"><b>Lượt ${i+1}</b><span>${investigationLabel(b.status)}${b.decision_reused?' · Dùng lại quyết định':''}${b.started?' · '+date(b.started):''}</span></div>${(b.actions||[]).map((a,j)=>investigationAction(a,key+':'+(a.action_id||j))).join('')||'<div class="investigation-round-note">Không có hành động công cụ được ghi nhận.</div>'}${b.error?`<div class="investigation-round-note">Lý do dừng: ${investigationLabel(b.error)}</div>`:''}${b.reason?`<details class="investigation-round-note" data-activity-id="${esc(key+':reason')}"><summary>Quyết định chung của AI</summary><p>${investigationTextValue(b.reason)}</p></details>`:''}`}).join('')}</div>`;
+    }
+    function investigationUnbatched(t){
+      const linked=new Set((t.batches||[]).flatMap(b=>[b.model_call_id,...(b.actions||[]).map(a=>a.call_id)].filter(Boolean)));
+      return (t.calls||[]).filter(c=>!linked.has(c.id)).map(c=>`<section class="task-action"><div class="task-heading"><b>${c.kind==='model'?'AI đánh giá nhiệm vụ / chọn công cụ':esc(investigationToolTitle(c.name))}</b><span class="status">${c.state==='completed'&&c.kind==='model'?'Đã nhận phản hồi, chưa liên kết lượt điều tra':investigationLabel(c.outcome||c.state)}</span></div><small>${date(c.started)}</small>${c.kind==='tool'?`<p>${c.state==='running'?'Đang chờ kết quả':`${esc(c.returned_count??'—')} mục trả về`}. Chưa có bản ghi lý do lựa chọn của lượt này.</p><details><summary>Tham số thực tế</summary><pre class="detail">${esc(JSON.stringify(c.arguments||{},null,2))}</pre></details>`:''}${c.error?`<p>${esc(c.error)}</p>`:''}</section>`).join('');
+    }
+    function investigationStagePanel(data){
+      if(!data.adaptive)return '';
+      const v=data.adaptive,terminal=['completed','failed'].includes(data.status),stages=v.stages||[];
+      const groups=[['triage','Khởi tạo'],['planning','Lập kế hoạch'],['investigating','Điều tra'],['concluding','Kết luận'],['verifying','Kiểm chứng'],['saving','Lưu kết quả']];
+      return `<details class="investigation-secondary" data-activity-id="investigation-stages"><summary>Các giai đoạn xử lý</summary>${groups.map(([key,label])=>{const entries=stages.filter(s=>s.name===key),last=entries.at(-1);let state=last?(last.state==='running'&&terminal?'Bị gián đoạn':last.state==='completed'?'Đã chạy':investigationLabel(last.state)):'Chưa thực hiện';if(key==='planning'&&v.plan_version)state='Đã tạo kế hoạch';else if(key==='planning'&&terminal&&!v.plan_version)state='Chưa tạo được kế hoạch';return `<div class="task-stage"><span>${label}</span><span>${state}</span></div>`}).join('')}</details>`;
+    }
+    // Presentation-only selection state; reset when incident changes.
+    const socWorkspaceState={incident:null,task:null,action:null,evidence:null,search:'',type:'all',index:new Map(),indexTotal:null,indexTerminal:false};
+    function socWorkspaceSync(data){
+      const key=String(data.id||data.report?.incident_id||data.summary?.incident_id||selectedInvestigation||'');
+      if(socWorkspaceState.incident!==key)Object.assign(socWorkspaceState,{incident:key,task:null,action:null,evidence:null,search:'',type:'all',index:new Map(),indexTotal:null,indexTerminal:false});
+      return socWorkspaceState;
+    }
+    function socList(v){return Array.isArray(v)?v:[]}
+    function socText(v){return investigationTextValue(v)}
+    // Number evidence by the server's existing ORDER BY event_time,id, never by a citation group.
+    function socDate(v){return String(localTime(v)).replace(/\s+(?:GMT|UTC)[+-]\d{1,2}(?::?\d{2})?(?=\s|$)/g,'')}
+    function socEvidenceTime(v){
+      const {clock,day}=investigationRailTime(v);
+      return `${esc(clock)}<br>${esc(day)}`;
+    }
+    function socPlainSeverity(v){return `<span class="soc-severity soc-severity-${esc(sev(v))}">${esc(severityName(v))}</span>`}
+    function socUniqueText(values){const seen=new Set();return socList(values).filter(v=>{if(typeof v!=='string'||!v.trim())return false;const key=v.normalize('NFKC').trim().replace(/\s+/g,' ').replace(/[.!?]+$/,'').toLocaleLowerCase('vi-VN');if(seen.has(key))return false;seen.add(key);return true})}
+    function socTextKey(v){return String(v||'').normalize('NFKC').trim().replace(/\s+/g,' ').replace(/[.!?]+$/,'').toLocaleLowerCase('vi-VN')}
+    async function socPrepareEvidenceIndex(data,run,items,section,request=null){
+      const s=socWorkspaceSync(data),total=Number(data.evidence_total??(section==='evidence'?data.total:NaN)),terminal=['completed','failed'].includes(data.status);
+      if(!Number.isSafeInteger(total)||total<0)return;
+      if(s.indexTotal===total&&s.indexTerminal===terminal)return;
+      const incident=s.incident,index=new Map();let offset=0,complete=false;
+      function append(rows,start){rows.forEach((e,i)=>{if(typeof e.evidence_id==='string'&&e.evidence_id)index.set(e.evidence_id,start+i+1)})}
+      try{
+        if(total===0){complete=true}
+        else if(section==='evidence'&&items.length===total){append(items,0);complete=true}
+        else{
+          // Bound background retrieval; unindexed evidence retains its real ID, not a fabricated number.
+          for(let p=0;p<10&&offset<total;p++){
+            const page=await api('/api/investigations/'+encodeURIComponent(run)+'?section=evidence&limit=100&offset='+offset);
+            if(Number(page.total)!==total)break;
+            append(socList(page.items),offset);
+            if(page.next_offset===null){complete=true;break}
+            if(!Number.isInteger(page.next_offset)||page.next_offset<=offset)break;
+            offset=page.next_offset;
+          }
+        }
+      }catch(_){/* Keep real identifiers clickable if the index cannot be loaded. */}
+      if(socWorkspaceState.incident!==incident||(request!==null&&request!==dossierRequest))return;
+      // Do not publish a mixed snapshot if evidence was inserted during pagination.
+      if(complete&&index.size===total||total>1000&&index.size===1000){s.index=index;s.indexTotal=total;s.indexTerminal=terminal}
+      else{s.index=new Map();s.indexTotal=null;s.indexTerminal=false}
+    }
+    function socEvidenceNumber(id){return socWorkspaceState.index.get(id)??null}
+    function socEvidenceButtons(ids){
+      const refs=[...new Set(socList(ids).filter(x=>typeof x==='string'&&x))].sort((a,b)=>(socEvidenceNumber(a)??Infinity)-(socEvidenceNumber(b)??Infinity)||a.localeCompare(b));
+      return refs.length?`<div class="soc-ref-list"><span class="soc-ref-label">Bằng chứng:</span>${refs.map(id=>`<button type="button" class="link soc-ref" title="${esc(id)}" aria-label="${esc(socEvidenceNumber(id)==null?'Xem bằng chứng '+id:'Xem bằng chứng số '+socEvidenceNumber(id))}" data-investigation-evidence="${esc(id)}">${socEvidenceNumber(id)==null?esc(id):'#'+socEvidenceNumber(id)}</button>`).join('<span class="soc-ref-sep">,</span>')}</div>`:'';
+    }
+    function socOverview(data,a){
+      const r=data.report||a?.investigation_report;
+      if(!r)return assessmentPanel(data,a)+responsePanel(data,a);
+      const list=v=>socList(v).filter(x=>typeof x==='string'&&x.trim());
+      const findings=socList(r.findings).filter(f=>f&&typeof f.statement==='string'&&f.statement.trim());
+      const findingMap=new Map();
+      for(const f of findings){const key=socTextKey(f.statement),prior=findingMap.get(key);if(prior)prior.evidence_ids.push(...socList(f.evidence_ids));else findingMap.set(key,{statement:f.statement,evidence_ids:[...socList(f.evidence_ids)]});}
+      const hypotheses=socList(r.hypotheses).filter(h=>h&&typeof h==='object');
+      const unresolved=socUniqueText([...list(r.unknowns),...list(r.analyst_tasks),...hypotheses.map(h=>h.question)]);
+      const recommendations=socUniqueText(list(r.recommendations));
+      const checks=unresolved.filter(x=>!recommendations.some(y=>socTextKey(x)===socTextKey(y)));
+      const reportSeverity=r.severity||a?.severity;
+      const verdict=String(r.verdict||'').toLowerCase();
+      const verdictTone=['malicious','benign','inconclusive'].includes(verdict)?verdict:'unknown';
+      const quality=r.assessment_status==='partial'||r.generated_by==='workflow_budget_stop'?'Chưa đầy đủ':['complete','completed'].includes(r.assessment_status)?'Đầy đủ':r.stop_reason?'Có giới hạn':'Chưa ghi nhận';
+      const stop=r.stop_reason?investigationLabel(r.stop_reason):'';
+      const confidence=Number.isFinite(r.confidence)&&r.confidence>=0&&r.confidence<=1?` · Độ tin cậy ước lượng: ${Math.round(r.confidence*100)}% (chưa hiệu chuẩn)`:'';
+      const section=(title,body,extra='')=>`<section class="soc-overview-block ${extra}"><h4>${title}</h4>${body}</section>`;
+      const items=values=>`<ul class="soc-overview-bullets">${values.map(v=>`<li>${socText(v)}</li>`).join('')}</ul>`;
+      const hypothesisContent=h=>{
+        const planned=socList(data.adaptive?.hypotheses).find(p=>p.id===h.id);
+        return planned?.explanation||h.explanation||h.statement||'Chưa ghi nhận nội dung giả thuyết.';
+      };
+      const response=responsePanel(data,a);
+      return `<section class="soc-overview soc-overview-compact">
+        <h3>Đánh giá sự cố</h3>
+        <div class="soc-overview-kpis">
+          <div><small>Kết luận</small><strong class="soc-overview-verdict ${verdictTone}"${confidence?` title="${esc(confidence.slice(3))}"`:''}>${esc(verdictName(r.verdict))}</strong></div>
+          <div><small>Mức độ nghiêm trọng</small>${reportSeverity?socPlainSeverity(reportSeverity):'<strong>Chưa ghi nhận</strong>'}</div>
+          <div><small>Mức độ hoàn thiện báo cáo</small><strong>${esc(quality)}</strong>${stop?`<span class="soc-overview-stop" title="${esc(stop)}">${esc(stop)}</span>`:''}</div>
+        </div>
+        ${section('Tóm tắt điều tra',`<p>${r.reasoning?socText(r.reasoning):'Chưa có tóm tắt được ghi nhận.'}</p>`)}
+        ${hypotheses.length?section('Giả thuyết điều tra',`<div class="soc-overview-table-wrap" role="region" aria-label="Giả thuyết điều tra" tabindex="0"><table class="soc-overview-table soc-overview-hyp-table" aria-label="Giả thuyết điều tra"><colgroup><col class="soc-overview-id"><col><col class="soc-overview-status-col"><col class="soc-overview-evidence-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">ID</th><th scope="col">Nội dung giả thuyết</th><th scope="col">Trạng thái</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${hypotheses.map(h=>`<tr><td class="soc-overview-id">${esc(h.id||'—')}</td><td>${socText(hypothesisContent(h))}${h.statement&&socTextKey(h.statement)!==socTextKey(hypothesisContent(h))?`<small class="soc-overview-assessment">Đánh giá: ${socText(h.statement)}</small>`:''}</td><td>${esc(investigationLabel(h.status))}</td><td>${socList(h.supporting).length?`<div class="soc-overview-evidence-group"><span>Ủng hộ:</span>${socEvidenceButtons(h.supporting)}</div>`:''}${socList(h.refuting).length?`<div class="soc-overview-evidence-group"><span>Phản bác:</span>${socEvidenceButtons(h.refuting)}</div>`:''}${!socList(h.supporting).length&&!socList(h.refuting).length?(socEvidenceButtons(h.evidence_ids)||'<span class="soc-muted">Chưa có</span>'):''}</td></tr>`).join('')}</tbody></table></div>`):''}
+        ${section('Phát hiện chính',findingMap.size?`<div class="soc-overview-table-wrap" role="region" aria-label="Phát hiện chính" tabindex="0"><table class="soc-overview-table" aria-label="Phát hiện chính"><colgroup><col class="soc-overview-id"><col><col class="soc-overview-evidence-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">#</th><th scope="col">Nội dung phát hiện</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${[...findingMap.values()].map((f,i)=>`<tr><td class="soc-overview-id">${i+1}</td><td>${socText(f.statement)}</td><td>${socEvidenceButtons(f.evidence_ids)||'<span class="soc-muted">Chưa có</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="soc-muted">Chưa có phát hiện được ghi nhận.</p>')}
+        ${section('Đề xuất phản ứng',`${recommendations.length?items(recommendations):'<p class="soc-muted">Chưa có khuyến nghị của AI được ghi nhận.</p>'}${checks.length?`<details class="soc-overview-checks"><summary>Cần xác minh thêm (${checks.length})</summary>${items(checks)}</details>`:''}${response}${analystReviewControl(data,r,a)}`,'soc-overview-response')}
+        <div class="buttons soc-report-links"><button type="button" class="btn" id="investigation-source">Xem log gốc</button><button type="button" class="btn" id="download-report">Tải báo cáo</button></div>
+      </section>`;
+    }
+    function socTaskStatus(t,data){return ['completed','failed'].includes(data.status)&&t.status==='pending'?'Chưa thực hiện':['completed','failed'].includes(data.status)&&t.status==='in_progress'?'Bị gián đoạn':investigationLabel(t.status)}
+    function socTaskRows(t){
+      const rows=[],linked=new Set();
+      socList(t.batches).forEach((b,i)=>{
+        if(b.model_call_id)linked.add(b.model_call_id);
+        socList(b.actions).forEach((a,j)=>{if(a.call_id)linked.add(a.call_id);rows.push({key:`${b.batch_id||i}:${a.action_id||j}:${j}`,round:i+1,a,b});});
+        if(!socList(b.actions).length)rows.push({key:`${b.batch_id||i}:none`,round:i+1,a:null,b});
+      });
+      socList(t.calls).filter(c=>!linked.has(c.id)).forEach((c,i)=>rows.push({key:`call:${c.id||i}`,round:null,a:null,c}));
+      return rows;
+    }
+    function socActionResult(a){const o=a.observations||{},n=a.returned_count,total=o.total_matched;return `${Number.isFinite(n)?n+' mục trả về':'Chưa ghi số lượng'}${Number.isFinite(total)?' · '+total+' bản ghi phù hợp':''}`}
+    function socActionStatus(a){return investigationLabel(a.status)+(a.cache_hit?' · Dùng lại':'')+(a.observations?.truncated&&a.status!=='truncated'?' · Bị giới hạn':'')}
+    function socActionDetail(row){
+      if(!row)return '<p class="soc-empty">Chọn một hành động để xem câu hỏi, lý do và kết quả.</p>';
+      const {a,b,c}=row;
+      if(!a){return `<h4>${c?esc(c.kind==='model'?'Lượt suy luận':investigationToolTitle(c.name)):'Lượt điều tra chưa có hành động'}</h4><p class="soc-muted">${investigationLabel(c?.outcome||c?.state||b?.status)}</p>${b?.reason?`<p>${socText(b.reason)}</p>`:''}${c?.error||b?.error?`<p>${investigationLabel(c?.error||b?.error)}</p>`:''}${c?.kind==='tool'?`<p>${Number.isFinite(c.returned_count)?esc(c.returned_count)+' mục trả về':'Chưa ghi số lượng'}</p>${socEvidenceButtons(c.evidence_ids)}<details><summary>Tham số thực tế</summary><pre class="detail">${esc(JSON.stringify(c.arguments??null,null,2))}</pre></details>`:''}`}
+      const o=a.observations||{};
+      return `<h4>${esc(investigationToolTitle(a.tool))}</h4><small class="soc-muted">${esc(a.tool)} · Lượt ${esc(row.round)}</small><dl class="soc-detail-fields"><dt>Câu hỏi</dt><dd>${socText(a.question)}</dd><dt>Lý do lựa chọn</dt><dd>${socText(a.rationale)}</dd>${socList(a.hypothesis_ids).length?`<dt>Giả thuyết</dt><dd>${investigationRefs(a.hypothesis_ids)}</dd>`:''}<dt>Kết quả</dt><dd>${esc(socActionResult(a))}<br><small>${socActionStatus(a)}${a.error?' · '+investigationLabel(a.error):''}</small></dd></dl>${socList(a.evidence_ids).length?`${socEvidenceButtons(a.evidence_ids)}`:''}${socList(a.guidance_ids).length?`<h5>Tài liệu tham khảo</h5>${investigationRefs(a.guidance_ids)}`:''}<details class="soc-secondary"><summary>Tham số thực tế và dữ liệu tổng hợp</summary><pre class="detail">${esc(JSON.stringify({arguments:a.arguments??null,scope:o.scope??null,summary:o.summary??o.authentication_summary??null},null,2))}</pre></details>${b?.reason?`<details class="soc-secondary"><summary>Quyết định chung của lượt điều tra</summary><p>${socText(b.reason)}</p></details>`:''}`;
+    }
+    function socTaskDetail(t,data){
+      if(!t)return '<p class="soc-empty">Chưa có nhiệm vụ được xác thực.</p>';
+      const a=t.assessment||{},rows=socTaskRows(t),active=rows.find(r=>r.key===socWorkspaceState.action);
+      const qs=socUniqueText(a.open_questions).filter(q=>socTextKey(q)!==socTextKey(t.question)&&socTextKey(q)!==socTextKey(t.objective)),findings=socList(a.findings);
+      return `<div class="soc-task-detail">${t.question&&socTextKey(t.question)!==socTextKey(t.objective)?`<p class="soc-question"><span class="soc-muted">Câu hỏi: </span>${socText(t.question)}</p>`:''}<details class="soc-secondary"><summary>Tiêu chí và phạm vi nhiệm vụ</summary><dl class="soc-detail-fields"><dt>Tiêu chí hoàn thành</dt><dd>${socText(t.completion_criteria)}</dd><dt>Ưu tiên</dt><dd>${investigationLabel(t.priority)}</dd><dt>Nguồn ứng viên</dt><dd>${socList(t.candidate_sources).map(investigationLabel).join(', ')||'Chưa ghi nhận'}</dd><dt>Giả thuyết / khoảng trống</dt><dd>${investigationRefs(t.hypotheses)} · ${esc(t.gap||'—')}</dd>${socList(t.dependencies).length?`<dt>Phụ thuộc</dt><dd>${investigationRefs(t.dependencies)}</dd>`:''}${t.replacement_task_id?`<dt>Nhiệm vụ thay thế</dt><dd>${esc(t.replacement_task_id)}</dd>`:''}</dl></details><div class="soc-section-title"><h4>Hành động điều tra</h4><small>${rows.filter(r=>r.a||r.c?.kind==='tool').length} hành động ghi nhận</small></div>${rows.length?`<div class="soc-master-detail"><div class="soc-data-list"><div class="soc-action-grid soc-table-head"><span>Công cụ</span><span>Lượt</span><span>Kết quả</span></div>${rows.map(r=>`<button type="button" class="soc-action-grid soc-table-row" data-soc-action="${esc(r.key)}" aria-pressed="${r.key===socWorkspaceState.action}"><span>${esc(r.a?investigationToolTitle(r.a.tool):r.c?(r.c.kind==='model'?'Lượt suy luận chưa liên kết':investigationToolTitle(r.c.name)):'Không có hành động')}<small>${r.a?socActionStatus(r.a):investigationLabel(r.c?.outcome||r.c?.state||r.b?.status)}</small></span><span>${esc(r.round??'—')}</span><span>${r.a?esc(Number.isFinite(r.a.returned_count)?r.a.returned_count+' mục':'—'):'—'}</span></button>`).join('')}</div><div class="soc-inspector" data-soc-action-inspector>${socActionDetail(active)}</div></div>`:'<p class="soc-empty">Chưa có hành động được ghi nhận.</p>'}<section class="soc-section"><h4>Kết quả nhiệm vụ</h4><p class="soc-muted">${socTaskStatus(t,data)}${t.reason?' · '+investigationLabel(t.reason):''}</p>${a.outcome_reason?`<p>${socText(a.outcome_reason)}</p>`:''}${findings.length||socList(a.hypotheses).length?`<details class="soc-secondary"><summary>Nhận định riêng của nhiệm vụ</summary>${findings.map(f=>`<p>${socText(f.statement)}</p>${socEvidenceButtons(f.evidence_ids)}`).join('')}${socList(a.hypotheses).map(h=>`<p>${esc(h.hypothesis_id)} · ${investigationLabel(h.status)}: ${socText(h.rationale)}</p>`).join('')}</details>`:''}${qs.length?`<ul class="soc-plain-list">${qs.map(q=>`<li>${socText(q)}</li>`).join('')}</ul>`:''}</section></div>`;
+    }
     function adaptivePlanPanel(data){
-      const v=data.adaptive;if(!v)return '';
-      const perf=v.performance||{},summary=data.summary||{},num=(x)=>typeof x==='number'&&Number.isFinite(x)?esc(x):'—';
-      const statuses={pending:'Chờ',in_progress:'Đang thực hiện',completed:'Hoàn thành',inconclusive:'Chưa đủ kết luận',blocked:'Bị chặn',superseded:'Đã thay thế'};
-      const tasks=(v.tasks||[]).map(t=>{const a=t.assessment||{};return `<details class="ai-action" data-activity-id="${esc('v2-task:'+v.plan_version+':'+t.id)}"><summary><b>${esc(t.id)} · ${esc(t.question||t.objective||'')}</b> <span class="status">${esc(statuses[t.status]||t.status||'Chưa ghi')}</span></summary><p><b>Mục tiêu:</b> ${esc(t.objective||'—')}</p><p><b>Tiêu chí hoàn thành:</b> ${esc(t.completion_criteria||'—')}</p><p><b>Nguồn ứng viên:</b> ${(t.candidate_sources||[]).map(esc).join(', ')||'—'} · <b>Giả thuyết:</b> ${(t.hypotheses||[]).map(esc).join(', ')||'—'}</p>${t.reason?`<p><b>Lý do trạng thái:</b> ${esc(t.reason)}</p>`:''}${t.replacement_task_id?`<p>Nhiệm vụ thay thế được AI đề xuất: ${esc(t.replacement_task_id)} (xem trạng thái nhiệm vụ thay thế).</p>`:''}${a.outcome_reason?`<p><b>Nhận định AI:</b> ${esc(a.outcome_reason)}</p>`:''}${(a.findings||[]).map(f=>`<p>${esc(f.statement)} <small>[${(f.evidence_ids||[]).map(esc).join(', ')}]</small></p>`).join('')}${(a.hypotheses||[]).map(h=>`<p>${esc(h.hypothesis_id)} · ${esc(h.status)}: ${esc(h.rationale||'')}</p>`).join('')}${(a.open_questions||[]).map(q=>`<p>Chưa xác minh: ${esc(q)}</p>`).join('')}</details>`}).join('');
-      const hypotheses=(v.hypotheses||[]).map(h=>`<p><b>${esc(h.id)}</b> · ${esc(h.kind)}: ${esc(h.explanation)}</p>`).join('');
-      const revisions=(v.patches||[]).map(r=>`<p>V${esc(r.version)} · ${esc(r.reason||'')} · Thêm ${(r.added||[]).map(esc).join(', ')||'—'} · Sửa ${(r.updated||[]).map(esc).join(', ')||'—'} · Bỏ ${(r.removed||[]).map(esc).join(', ')||'—'}</p>`).join('');
-      return `<details class="investigation-extra" data-activity-id="v2-plan"><summary>Adaptive V2 · Kế hoạch AI${v.plan_version?' (V'+esc(v.plan_version)+')':''}</summary><p><b>LLM điều tra:</b> ${num(perf.model_calls??summary.model_calls)} · <b>Tool:</b> ${num(perf.tool_calls??summary.tool_calls)} · <b>Thời gian điều tra:</b> ${typeof perf.wall_seconds==='number'?esc(duration(perf.wall_seconds)):'đang cập nhật'}</p><p><b>Token vào / ra:</b> ${num(perf.prompt_tokens)} / ${num(perf.output_tokens)} · <b>Cache hit:</b> ${num(perf.cache_hits)} · <b>Replan:</b> ${num(perf.replan_attempts)}</p>${v.objective?`<p><b>Mục tiêu kế hoạch:</b> ${esc(v.objective)}</p>`:''}${tasks||'<p>Chưa có kế hoạch được xác thực.</p>'}${hypotheses?`<details data-activity-id="v2-hypotheses"><summary>Giả thuyết ban đầu</summary>${hypotheses}</details>`:''}${revisions?`<details data-activity-id="v2-revisions"><summary>Lịch sử điều chỉnh kế hoạch</summary>${revisions}</details>`:''}<small>Trạng thái nhiệm vụ và nhận định AI không thay thế kết luận kiểm chứng. Chỉ số điều tra không bao gồm xử lý phản ứng.</small></details>`;
+      const v=data.adaptive;if(!v)return '<p class="soc-empty">Hồ sơ chưa có dữ liệu kế hoạch điều tra.</p>';
+      socWorkspaceSync(data);
+      const tasks=socList(v.tasks),selected=tasks.find(t=>t.id===socWorkspaceState.task)||tasks.find(t=>t.status==='in_progress')||tasks[0];
+      if(selected&&selected.id!==socWorkspaceState.task){socWorkspaceState.task=selected.id;socWorkspaceState.action=null}
+      const hypotheses=socList(v.hypotheses),revisions=socList(v.patches),history=socList(v.history);
+      return `<section class="soc-plan"><div class="soc-section-title"><h3>Kế hoạch điều tra</h3><small>${tasks.filter(t=>t.status==='completed').length}/${tasks.length} nhiệm vụ hoàn thành</small></div>${v.objective?`<p>${socText(v.objective)}</p>`:''}${v.stop_reason?`<p class="soc-muted">Kết thúc: ${investigationLabel(v.stop_reason)}</p>`:''}${hypotheses.length?`<details class="soc-secondary" data-activity-id="soc-initial-hypotheses"><summary>Giả thuyết ban đầu (${hypotheses.length})</summary>${hypotheses.map(h=>`<p><b>${esc(h.id)}</b> · ${socText(h.explanation)}</p>`).join('')}</details>`:''}<div class="soc-section-title"><h4>Nhiệm vụ điều tra</h4></div><div class="soc-data-list">${tasks.map(t=>`<button type="button" class="soc-task-row soc-table-row" data-soc-task="${esc(t.id)}" aria-pressed="${t.id===selected?.id}"><span><b>${esc(t.id)}</b> · ${socText(t.objective||t.question)}</span><span>${socTaskStatus(t,data)}</span></button>`).join('')}</div><div data-soc-task-detail>${socTaskDetail(selected,data)}</div>${revisions.length||history.length?`<details class="soc-secondary" data-activity-id="soc-plan-history"><summary>Lịch sử điều chỉnh kế hoạch</summary>${revisions.map(r=>`<p>Lần ${esc(r.version)} · ${socText(r.reason)} · Thêm ${investigationRefs(r.added)} · Sửa ${investigationRefs(r.updated)} · Bỏ ${investigationRefs(r.removed)}</p>`).join('')}${history.map(h=>`<h4>Kế hoạch lần ${esc(h.plan_version)} · ${esc(h.task_id)}</h4>${socList(h.batches).map((b,i)=>`<details class="soc-secondary"><summary>Lượt ${i+1} · ${investigationLabel(b.status)}</summary>${b.reason?`<p>${socText(b.reason)}</p>`:''}${socList(b.actions).map(a=>`<details class="soc-secondary"><summary>${esc(investigationToolTitle(a.tool))} · ${esc(socActionResult(a))}</summary>${socActionDetail({a,b,round:i+1})}</details>`).join('')}</details>`).join('')}`).join('')}</details>`:''}${v.projection_truncated?'<p class="soc-muted">Một phần lịch sử chưa được tải trong bản trình bày này.</p>':''}</section>`;
+    }
+    // Reuse the existing typed evidence renderer, not a second interpretation of raw telemetry.
+    const socEvidenceMetaCache=new WeakMap();
+    function socEvidenceMeta(item){
+      if(socEvidenceMetaCache.has(item))return socEvidenceMetaCache.get(item);
+      const tpl=document.createElement('template');tpl.innerHTML=compactInvestigationEvidence(item);
+      const summary=tpl.content.querySelector('summary'),d=item.data||{};
+      const title=summary?.querySelector('b')?.textContent||d.rule?.description||d.log_type||'Bản ghi';
+      const desc=socUniqueText([...(summary?.querySelectorAll('p')||[])].map(x=>x.textContent)).filter(x=>socTextKey(x)!==socTextKey(title)).join(' · ');
+      for(const field of tpl.content.querySelectorAll('.evidence-field')){const dt=field.querySelector('dt'),dd=field.querySelector('dd');if(dt&&dd&&/^(thời gian sự kiện|event time)$/i.test(dt.textContent.trim()))dd.textContent=socDate(item.event_time||d.event_time)}
+      const sensor=d.source_product||(/^WAZUH-/i.test(String(item.source_record_id||d.id||''))?'Wazuh':null);
+      const source=item.evidence_type==='aggregate'?'Tổng hợp':({wazuh:'Wazuh',zeek:'Zeek'}[String(sensor||'').toLowerCase()]||sensor||item.source||'Chưa ghi nhận');
+      const role=({trigger:'Cảnh báo khởi tạo',observed:'Quan sát',aggregate:'Dữ liệu tổng hợp',guidance:'Tài liệu tham khảo'})[item.evidence_type]||item.evidence_type||'Khác';
+      const meta={item,title,desc,source,role,agent:d.agent?.name||d.agent?.id||'',detail:tpl.content.querySelector('.evidence-expanded')?.innerHTML||null};socEvidenceMetaCache.set(item,meta);return meta;
+    }
+    function socEvidenceRows(metas){
+      const s=socWorkspaceState,q=s.search.trim().toLocaleLowerCase('vi-VN');
+      const exact=q.match(/^#(\d+)$/);return metas.filter(m=>(s.type==='all'||m.item.evidence_type===s.type)&&(!q||(exact?socEvidenceNumber(m.item.evidence_id)===Number(exact[1]):[m.title,m.desc,m.source,m.role,m.agent,m.item.evidence_id,m.item.event_time,socEvidenceNumber(m.item.evidence_id)].join(' ').toLocaleLowerCase('vi-VN').includes(q))));
+    }
+    function socEvidenceInspector(m){
+      if(!m)return '<p class="soc-empty">Chọn một bản ghi để xem chi tiết.</p>';
+      return `<h4>${socEvidenceNumber(m.item.evidence_id)!=null?'#'+socEvidenceNumber(m.item.evidence_id)+' · ':''}${esc(m.title)}</h4><p class="soc-muted">${esc(socDate(m.item.event_time))} · ${esc(m.role)} · ${esc(m.source)}</p>${m.desc?`<p>${esc(m.desc)}</p>`:''}${m.detail!==null?`<div class="soc-evidence-detail">${m.detail}</div>`:evidenceHTML(m.item)}`;
+    }
+    function socEvidenceTable(metas){
+      const rows=socEvidenceRows(metas),selected=rows.find(m=>m.item.evidence_id===socWorkspaceState.evidence);
+      return `<div class="soc-data-list soc-evidence-scroll"><div class="soc-evidence-grid soc-table-head"><span>#</span><span>Thời gian</span><span>Nội dung</span><span>Nguồn</span></div>${rows.map(m=>`<button type="button" class="soc-evidence-grid soc-table-row" data-soc-evidence="${esc(m.item.evidence_id)}" aria-pressed="${m.item.evidence_id===socWorkspaceState.evidence}"><span class="soc-row-no">${socEvidenceNumber(m.item.evidence_id)??'—'}</span><span class="soc-time">${socEvidenceTime(m.item.event_time)}</span><span><b>${esc(m.title)}</b>${m.desc?`<small class="soc-evidence-excerpt" title="${esc(m.desc)}">${esc(m.desc)}</small>`:''}${['trigger','aggregate','guidance'].includes(m.item.evidence_type)?`<small>${esc(m.role)}</small>`:''}</span><span>${esc(m.source)}</span></button>`).join('')||'<p class="soc-empty">Không có bản ghi phù hợp trong phần đã tải.</p>'}</div><div class="soc-inspector" data-soc-evidence-inspector>${socEvidenceInspector(selected)}</div>`;
+    }
+    function socEvidencePanel(data,items){
+      socWorkspaceSync(data);
+      const metas=items.map(socEvidenceMeta),types=[...new Set(metas.map(m=>m.item.evidence_type).filter(Boolean))];
+      const s=socWorkspaceState;if(s.type!=='all'&&!types.includes(s.type))s.type='all';
+      return `<section class="soc-evidence"><div class="soc-section-title"><h3>Bằng chứng đã thu thập</h3><small>${items.length}/${data.total??items.length} đã tải · Giờ địa phương</small></div><div class="soc-evidence-filters"><input type="search" data-soc-search aria-label="Tìm bằng chứng đã tải" placeholder="Tìm nội dung, ID hoặc # số thứ tự…" value="${esc(s.search)}"><select data-soc-type aria-label="Loại bằng chứng"><option value="all">Tất cả loại</option>${types.map(t=>`<option value="${esc(t)}" ${t===s.type?'selected':''}>${esc(metas.find(m=>m.item.evidence_type===t).role)}</option>`).join('')}</select></div><div class="soc-master-detail" data-soc-evidence-table>${socEvidenceTable(metas)}</div>${dossierOffset!==null?'<button type="button" class="btn" id="dossier-more">Tải thêm bằng chứng</button>':''}</section>`;
+    }
+    function socWireWorkspace(box,data,a,items){
+      if(dossierSection==='activity'){
+        const tasks=socList(data.adaptive?.tasks),root=box.querySelector('.soc-plan');
+        if(root){root.onclick=event=>{
+          const taskButton=event.target.closest('[data-soc-task]'),actionButton=event.target.closest('[data-soc-action]');
+          if(taskButton){const t=tasks.find(t=>t.id===taskButton.dataset.socTask);if(!t)return;socWorkspaceState.task=t.id;socWorkspaceState.action=null;root.querySelectorAll('[data-soc-task]').forEach(b=>b.setAttribute('aria-pressed',String(b===taskButton)));root.querySelector('[data-soc-task-detail]').innerHTML=socTaskDetail(t,data);wireSocVietnamese(box);}
+          else if(actionButton){const t=tasks.find(t=>t.id===socWorkspaceState.task);if(!t)return;const row=socTaskRows(t).find(r=>r.key===actionButton.dataset.socAction);if(!row)return;socWorkspaceState.action=row.key;root.querySelectorAll('[data-soc-action]').forEach(b=>b.setAttribute('aria-pressed',String(b===actionButton)));root.querySelector('[data-soc-action-inspector]').innerHTML=socActionDetail(row);wireSocVietnamese(box);}
+        };}
+      }
+      if(dossierSection==='evidence'){
+        const root=box.querySelector('.soc-evidence'),metas=items.map(socEvidenceMeta);
+        if(root){const table=root.querySelector('[data-soc-evidence-table]');const redraw=()=>{table.innerHTML=socEvidenceTable(metas)};
+          root.querySelector('[data-soc-search]').oninput=e=>{socWorkspaceState.search=e.target.value;redraw()};root.querySelector('[data-soc-type]').onchange=e=>{socWorkspaceState.type=e.target.value;redraw()};
+          table.onclick=e=>{const button=e.target.closest('[data-soc-evidence]');if(!button)return;const m=metas.find(m=>m.item.evidence_id===button.dataset.socEvidence);if(!m)return;socWorkspaceState.evidence=m.item.evidence_id;table.querySelectorAll('[data-soc-evidence]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));table.querySelector('[data-soc-evidence-inspector]').innerHTML=socEvidenceInspector(m);};
+        }
+      }
+      box.onclick=event=>{const b=event.target.closest('[data-investigation-evidence]');if(b&&box.contains(b))void openInvestigationEvidence(a,b.dataset.investigationEvidence)};
+    }
+    async function openInvestigationEvidence(a,id){
+      if(!a||!id)return;dossierSection='evidence';dossierSignature='';socWorkspaceState.search='';socWorkspaceState.type='all';socWorkspaceState.evidence=id;
+      await loadDossier(a,false,true);
+      const current=()=>String(selectedInvestigation)===String(a.id)&&dossierSection==='evidence';
+      for(let i=0;current()&&!dossierItems.some(e=>e.evidence_id===id)&&Number.isInteger(dossierOffset)&&i<100;i++){const before=dossierOffset;await loadDossier(a,true);if(before===dossierOffset)break;}
+      if(!current())return;
+      const box=$('investigation-dossier'),target=[...(box?.querySelectorAll('[data-soc-evidence]')||[])].find(e=>e.dataset.socEvidence===id);
+      if(target){target.click();target.scrollIntoView({block:'nearest'});target.focus({preventScroll:true})}else toast('Chưa tìm thấy bằng chứng trong hồ sơ đã tải.',true);
     }
     function investigationWorkspace(data,a){
       return `<details class="investigation-workspace response-workspace" data-overview-workspace="investigation"><summary>Kết quả điều tra · xem đánh giá và bằng chứng</summary>${assessmentPanel(data,a)}</details>`;
@@ -646,27 +1011,39 @@
       return `<h4>Thống kê xác thực do hệ thống tổng hợp</h4><div style="overflow:auto"><table><thead><tr><th>Người dùng</th><th>IP nguồn</th><th>Lần thử xác nhận thất bại</th><th>Bản ghi thất bại</th><th>Lần thành công</th><th>Bản ghi thành công</th><th>Không rõ</th><th>Thất bại trước khi thành công</th></tr></thead><tbody>${summary.groups.map(g=>`<tr><td>${esc(g.username||'Unknown')}</td><td>${esc(g.source_ip||'Unknown')}</td><td>${typeof g.failure_record_count==='number'?g.failure_count:'Chưa xác định'}</td><td>${typeof g.failure_record_count==='number'?g.failure_record_count:g.failure_count}</td><td>${typeof g.success_record_count==='number'?g.success_count:'Chưa xác định'}</td><td>${typeof g.success_record_count==='number'?g.success_record_count:g.success_count}</td><td>${g.unknown_count}</td><td>${typeof g.failure_record_count==='number'&&typeof g.success_record_count==='number'&&g.failure_before_success?'Yes':'Chưa xác định'}</td></tr>`).join('')}</tbody></table></div><small>Lần thử chỉ được tính từ log sshd thể hiện rõ kết quả hoặc sự kiện Windows 4624/4625. Bản ghi PAM/alert tổng hợp vẫn được giữ nhưng không tính thêm lần thử; số liệu chỉ bao gồm log đã lưu và không chứng minh máy đã bị xâm nhập.${summary.groups_truncated||summary.display_truncated?' Một số nhóm không được hiển thị.':''}</small>`;
     }
     function activityHTML(item,index){
-      const state=item.state==='error'||['error','unavailable'].includes(item.outcome)?'error':item.state;
+      const state=item.outcome||item.adaptive?.status||item.state;
       const v2Names={triage:'Phân tích cảnh báo (Triage)',planner:'AI lập kế hoạch',task_investigator:'AI đánh giá nhiệm vụ và chọn công cụ',conditional_replanner:'AI điều chỉnh kế hoạch',task_batch:'Kết quả nhóm công cụ',findings_assessment:'AI đánh giá bằng chứng',review_gate:'Quyết định điều phối',plan_patch:'Áp dụng PlanPatch',replan_attempt:'Lần điều chỉnh kế hoạch'};
-      const title=item.kind==='stage'?(aiStages[item.name]||item.name):item.kind==='tool'?item.name:item.name==='report'?'Tạo kết luận có cấu trúc':item.name==='response_recommendation'?'Đối chiếu playbook và gợi ý phản ứng':item.kind==='model'?(v2Names[item.name]||'Chọn công cụ điều tra'):(v2Names[item.kind]||item.name);
-      const meta=item.adaptive||{},adaptiveText=[meta.task_id?'Task '+meta.task_id:'',meta.plan_version?'V'+meta.plan_version:'',meta.route,meta.status,meta.proposed_outcome,meta.reason,meta.outcome_reason,meta.detail,meta.error].filter(Boolean).map(esc).join(' · ');
-      const query=item.query?.arguments||item.query||{},result=item.kind==='tool'?(item.state==='running'?'Đang chờ kết quả công cụ':`${item.outcome||item.state} · ${item.result_count||0} bản ghi trả về`):'';
-      const scope=[query.agent_id?'Agent '+query.agent_id:'',query.ip?'IP '+query.ip:'',query.since?'From '+localTime(query.since):'',query.until?'To '+localTime(query.until):'',query.limit?'Limit '+query.limit:''].filter(Boolean).join(' · ');
+      const title=item.kind==='stage'?(aiStages[item.name]||item.name):item.kind==='tool'?investigationToolTitle(item.name):item.name==='report'?'Tạo kết luận có cấu trúc':item.name==='response_recommendation'?'Đối chiếu playbook và gợi ý phản ứng':item.kind==='model'?(v2Names[item.name]||'Chọn công cụ điều tra'):(v2Names[item.kind]||item.name);
+      const meta=item.adaptive||{},adaptiveText=[meta.task_id?'Nhiệm vụ '+meta.task_id:'',meta.plan_version?'Kế hoạch lần '+meta.plan_version:'',meta.route,meta.status,meta.proposed_outcome,meta.reason,meta.outcome_reason,meta.detail,meta.error].filter(Boolean).map(esc).join(' · ');
+      const query=item.query?.arguments||item.query||{},result=item.kind==='tool'?(item.state==='running'?'Đang chờ kết quả công cụ':`${investigationLabels[item.outcome||item.state]||item.outcome||item.state} · ${item.result_count??0} bản ghi trả về`):'';
+      const scope=[query.agent_id?'Agent '+query.agent_id:'',query.ip?'IP '+query.ip:'',query.since?'Từ '+localTime(query.since):'',query.until?'Đến '+localTime(query.until):'',query.limit?'Giới hạn '+query.limit:''].filter(Boolean).join(' · ');
       const timing=item.finished?esc(duration(item.finished-item.started)):item.state==='running'?`<span data-activity-started="${esc(item.started)}">${esc(duration(Date.now()/1000-item.started))}</span>`:'Chưa ghi thời gian hoàn thành';
       const choices=item.selected_tools?.length?`<p>Mô hình yêu cầu: ${item.selected_tools.map(t=>esc(t.name)).join(', ')}</p>`:'';
       const why=item.model_explanation||{};
       const adjustment=item.scope_adjustment,adjustmentNotice=adjustment?`<p class="logs-error">IP ${esc(adjustment.requested_ip)} do model yêu cầu không có trong bằng chứng. Hệ thống chuyển phạm vi sang IP ${esc(adjustment.effective_ip)} từ ${esc(adjustment.source)}; kết quả không xác minh IP model yêu cầu.</p>`:'';
       const scopeNotice=item.scope_interpretation?`<p><b>Phạm vi:</b> ${esc(item.scope_interpretation)}</p>`:'';
-      return `<details class="ai-action ${esc(state)}" data-activity-id="${esc(item.kind+':'+item.id)}"><summary><b>${index+1}. ${esc(title)}</b> <span class="status">${esc(state)}</span><br><small>${esc(date(item.started))} · ${timing}</small></summary>${item.kind==='tool'?`<p><b>Mục đích tool:</b> ${esc(toolPurposes[item.name]||'Công cụ được yêu cầu; xem kết quả đã ghi nhận.')}</p><p><b>Câu hỏi AI muốn xác minh:</b> ${socViText(why.question)}</p><p><b>Lý do AI chọn:</b> ${socViText(why.reason)}</p><small>Đây là giải thích do model tự báo cáo; cần đối chiếu với bằng chứng.</small>${adjustmentNotice}${scopeNotice}<p>${esc(scope)}</p><p><b>Kết quả:</b> ${esc(result)}</p>${authenticationPanel(item.authentication_summary)}${item.evidence_ids?.length?`<p>Evidence: ${item.evidence_ids.map(esc).join(', ')}</p>`:''}<details><summary>Tham số thực tế đã gửi</summary><pre class="detail">${esc(JSON.stringify(query,null,2))}</pre></details>`:item.kind==='model'?choices+'<p>Mục này thể hiện hoạt động của mô hình; kết quả được lưu trong báo cáo.</p>':`<p>${adaptiveText||'Bước xử lý đã ghi nhận.'}</p>`}${item.error?`<p>${esc(item.error)}</p>`:''}</details>`;
+      return `<details class="ai-action ${esc(state)}" data-activity-id="${esc(item.kind+':'+item.id)}"><summary><b>${index+1}. ${esc(title)}</b> <span class="status">${item.kind==='model'&&state==='completed'?'Đã nhận phản hồi':investigationLabel(state)}</span><br><small>${esc(date(item.started))} · ${timing}</small></summary>${item.kind==='tool'?`<p><b>Mục đích tool:</b> ${esc(toolPurposes[item.name]||'Công cụ được yêu cầu; xem kết quả đã ghi nhận.')}</p>${item.name==='get_alert'&&!why.question?'<p>Hệ thống tự đọc cảnh báo để khởi tạo phạm vi.</p>':`<p><b>Nhiệm vụ:</b> ${esc(why.task_id||item.query?.task_id||'Chưa ghi nhận')}</p><p><b>Câu hỏi AI muốn xác minh:</b> ${investigationTextValue(why.question)}</p><p><b>Lý do AI chọn:</b> ${investigationTextValue(why.reason)}</p>`}${adjustmentNotice}${scopeNotice}<p>${esc(scope)}</p><p><b>Kết quả:</b> ${esc(result)}</p>${authenticationPanel(item.authentication_summary)}${item.evidence_ids?.length?`<p>Bằng chứng: ${investigationRefs(item.evidence_ids)}</p>`:''}<details><summary>Tham số thực tế đã gửi</summary><pre class="detail">${esc(JSON.stringify(query,null,2))}</pre></details>`:item.kind==='model'?choices:`<p>${adaptiveText||'Xem trạng thái và thời gian đã ghi trong Audit.'}</p>`}${item.error?`<p>${esc(item.error)}</p>`:''}</details>`;
     }
-    // Phase 9.2: translate only displayed AI tool explanations; never modify the dossier.
+    // Local browser translation for displayed natural-language fields; never modify the dossier.
     const socViState={translator:null,initializing:null,availability:null,cache:new Map(),pending:new Map()};
+    // SOC terminology policy v1
+    // Preserve security vocabulary and identifiers when translating narrative text.
+    const socProtectedTerms=/`[^`\r\n]+`|\b(?:MITRE ATT&CK|ATT&CK|Privilege Escalation|Lateral Movement|Command and Control|Command-and-Control|Defense Evasion|Initial Access|Credential Access|Brute Force|SSH Brute Force|Port Scan(?:ning)?|SYN Flood|DNS Tunneling|Kernel Rootkit|Kernel Module|Kernel Taint|File Integrity Monitoring|Living off the Land|Out-of-tree module|Unsigned module|Race Condition|False Positive|True Positive|Rootkit|Rootcheck|Kernel|Persistence|Exfiltration|Reconnaissance|Discovery|Privilege Events|Authentication Events|Endpoint|Host|Agent|Syscall|Auditd|Wazuh|Zeek|Ollama|LangGraph|ChromaDB|RedSage|Qwen3|Linux|Ubuntu|PAM|sudo|insmod|rmmod|modprobe|sshd|journald|systemd|IOC[s]?|TTP[s]?|SIEM|SOAR|SOC|DFIR|EDR|XDR|RAG|LLM|HITL|PID|UID|GID|FIM|CVE|C2|DNS|SSH|TCP|UDP|HTTP[S]?|TLS|IP|URI|URL|SHA-?256|MD5|JSON|PCAP|Playbook|Runbook|Telemetry)\b|\b(?:EV|WAZUH|INV|CVE)-[A-Za-z0-9-]+\b|\bT\d{4}(?:\.\d{3})?\b|\b(?:[A-Za-z][A-Za-z0-9]*_){1,}[A-Za-z0-9_]+\b|\b[A-Za-z0-9_.-]+\.(?:ko|so|exe|dll|conf|service|log|json)\b|(?:\/(?:[\w.~-]+\/)*[\w.~-]+)|\b(?:[A-Fa-f0-9]{1,4}:){2,}[A-Fa-f0-9:]+\b|\b\d+(?:[.:/-]\d+)*\b/gi;
+    function socTechnicalText(value){
+      if(typeof value!=='string')return value;
+      // Correct only narrowly scoped, known terminology mistranslations in narrative.
+      return value.replace(/\bquá trình\s+(?=(?:PID\s*)?\d+\b)/giu,'tiến trình ')
+        .replace(/mô[- ]?đun\s+(?:hạt nhân|nhân hệ điều hành|nhân)(?!\p{L})/giu,'kernel module')
+        .replace(/leo thang\s+đặc quyền/giu,'Privilege Escalation')
+        .replace(/đường hầm\s+DNS/giu,'DNS Tunneling');
+    }
     function socViText(value){
       const fallback='Không được model cung cấp hoặc đây là tool hệ thống tự gọi.';
       if(typeof value!=='string'||!value.trim())return esc(fallback);
-      // Already Vietnamese (including mixed technical vocabulary): preserve it.
-      if(!/[a-z]{2}/i.test(value)||/[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i.test(value))return esc(value);
-      return `<span data-soc-vi>${esc(value)}</span>`;
+      // Existing Vietnamese/mixed content is not sent to an English-to-Vietnamese translator.
+      const display=socTechnicalText(value);
+      if(!/[a-z]{2}/i.test(display)||/[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i.test(display))return esc(display);
+      return `<span data-soc-vi>${esc(display)}</span>`;
     }
     function socViCreate(){
       if(socViState.translator)return Promise.resolve(socViState.translator);
@@ -680,11 +1057,23 @@
     function socViTranslate(source,translator){
       if(socViState.cache.has(source))return Promise.resolve(socViState.cache.get(source));
       if(socViState.pending.has(source))return socViState.pending.get(source);
-      const p=Promise.resolve().then(()=>translator.translate(source)).then(value=>{
+      const protectedValues=[];
+      // Markers use ASCII and are verified before restoring exact original text.
+      let prefix='ZXQSOC';while(source.includes(prefix))prefix+='X';
+      const masked=source.replace(socProtectedTerms,term=>{
+        const marker=prefix+protectedValues.length+'QXZ';
+        protectedValues.push({marker,term});return marker;
+      });
+      const p=Promise.resolve().then(()=>translator.translate(masked)).then(value=>{
         if(typeof value!=='string'||!value.trim())throw new Error('Empty translation');
-        // Keep the original if numeric identifiers / IPs / times are lost.
+        for(const {marker,term} of protectedValues){
+          if(value.split(marker).length!==2)throw new Error('Technical term marker changed');
+          value=value.replace(marker,()=>term);
+        }
+        if(value.includes(prefix))throw new Error('Unexpected translation marker');
         const identifiers=source.match(/\b\d+(?:[.:/-]\d+)*\b/g)||[];
         if(identifiers.some(id=>!value.includes(id)))throw new Error('Identifier changed');
+        // No additional rewriting here: protected technical values must remain exact.
         if(socViState.cache.size>=256)socViState.cache.delete(socViState.cache.keys().next().value);
         socViState.cache.set(source,value);return value;
       }).finally(()=>socViState.pending.delete(source));
@@ -693,45 +1082,46 @@
     function wireSocVietnamese(box){
       const nodes=[...box.querySelectorAll('[data-soc-vi]')];
       if(!nodes.length)return;
-      const control=document.createElement('div'),button=document.createElement('button'),note=document.createElement('small');
-      control.className='buttons';button.className='btn';button.type='button';button.textContent='Dịch câu hỏi và lý do sang tiếng Việt';
-      note.setAttribute('role','status');control.append(button,note);
-      const content=box.querySelector('.investigation-tab-content');
-      if(!content)return;
-      content.prepend(control);
-      const current=()=>control.isConnected&&box.contains(control);
-      if(!globalThis.Translator||typeof globalThis.Translator.create!=='function'||typeof globalThis.Translator.availability!=='function'){
-        button.hidden=true;note.textContent='Trình duyệt chưa hỗ trợ dịch cục bộ; giữ nguyên nội dung gốc.';return;
-      }
+      const options={sourceLanguage:'en',targetLanguage:'vi'};
+      const api=globalThis.Translator;
+      if(!api||typeof api.create!=='function'||typeof api.availability!=='function')return;
+      const current=()=>box.isConnected&&nodes.some(node=>box.contains(node));
       async function render(translator){
-        if(!current())return;
-        button.disabled=true;note.textContent='Đang dịch nội dung hiển thị…';let failed=0;
         for(const node of nodes){
-          if(!current())return;
+          if(!box.contains(node))continue;
           const source=node.dataset.socViOriginal||node.textContent;
           try{
             const vi=await socViTranslate(source,translator);
-            if(current()&&node.isConnected){node.dataset.socViOriginal=source;node.title='Nội dung gốc: '+source;node.textContent=vi;node.lang='vi'}
-          }catch(_){failed++}
+            if(box.contains(node)){
+              node.dataset.socViOriginal=source;
+              node.title='Nội dung gốc: '+source;
+              node.textContent=vi;
+              node.lang='vi';
+            }
+          }catch(_){/* Keep the original when translation is unavailable or unsafe. */}
         }
-        if(!current())return;
-        button.disabled=false;button.hidden=failed===0;
-        note.textContent=failed?'Một số nội dung chưa dịch được; giữ nguyên bản gốc.':'Đã dịch trên thiết bị. Rê chuột để xem nguyên văn.';
-        button.textContent='Thử dịch lại';
       }
-      button.onclick=async()=>{
-        if(!current())return;
-        button.disabled=true;note.textContent='Đang chuẩn bị bộ dịch cục bộ…';
-        try{await render(await socViCreate())}
-        catch(_){if(current()){note.textContent='Không thể khởi tạo bộ dịch; giữ nguyên nội dung gốc.';button.disabled=false}}
-      };
+      function nextInteraction(){
+        if(!current()||box.dataset.socViWaiting==='1')return;
+        box.dataset.socViWaiting='1';
+        box.addEventListener('click',()=>{
+          delete box.dataset.socViWaiting;
+          if(!box.isConnected||!box.querySelector('[data-soc-vi]'))return;
+          // Start during an ordinary trusted user interaction, without a separate button.
+          try{socViCreate().then(()=>wireSocVietnamese(box)).catch(()=>{})}catch(_){}
+        },{capture:true,once:true});
+      }
       if(socViState.translator){void render(socViState.translator);return}
-      Promise.resolve().then(()=>globalThis.Translator.availability({sourceLanguage:'en',targetLanguage:'vi'})).then(async status=>{
-        if(!current()||button.disabled)return;
-        if(status==='available')await render(await socViCreate());
-        else if(status==='downloadable'||status==='downloading')note.textContent='Bấm dịch để tải bộ ngôn ngữ nếu cần.';
-        else{button.hidden=true;note.textContent='Bộ dịch Anh–Việt chưa khả dụng; giữ nguyên nội dung gốc.'}
-      }).catch(()=>{if(current()){button.hidden=false;note.textContent='Chưa kiểm tra được bộ dịch; có thể thử nút dịch.'}});
+      Promise.resolve().then(()=>api.availability(options)).then(async status=>{
+        if(!current())return;
+        if(status==='available'){await render(await socViCreate());return}
+        if(status==='downloadable'||status==='downloading'){
+          if(globalThis.navigator?.userActivation?.isActive){
+            try{await render(await socViCreate());return}catch(_){}
+          }
+          nextInteraction();
+        }
+      }).catch(()=>{});
     }
     function localizeSyslogLog(fullLog,eventTime){
       const log=String(fullLog||''),match=/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})(?=\s)/.exec(log);
@@ -747,7 +1137,7 @@
       const prefix=`${month} ${localDate.getDate()} ${pad(localDate.getHours())}:${pad(localDate.getMinutes())}:${pad(localDate.getSeconds())}`;
       return{value:prefix+log.slice(match[0].length),converted:true};
     }
-    function evidenceHTML(item){
+    function evidenceHTML(item,compact=false){
       const d=item.data&&typeof item.data==='object'?item.data:{},rule=d.rule||{},agent=d.agent||{};
       const present=v=>v!=null&&(typeof v==='string'?v.trim()!=='':Array.isArray(v)?v.some(present):typeof v==='object'?Object.values(v).some(present):true);
       const hasData=v=>v&&typeof v==='object'&&!Array.isArray(v)&&present(v);
@@ -849,9 +1239,16 @@
       const logged=localizeSyslogLog(rawLog,item.event_time||d.event_time);
       const logHTML=present(rawLog)?`<div class="evidence-log">${esc(logged.value)}</div>${logged.converted?`<p class="muted">Đoạn log đã lưu trước quy đổi giờ:</p><div class="evidence-log">${esc(rawLog)}</div>`:''}`:'<p>Evidence này không chứa đoạn log đã lưu.</p>';
       const idField=([label,value])=>['Evidence ID','Source Record ID'].includes(label)?`<div class="evidence-field"><dt>${esc(label)}</dt><dd><code class="evidence-id" tabindex="0" title="${esc(value)}">${esc(value)}</code></dd></div>`:render([label,value]);
+      if(compact){
+        const subject=d.privilege?.command||d.audit?.command;
+        const main=description||title;
+        const keyDetail=typeof subject==='string'&&subject&&!main.includes(subject)?subject.slice(0,220):'';
+        return `<details class="evidence-compact" data-activity-id="${esc('evidence:'+item.evidence_id)}"><summary><div class="evidence-row"><div><b>${esc(title)}</b>${main!==title?`<p>${esc(main)}</p>`:''}${keyDetail?`<p><code>${esc(keyDetail)}</code></p>`:''}<small>${date(item.event_time||d.event_time)} · ${esc(role)} · ${esc(agent.name||agent.id||'Không rõ agent')}</small></div><span class="task-state">${esc(typeNames[primary]||primary)}</span></div></summary><div class="evidence-expanded">${fields.length?`<dl class="evidence-grid">${fields.map(render).join('')}</dl>`:''}${stateSummary?`<p>${esc(stateSummary)}</p>`:''}<p class="task-note">${esc(caveat)}</p>${d.summary_truncated||d.details_truncated?'<p>Evidence đã được rút gọn; không phải log nguồn đầy đủ.</p>':''}${meta.length?`<dl class="evidence-meta-grid">${meta.map(render).join('')}</dl>`:''}<details><summary>Log đã lưu</summary>${logHTML}</details><details><summary>Nguồn và ID</summary><dl class="evidence-grid">${[['Evidence ID',item.evidence_id],['Nguồn hồ sơ',item.source],['Nguồn cảm biến',d.source_product],['Source Record ID',item.source_record_id],['Thời gian thu thập',item.collected_at]].filter(([,v])=>present(v)).map(idField).join('')}</dl></details><details><summary>Dữ liệu Evidence (JSON)</summary><pre class="detail">${esc(JSON.stringify(item,null,2))}</pre></details></div></details>`;
+      }
       return `<article class="evidence-card"><div class="evidence-card-head"><div><strong>${esc(title)}</strong><small class="evidence-role">${esc(role)}</small></div><span class="evidence-kind">${esc(typeNames[primary]||primary)}</span></div><p class="evidence-lead">${esc(description)}</p><div class="evidence-highlights">${fields.length?`<dl class="evidence-grid">${fields.map(render).join('')}</dl>`:'<p class="muted">Chưa có trường nổi bật; xem dữ liệu Evidence đã lưu.</p>'}</div>${stateSummary?`<p class="evidence-state-summary">${esc(stateSummary)}</p>`:''}${caveat!==description?`<p class="evidence-limit">${esc(caveat)}</p>`:''}${d.summary_truncated||d.details_truncated?'<p class="evidence-limit">Một phần dữ liệu Evidence đã lưu bị rút gọn; JSON dưới đây không mặc nhiên là log nguồn đầy đủ.</p>':''}${meta.length?`<dl class="evidence-meta-grid">${meta.map(render).join('')}</dl>`:''}<details><summary>Log đã lưu</summary>${logHTML}</details><details><summary>Nguồn và ID</summary><dl class="evidence-grid">${[['Evidence ID',item.evidence_id],['Nguồn hồ sơ',item.source],['Nguồn cảm biến',d.source_product],['Source Record ID',item.source_record_id],['Thời gian thu thập',item.collected_at]].filter(([,v])=>present(v)).map(idField).join('')}</dl><p class="muted">Di chuột hoặc chọn ID để xem đầy đủ và sao chép bằng cách chọn văn bản.</p></details><details><summary>Dữ liệu Evidence (JSON)</summary><pre class="detail">${esc(JSON.stringify(item,null,2))}</pre></details></article>`;
     }
-    function investigate(id){if(String(selectedInvestigation)!==String(id)){dossierSection='overview';dossierKey='';dossierSignature=''}selectedInvestigation=id;document.querySelectorAll('[data-investigation]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.investigation===String(id))));const a=alerts.find(x=>String(x.id)===String(id));$('investigation-back').hidden=!a;$('investigation-detail').textContent=a?investigationText(a):'Alert not found.';$('investigation-detail').hidden=true;if($('investigation-context'))$('investigation-context').innerHTML=a?`<h2>${esc(a.rule?.description||a.attack_type||'Cảnh báo bảo mật')}</h2><div class="log-chips"><span class="log-chip">${esc(a.agent?.name||'Không rõ agent')}</span><span class="severity ${esc(a.severity||'low')}">${esc(severityName(a.severity))}</span><span class="log-chip">Rule ${esc(a.rule?.id||'—')}</span>${a.timestamp?`<span class="log-chip">Sự kiện: ${esc(date(a.timestamp))}</span>`:''}${a.src_ip||a.dst_ip?`<span class="log-chip">${esc(a.src_ip||'?')} → ${esc(a.dst_ip||'?')}${a.dst_ip&&a.dst_port!=null?':'+esc(a.dst_port):''}</span>`:''}</div>`:'';$('investigation-progress').innerHTML=a?progressHTML(a):'';loadDossier(a)}
+    function compactInvestigationEvidence(item){return evidenceHTML(item,true)}
+    function investigate(id){if(String(selectedInvestigation)!==String(id)){dossierSection='overview';dossierKey='';dossierSignature=''}selectedInvestigation=id;document.querySelectorAll('[data-investigation]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.investigation===String(id))));const a=alerts.find(x=>String(x.id)===String(id));$('investigation-back').hidden=!a;$('investigation-detail').textContent=a?investigationText(a):'Alert not found.';$('investigation-detail').hidden=true;if($('investigation-context'))$('investigation-context').innerHTML=a?`<h2>${esc(a.rule?.description||a.attack_type||'Cảnh báo bảo mật')}</h2><div class="log-chips"><span class="log-chip">${esc(a.agent?.name||'Không rõ agent')}</span><span class="log-chip">Rule ${esc(a.rule?.id||'—')}</span>${a.timestamp?`<span class="log-chip">Sự kiện: ${esc(socDate(a.timestamp))}</span>`:''}${a.src_ip||a.dst_ip?`<span class="log-chip">${esc(a.src_ip||'?')} → ${esc(a.dst_ip||'?')}${a.dst_ip&&a.dst_port!=null?':'+esc(a.dst_port):''}</span>`:''}</div>`:'';$('investigation-progress').innerHTML=a?progressHTML(a):'';loadDossier(a)}
     async function loadDossier(a,more=false,force=false){
       let box=$('investigation-dossier');if(!box){box=document.createElement('div');box.id='investigation-dossier';box.style.padding='16px';$('investigation-detail').before(box)}
       const run=a?.investigation?.incident_id||a?.investigation_report?.incident_id;
@@ -873,29 +1270,37 @@
       if(dossierBusyKey===key)return;
       if(!force&&!more&&key===dossierKey)return;
       const pageLimit=!more&&force?Math.min(100,Math.max(20,dossierItems.length)):20;
-      const opened=new Set([...box.querySelectorAll('details[open][data-activity-id]')].map(e=>e.dataset.activityId));
+      const opened=new Map([...box.querySelectorAll('details[data-activity-id]')].map(e=>[e.dataset.activityId,e.open]));
       dossierKey=key;dossierBusyKey=key;      const request=++dossierRequest;if(!more){dossierItems=[];dossierOffset=0}
       try{
         const data=await api('/api/investigations/'+encodeURIComponent(linkedRun)+'?section='+(dossierSection==='overview'?'activity':dossierSection)+'&limit='+pageLimit+'&offset='+dossierOffset);
         if(request!==dossierRequest||String(selectedInvestigation)!==String(a.id))return;
         dossierItems.push(...data.items);dossierOffset=data.next_offset;
-        const signature=JSON.stringify([key,data.summary,data.adaptive,dossierItems]);if(signature===dossierSignature)return;dossierSignature=signature;
-        const tabs=[['overview','Tổng quan'],['activity','Các bước điều tra'],['evidence','Bằng chứng']].map(([s,label])=>`<button class="btn" data-dossier-tab="${s}" aria-pressed="${s===dossierSection}">${label}</button>`).join('');
-        const overviewContent=adaptivePlanPanel(data)+investigationWorkspace(data,linkedAlert)+responsePanel(data,linkedAlert);
-        const visibleItems=dossierSection==='activity'?dossierItems.filter(item=>item.kind==='tool'||item.kind==='model'||item.state==='error'||(data.adaptive&&['task_batch','findings_assessment','review_gate','plan_patch','replan_attempt'].includes(item.kind))):dossierItems;
-        const items=visibleItems.map((item,index)=>dossierSection==='activity'?activityHTML(item,index):dossierSection==='evidence'?evidenceHTML(item):`<details style="padding:12px 0;border-bottom:1px solid var(--border)"><summary><b>${esc(item.name)}</b> · ${esc(item.state)} · ${esc(duration((item.finished||Date.now()/1000)-item.started))}</summary><pre class="detail">${esc(JSON.stringify(dossierSection==='models'?{id:item.id,started:item.started,finished:item.finished}: {query:item.args,result:item.result},null,2))}</pre></details>`).join('');
-        const flow=(data.adaptive?[['triage','Phạm vi'],['planning','AI lập kế hoạch'],['select_task','Chọn task'],['investigating','Điều tra'],['reviewing','Đánh giá'],['replanning','Điều chỉnh (nếu cần)'],['concluding','Kết luận'],['verifying','Kiểm tra'],['saving','Lưu']]:[['triage','Phạm vi'],['investigating','Lập kế hoạch'],['collecting','Công cụ'],['reviewing','Xem bằng chứng'],['concluding','Đánh giá'],['verifying','Kiểm tra'],['saving','Lưu']]).map(([node,label])=>`<span class="${node===data.summary.node?'active':''}">${label}</span>`).join(' → ');
-        const countLabel=dossierSection==='activity'?`${Number(data.evidence_total||0)} bằng chứng thu thập`:dossierSection==='evidence'?`${data.total} bằng chứng`:`${data.total} bản ghi`;
-        box.innerHTML=`<div class="investigation-tabs" role="group" aria-label="Các mục điều tra">${tabs}</div><div class="investigation-tab-content">${dossierSection==='overview'?overviewContent:`<div class="section-caption"><h3>${esc({activity:'Hoạt động AI',evidence:'Bằng chứng đã thu thập',tools:'Lịch sử công cụ',models:'Lượt gọi mô hình'}[dossierSection])}</h3><span>${countLabel}</span></div>${dossierSection==='activity'?`${adaptivePlanPanel(data)}<details class="investigation-extra"><summary>Các giai đoạn xử lý</summary><div class="ai-flow">${flow}</div></details>`:''}${items||'<div class="empty">Chưa có dữ liệu trong mục này.</div>'}${dossierOffset!==null?'<button class="btn" id="dossier-more">Tải thêm</button>':''}<p class="investigation-note">Hoạt động được cập nhật khi AI đang chạy. Kết quả rỗng không chứng minh an toàn.</p>`}</div>`;
+        await socPrepareEvidenceIndex(data,linkedRun,dossierItems,dossierSection,request);
+        if(request!==dossierRequest||String(selectedInvestigation)!==String(a.id))return;
+        const signature=JSON.stringify([key,data.summary,data.adaptive,dossierItems,socWorkspaceState.indexTotal,socWorkspaceState.indexTerminal]);if(signature===dossierSignature)return;dossierSignature=signature;
+        const tabs=[['overview','Tổng quan'],['activity','Quá trình điều tra'],['evidence','Bằng chứng']].map(([s,label])=>`<button class="btn" data-dossier-tab="${s}" aria-pressed="${s===dossierSection}">${label}</button>`).join('');
+        socWorkspaceSync(data);
+        let workspaceContent='';
+        if(dossierSection==='overview')workspaceContent=socOverview(data,linkedAlert);
+        else if(dossierSection==='activity'){
+          const auditItems=dossierItems.filter(item=>['stage','tool','model','task_batch','findings_assessment','review_gate','plan_patch','replan_attempt'].includes(item.kind)||item.state==='error');
+          workspaceContent=adaptivePlanPanel(data)+`<details class="soc-secondary investigation-audit" data-activity-id="audit-timeline"><summary>Nhật ký điều tra</summary>${investigationStagePanel(data)}${auditItems.map(activityHTML).join('')||'<p>Chưa có bản ghi.</p>'}${dossierOffset!==null?'<button type="button" class="btn" id="dossier-more">Tải thêm nhật ký</button>':''}</details>`;
+        }else if(dossierSection==='evidence')workspaceContent=socEvidencePanel(data,dossierItems);
+        else workspaceContent='<p class="soc-empty">Chọn một trong ba mục điều tra.</p>';
+        const evidenceScroll=box.querySelector('.soc-evidence-scroll')?.scrollTop||0;
+        box.innerHTML=`<div class="investigation-tabs" role="group" aria-label="Các mục điều tra">${tabs}</div><div class="investigation-tab-content">${workspaceContent}</div>`;
+        const evidenceList=box.querySelector('.soc-evidence-scroll');if(evidenceList)evidenceList.scrollTop=evidenceScroll;
         if(dossierSection==='overview')wireInvestigationOverview(box,data,linkedAlert);
         if($('analyst-review-form'))$('analyst-review-form').onsubmit=async event=>{
           event.preventDefault();const form=event.currentTarget,button=form.querySelector('button');button.disabled=true;
           const fields=new FormData(form),body={decision:fields.get('decision'),notes:fields.get('notes'),evidence_ids:String(fields.get('evidence_ids')).split(',').map(x=>x.trim()).filter(Boolean)};
           try{const saved=await api('/api/investigations/'+encodeURIComponent(linkedRun)+'/review',{method:'POST',body:JSON.stringify(body)});linkedAlert.investigation=saved.summary;linkedAlert.investigation_report=data.report;dossierSignature='';await loadDossier(a,false,true);loadAnalystQueue(true);toast('Đã lưu đánh giá của chuyên viên.')}catch(e){$('analyst-review-message').textContent=e.message;button.disabled=false}
         };
-        box.querySelectorAll('[data-activity-id]').forEach(e=>{if(opened.has(e.dataset.activityId))e.open=true});
+        box.querySelectorAll('[data-activity-id]').forEach(e=>{if(opened.has(e.dataset.activityId))e.open=opened.get(e.dataset.activityId)});
         box.querySelectorAll('[data-dossier-tab]').forEach(b=>b.onclick=()=>{dossierSection=b.dataset.dossierTab;loadDossier(a,false,true)});
-        if(dossierSection==='activity')wireSocVietnamese(box);
+        socWireWorkspace(box,data,a,dossierItems);
+        if(['activity','overview','evidence'].includes(dossierSection))wireSocVietnamese(box);
         if($('dossier-more'))$('dossier-more').onclick=()=>loadDossier(a,true);
       }catch(e){if(request===dossierRequest){dossierKey='';box.textContent='Không thể tải bằng chứng: '+e.message}}finally{if(request===dossierRequest)dossierBusyKey=''}
     }
@@ -1151,6 +1556,16 @@
     }
     document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{showView(b.dataset.view);if(b.dataset.view!=='logs')refreshAll()});
     $('investigation-back').onclick=()=>{const id=selectedInvestigation;showView('alerts');if(id)openAlert(id)};
+    $('investigation-list-toggle').onclick=()=>{
+      const rail=$('investigation-rail'),button=$('investigation-list-toggle');
+      const hidden=rail.parentElement.classList.toggle('investigation-list-hidden');
+      button.setAttribute('aria-expanded',String(!hidden));
+      const label=hidden?'Hiện danh sách điều tra':'Ẩn danh sách điều tra';
+      button.textContent=hidden?'>':'<';
+      button.setAttribute('aria-label',label);
+      button.title=label;
+      button.focus({preventScroll:true});
+    };
     addEventListener('popstate',event=>{const name=event.state?.view||new URLSearchParams(location.search).get('view');showView(views.includes(name)?name:'dashboard',false)});
     $('menu').onclick=()=>$('sidebar').classList.toggle('open');$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
     document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
