@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {"id": "dos_lab", "scenario": "DoS", "events_file": "lab/dos.jsonl", "trigger_index": 0, "expected_verdict": null, "ground_truth_basis": "Replace with independently documented lab observations and service availability evidence.", "required_event_indexes": []},
+    {"id": "ssh_lab", "scenario": "SSH Brute-force", "events_file": "lab/ssh.jsonl", "trigger_index": 0, "expected_verdict": null, "ground_truth_basis": "Replace with verified session, authorization and attack outcome.", "required_event_indexes": []},
+    {"id": "dns_lab", "scenario": "DNS Tunneling", "events_file": "lab/dns.jsonl", "trigger_index": 0, "expected_verdict": null, "ground_truth_basis": "Replace with verified DNS traffic and whether a covert transfer occurred.", "required_event_indexes": []},
+    {"id": "rootkit_lab", "scenario": "Rootkit", "events_file": "lab/rootkit.jsonl", "trigger_index": 0, "expected_verdict": null, "ground_truth_basis": "Replace with verified endpoint observations; a detector alert alone is not ground truth.", "required_event_indexes": []},
+    {"id": "authorized_benign_lab", "scenario": "authorized benign", "events_file": "lab/benign.jsonl", "trigger_index": 0, "expected_verdict": null, "ground_truth_basis": "Label benign only after independent authorization and supporting evidence have been verified.", "required_event_indexes": []}
+  ]
+}

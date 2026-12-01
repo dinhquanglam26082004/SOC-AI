@@ -53,6 +53,15 @@ class InvestigationStore:
                 CREATE INDEX IF NOT EXISTS investigations_review ON investigations(json_extract(summary,'$.review_status'),updated DESC);
                 CREATE TABLE IF NOT EXISTS audit_migrations(name TEXT PRIMARY KEY);
                 CREATE TABLE IF NOT EXISTS review_queue_resets(request_id TEXT PRIMARY KEY,created REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS investigation_plans(
+                    incident_id TEXT NOT NULL,version INTEGER NOT NULL,created REAL NOT NULL,
+                    draft TEXT NOT NULL,triage TEXT NOT NULL,source_status TEXT NOT NULL,
+                    PRIMARY KEY(incident_id,version));
+                CREATE TABLE IF NOT EXISTS investigation_tasks(
+                    incident_id TEXT NOT NULL,plan_version INTEGER NOT NULL,task_id TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('pending','in_progress','completed','inconclusive','blocked','superseded')),
+                    reason TEXT,claim_token TEXT,lease_until REAL,attempts INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(incident_id,plan_version,task_id));
             ''')
             db.execute('BEGIN IMMEDIATE')
             if not db.execute("SELECT 1 FROM audit_migrations WHERE name='analyst_handoff_v1'").fetchone():
@@ -212,6 +221,17 @@ class InvestigationStore:
             row=db.execute('SELECT state,result FROM calls WHERE incident_id=? AND id=?',(incident_id,call_id)).fetchone()
             return json.loads(row['result']) if row and row['state']=='completed' and row['result'] else None
 
+    def task_tool_cache(self, incident_id, fingerprint):
+        with self.connect() as db:
+            row = db.execute("""
+                SELECT id,result FROM calls
+                WHERE incident_id=? AND kind='tool' AND state='completed'
+                  AND json_extract(args,'$.task_query_fingerprint')=?
+                  AND json_extract(result,'$.status') IN ('ok','empty','truncated')
+                ORDER BY finished DESC,id DESC LIMIT 1
+            """, (incident_id, fingerprint)).fetchone()
+            return (row["id"], json.loads(row["result"])) if row else None
+
     def call(self, incident_id, call_id, kind, name, args, maximum, callback):
         """Reserve before dispatch. Completed calls replay; interrupted calls never silently rerun."""
         with self.connect() as db:
@@ -321,6 +341,8 @@ class InvestigationStore:
             item.update(selected_tools=[{'name':(c.get('function') or {}).get('name'),
                         'arguments':(c.get('function') or {}).get('arguments',{})} for c in message.get('tool_calls',[])],
                         error=result.get('detail') if row['state']=='error' else None)
+        elif row['kind']=='task_batch':
+            item.update(task_id=result.get('task_id'), metrics=result.get('metrics'), outcome=result.get('status'))
         return item
 
     def evidence(self, incident_id):

@@ -36,6 +36,9 @@ def chat_messages(messages, *, tools=None, schema=None, timeout=None, model=None
     payload = {'model':model or OLLAMA_MODEL,'messages':messages,'stream':False,'think':False,
                'options':{'temperature':0.1,'num_ctx':int(os.getenv('OLLAMA_NUM_CTX','4096')),
                           'num_predict':int(os.getenv('OLLAMA_NUM_PREDICT','1024'))}}
+    keep_alive=os.getenv('OLLAMA_KEEP_ALIVE')
+    if keep_alive:
+        payload['keep_alive']=keep_alive
     if tools:
         payload['tools']=tools
     if schema:
@@ -63,7 +66,10 @@ def chat_messages(messages, *, tools=None, schema=None, timeout=None, model=None
         raise WorkflowError('invalid_model_response','Ollama returned an invalid message')
     message=_normalize_tool_call(message, tools)
     return {'message':message,'done_reason':body.get('done_reason'),
-            'eval_count':body.get('eval_count'),'eval_duration':body.get('eval_duration')}
+            'prompt_eval_count':body.get('prompt_eval_count'),
+            'eval_count':body.get('eval_count'),'eval_duration':body.get('eval_duration'),
+            'load_duration':body.get('load_duration'),'prompt_eval_duration':body.get('prompt_eval_duration'),
+            'total_duration':body.get('total_duration')}
 
 
 def chat(system_prompt: str, user_prompt: str, model: str = None,

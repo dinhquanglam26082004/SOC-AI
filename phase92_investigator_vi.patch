@@ -1,0 +1,20 @@
+diff --git a/agents/investigation_investigator.py b/agents/investigation_investigator.py
+--- a/agents/investigation_investigator.py
++++ b/agents/investigation_investigator.py
+@@ -24,7 +24,7 @@
+     "Set depends_on to [] for independent queries. Add a dependency only if a query needs a prior result. "
+     "For get_event_details, evidence_from can bind the first collected event from a dependency. "
+     "An empty result does not establish safety. Return [] if further reads add no value. "
+-    "Use brief text."
++    "Use brief text. Write action question and rationale in Vietnamese. Keep IDs, tool names and arguments unchanged."
+ )
+ 
+ 
+@@ -37,6 +37,7 @@
+     "Prioritize direct verification; consider all hypotheses when new artifacts appear. Use search_knowledge for unfamiliar artifacts if useful. "
+     "Do not repeat unchanged queries; change source/filter or stop inconclusive. "
+     "Use A1-A3, task/hypothesis IDs, short question/rationale, independent depends_on:[]. "
++    "Write action question and rationale in Vietnamese. Keep IDs, tool names and arguments unchanged. "
+     "Only get_event_details may bind a prior action. Completed needs cited evidence and no open questions; "
+     "terminal decisions have no actions. Return JSON."
+ )

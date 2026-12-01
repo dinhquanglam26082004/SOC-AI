@@ -18,9 +18,16 @@ class QueueFull(Exception):
     pass
 
 
+def _is_rootcheck_521(record):
+    """Rule 521 alerts need separate investigations even when source logs match."""
+    source = record.get('source_product') or record.get('source')
+    rule_id = str((record.get('rule') or {}).get('id') or '')
+    return source == 'wazuh' and rule_id == '521'
+
+
 def _similar_alert_key(record):
     """Return a conservative incident scope, or None when it is not identifiable."""
-    if record.get('event_kind') != 'alert':
+    if record.get('event_kind') != 'alert' or _is_rootcheck_521(record):
         return None
     agent = str((record.get('agent') or {}).get('id') or '').strip()
     manager = str((record.get('manager') or {}).get('name') or '').strip()
@@ -239,6 +246,8 @@ class EventStore:
 
     @staticmethod
     def _duplicate_source_representative(db, candidate):
+        if _is_rootcheck_521(candidate):
+            return None
         raw = candidate.get('raw_event') or {}
         if not isinstance(raw, dict):
             return None
