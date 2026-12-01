@@ -1,6 +1,7 @@
 """V2 context-only projection. Never mutate, delete, or assert truth of stored evidence."""
 import json
 import re
+import unicodedata
 from agents.investigation_context import evidence_summary, bounded, contains_excerpt
 
 FACTS = {'trigger', 'observed', 'aggregate'}
@@ -10,7 +11,7 @@ def size(value):
     return len(json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
 
 def words(value):
-    return set(re.findall(r'[a-z0-9_./:-]{3,}', str(value).casefold()))
+    return set(re.findall(r'[\w./:-]{3,}', unicodedata.normalize('NFKC', str(value)).casefold()))
 
 def key_data(item):
     return item.get('data') or {}

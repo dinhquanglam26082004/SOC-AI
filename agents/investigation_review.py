@@ -6,6 +6,7 @@ from hashlib import sha256
 from agents.investigation_findings import FindingsBoard
 from agents.investigation_schema import WorkflowError
 from agents.investigation_store import encode
+from agents.investigation_query_memory import batch_has_gain, incident_batches, review_gain
 
 TERMINAL = {"completed", "inconclusive"}
 MAX_REPLANS = 2
@@ -127,18 +128,10 @@ class ReviewGate:
 
     @staticmethod
     def _progress(batches):
-        """Evidence IDs and normalized successful query signatures, not DB-revision fingerprints."""
-        seen_refs, seen_queries = set(), set()
+        """Count consecutive rounds without new information, not new argument strings."""
         stagnant = 0
-        for batch in batches:
-            refs = set(batch.get("evidence_ids", []))
-            queries = {encode([a.get("tool"), a.get("arguments")]) for a in batch.get("actions", [])
-                       if a.get("status") in {"ok", "empty", "truncated"}}
-            # An empty query can resolve a coverage question but does not establish safety.
-            changed = bool(refs - seen_refs or queries - seen_queries)
-            stagnant = 0 if changed else stagnant + 1
-            seen_refs.update(refs)
-            seen_queries.update(queries)
+        for index, batch in enumerate(batches):
+            stagnant = 0 if batch_has_gain(batch, batches[:index]) else stagnant + 1
         return stagnant
 
     def after_batch(self, checkpoint, batch_id):
@@ -172,6 +165,22 @@ class ReviewGate:
                     return self._replan(plan, "ai_strategy_change", evidence_ids=assessment["replan_evidence_ids"], task_id=task["id"],
                                         detail=assessment["replan_reason"])
                 return self.idle()
+        # A valid assessment which says continue but requests nothing cannot
+        # make progress by repeating the same model call. Never promote it to
+        # completed; allow the ordinary next-task/replan policy to run.
+        if assessment and batch.get("status") == "ok" and not batch.get("actions"):
+            self.queue.finish(checkpoint, "inconclusive", reason="no_new_information")
+            return self.idle()
+        # A completed journal entry with a model error is not an interrupted
+        # checkpoint. Finish the task explicitly; never blindly retry the LLM.
+        if batch.get("error") in {"ollama_timeout", "ollama_unavailable", "insufficient_time_for_next_inference", "interrupted_call"}:
+            self.queue.finish(checkpoint, "inconclusive", reason=batch["error"])
+            return self.idle()
+        prior = [b for b in incident_batches(self.audit, self.incident_id) if b.get("batch_id") != batch_id]
+        usable = any(a.get("status") in {"ok", "empty", "truncated"} for a in batch.get("actions", []))
+        if usable and prior and not review_gain(batch, prior, batch.get("visible_evidence_ids", [])):
+            self.queue.finish(checkpoint, "inconclusive", reason="no_new_information")
+            return self.idle()
         budget = self.budget()
         stop = self._stop(budget, need_tools=False)
         # Repeating the same normalized query with no new evidence is a stop signal,
@@ -184,7 +193,7 @@ class ReviewGate:
             prior_queries = set().union(*(signatures(b) for b in earlier))
             prior_refs = {ref for b in earlier for ref in b.get("evidence_ids", [])}
             current_queries = signatures(batch)
-            repeated = bool(current_queries and current_queries <= prior_queries and not set(batch.get("evidence_ids", []))-prior_refs)
+            repeated = bool(current_queries and current_queries <= prior_queries and not batch_has_gain(batch, earlier))
         if stop or repeated or len(batches) >= self.max_batches or self._progress(batches) >= 2:
             reason = stop or ("no_new_information" if repeated else "task_batch_limit" if len(batches) >= self.max_batches else "no_new_information")
             self.queue.finish(checkpoint, "inconclusive", reason=reason)

@@ -55,7 +55,7 @@ def add_adaptive_detail(audit, detail):
                      'batch_id': v.get('batch_id', row['id']), 'started': row['started'], 'finished': row['finished'],
                      'actions': [_pick(a, ('action_id','task_id','tool','hypothesis_ids','question','rationale',
                          'arguments','status','error','evidence_ids','guidance_ids','returned_count','observations',
-                         'call_id','cache_hit','executed','query_seconds')) for a in v.get('actions', [])]}
+                         'call_id','cache_hit','executed','query_seconds','cache_basis')) for a in v.get('actions', [])]}
             batches[key].append(batch)
             for a in v.get('actions', []):
                 call = a.get('call_id')

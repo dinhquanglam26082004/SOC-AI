@@ -28,6 +28,7 @@ from agents.investigation_findings import FindingsBoard, FACT_KINDS
 from agents.investigation_evidence_rank import pack_ranked, size
 from agents.investigation_schema import InvestigationReport, Limits, WorkflowError, ollama_report_schema
 from agents.investigation_store import encode
+from agents.investigation_efficiency import inference_threshold
 from agents.investigation_tools import MODELS
 
 ENGINE = 'adaptive_v2'
@@ -87,12 +88,11 @@ class AdaptiveWorkflow(InvestigationGraph):
             return 'time_reserved_for_conclusion'
         if self.audit.counts(self.id).get('model', 0) >= self.limits.model_calls - 1:
             return 'model_budget_reserved'
-        # A new non-final model request with almost no usable time is usually wasteful.
-        # Use only observed completed Investigator calls, not a guessed hardware speed.
+        # Admit a complete next inference based on measured durations, not a 60s cap.
         with self.audit.connect() as db:
             rows = db.execute("SELECT started,finished FROM calls WHERE incident_id=? AND kind='model' AND name='task_investigator' AND state='completed' AND finished IS NOT NULL ORDER BY started DESC LIMIT 2", (self.id,)).fetchall()
         if rows:
-            threshold = max(15., min(60., .75 * median(max(0., r['finished']-r['started']) for r in rows)))
+            threshold = inference_threshold([r['finished']-r['started'] for r in rows])
             if self._left() - self.final_seconds < threshold:
                 return 'insufficient_time_for_next_inference'
         return None
@@ -184,7 +184,8 @@ class AdaptiveWorkflow(InvestigationGraph):
             decision = self.review_gate.idle()
             if decision['route'] != 'CONTINUE':
                 return self._route(decision)
-            claim = self.queue.claim(lease_seconds=min(180.0, self._left() - self.final_seconds))
+            # One incident deadline; reserve conclusion time and keep the same claim token.
+            claim = self.queue.claim(lease_seconds=min(3600.0, self._left() - self.final_seconds))
             if not claim:
                 decision = self.review_gate.idle()
                 if decision['route'] == 'CONTINUE':
@@ -204,10 +205,13 @@ class AdaptiveWorkflow(InvestigationGraph):
             with self.audit.connect() as db:
                 row = db.execute("""SELECT id,started FROM calls WHERE incident_id=? AND kind='task_batch' AND state='completed'
                     AND json_extract(args,'$.claim_token')=? ORDER BY started DESC,id DESC LIMIT 1""", (self.id, cp['claim_token'])).fetchone()
-                interrupted = db.execute("""SELECT 1 FROM calls WHERE incident_id=? AND kind='model'
-                    AND name='task_investigator' AND json_extract(args,'$.plan_version')=?
-                    AND json_extract(args,'$.task_id')=? AND started>? LIMIT 1""",
-                    (self.id, cp['plan_version'], cp['task_id'], row['started'] if row else 0)).fetchone()
+                interrupted = db.execute("""SELECT 1 FROM calls m WHERE m.incident_id=? AND m.kind='model'
+                    AND m.name='task_investigator' AND json_extract(m.args,'$.plan_version')=?
+                    AND json_extract(m.args,'$.task_id')=? AND NOT EXISTS (
+                        SELECT 1 FROM calls b WHERE b.incident_id=m.incident_id
+                        AND b.kind='task_batch' AND b.state='completed'
+                        AND json_extract(b.result,'$.model_call_id')=m.id) LIMIT 1""",
+                    (self.id, cp['plan_version'], cp['task_id'])).fetchone()
             # Durable batch completed but graph node checkpoint was not written.
             if row and row['id'] != state.get('previous_batch_id'):
                 self.board.ingest_batch(row['id'])

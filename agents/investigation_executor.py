@@ -14,6 +14,7 @@ from agents.investigation_inputs import KnowledgeQuestion, PRELIMINARY_READS
 from agents.investigation_plan_schema import HypothesisRefs, Label, Reference, StructuredOutput
 from agents.investigation_schema import WorkflowError
 from agents.investigation_store import encode
+from agents.investigation_query_memory import effective_arguments, scoped_revision, knowledge_revision, validate_temporal_arguments
 
 
 READ_OK = {"ok", "empty", "truncated"}
@@ -118,6 +119,7 @@ class TaskToolExecutor:
         if action.tool == "search_knowledge":
             return KnowledgeQuestion.model_validate(args).model_dump()
         canonical = self.tools.normalized_args(action.tool, args)
+        validate_temporal_arguments(action.tool, canonical, self.tools.since, self.tools.until)
         if "agent_id" in canonical:
             self.tools.validate_event_scope(canonical)
         if action.tool == "get_alert" and canonical["alert_id"] != self.tools.alert["id"]:
@@ -128,10 +130,10 @@ class TaskToolExecutor:
                     or str((item["data"].get("agent") or {}).get("id") or "") != self.tools.agent
                     or not self.tools.since <= (item.get("event_time") or "") <= self.tools.until):
                 raise ValueError("Expected a collected event within the active incident scope")
-        return canonical
+        return effective_arguments(action.tool, canonical, self.tools.alert)
 
     def _outcome(self, action, result, *, arguments=None, call_id=None, fingerprint=None,
-                 seconds=0, cached=False, executed=False):
+                 seconds=0, cached=False, executed=False, cache_basis=None):
         items = result.get("items", [])
         guidance = [item.get("guidance_id") or item.get("evidence_id") for item in items
                     if item.get("guidance_id") or item.get("evidence_type") == "guidance"]
@@ -155,7 +157,7 @@ class TaskToolExecutor:
                 "guidance_ids": list(dict.fromkeys(ref for ref in guidance if ref)),
                 "returned_count": len(items), "observations": observations,
                 "call_id": call_id, "fingerprint": fingerprint, "cache_hit": cached,
-                "executed": executed, "query_seconds": seconds}
+                "executed": executed, "query_seconds": seconds, "cache_basis": cache_basis}
 
     def _dispatch(self, action, args, fingerprint):
         try:
@@ -202,8 +204,9 @@ class TaskToolExecutor:
     def execute(self, decision):
         outcomes = {}
         for wave in decision.waves(self.task):
-            revision = event_revision(self.tools.store.path)
+            scoped_revisions = {}
             groups = {}
+            cache_bases = {}
             for action in wave:
                 try:
                     self.remaining()
@@ -215,8 +218,27 @@ class TaskToolExecutor:
                 except WorkflowError as exc:
                     outcomes[action.id] = self._outcome(action, {"status": "blocked", "error": exc.code})
                     continue
-                version = revision if revision is not None and action.tool not in REFERENCE_TOOLS else self.batch_id
+                # Stable semantic arguments; freshness remains a separate guard.
+                # Reference cache requires a known local corpus revision; custom
+                # runbook retrievers keep the conservative per-batch behavior.
+                if action.tool in REFERENCE_TOOLS:
+                    if action.tool == "search_knowledge" or self.tools.retrieve is None:
+                        from common.config import CHROMA_PATH, CHROMA_COLLECTION_NAME, EMBEDDING_MODEL
+                        version = knowledge_revision(CHROMA_PATH, CHROMA_COLLECTION_NAME, EMBEDDING_MODEL) or self.batch_id
+                    else:
+                        version = self.batch_id
+                else:
+                    rootkit = action.tool == "search_rootkit_evidence"
+                    scope_key = (rootkit,)
+                    if scope_key not in scoped_revisions:
+                        scoped_revisions[scope_key] = scoped_revision(
+                            self.tools.store.path, self.tools.agent, self.tools.since,
+                            self.tools.until, rootkit=rootkit)
+                    version = scoped_revisions[scope_key] or event_revision(self.tools.store.path) or self.batch_id
                 fingerprint = digest([action.tool, args, self.tools.agent, self.tools.since, self.tools.until, version])
+                # Never expose the actual hash or local database path in audit UI.
+                basis = version[0] if isinstance(version,list) and version and version[0] in {"scoped-v2","knowledge-v1"} else ("batch_only" if version == self.batch_id else "global_fallback")
+                cache_bases[fingerprint] = basis
                 groups.setdefault(fingerprint, (args, []))[1].append(action)
 
             scheduled = [(key, args, actions) for key, (args, actions) in groups.items()]
@@ -240,5 +262,6 @@ class TaskToolExecutor:
                     outcomes[action.id] = self._outcome(
                         action, result, arguments=args, call_id=call_id, fingerprint=key,
                         seconds=seconds if index == 0 else 0,
-                        cached=cached or index > 0 and result["status"] in READ_OK, executed=executed and index == 0)
+                        cached=cached or index > 0 and result["status"] in READ_OK, executed=executed and index == 0,
+                        cache_basis=cache_bases[key])
         return [outcomes[action.id] for action in decision.actions]
