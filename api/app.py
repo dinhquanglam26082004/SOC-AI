@@ -195,7 +195,7 @@ def analyze(record, on_progress=None, store=None, audit=None):
             grounded['status']='not_applicable'
         elif report.get('generated_by')=='workflow_budget_stop':
             grounded['status']='investigation_incomplete'
-        elif (report.get('investigation_engine') == 'adaptive_v2' and report.get('verdict') == 'inconclusive'
+        elif (report.get('investigation_engine') in {'adaptive_v2', 'adaptive_v3'} and report.get('verdict') == 'inconclusive'
               and os.getenv('SOC_AI_V2_AUTO_RESPONSE_ON_INCONCLUSIVE', 'false').lower() != 'true'):
             # Playbook lookup is retained; defer extra response-model calls to analyst request.
             grounded['status']='investigation_incomplete'
@@ -564,7 +564,7 @@ def create_app(db_path=None, workers=True):
         item=app.state.investigation_store.detail(incident_id,section,limit,offset)
         if not item:
             raise HTTPException(404,'Investigation not found')
-        if section == 'activity' and item['summary'].get('investigation_engine') == 'adaptive_v2':
+        if section == 'activity' and item['summary'].get('investigation_engine') in {'adaptive_v2', 'adaptive_v3'}:
             from agents.investigation_dashboard import add_adaptive_detail
             item = add_adaptive_detail(app.state.investigation_store, item)
         # Raw prompts/model responses stay in the local audit DB, not the browser API.

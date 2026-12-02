@@ -7,18 +7,25 @@ from hashlib import sha256
 import json
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from agents.investigation_context import evidence_summary
 from agents.investigation_executor import READ_OK
-from agents.investigation_plan_schema import Label, Reference, StructuredOutput, Text
+from typing import Annotated
+
+from agents.investigation_plan_schema import Explanation, Label, Reference, StructuredOutput
 from agents.investigation_store import encode
 
 FACT_KINDS = {"trigger", "observed", "aggregate"}
+ASSESSMENT_TEXT_LIMIT = 300
+# Explanations may be clipped; factual statements and questions are never cut,
+# because a truncated Vietnamese sentence can change its meaning.
+AssessmentExplanation = Explanation(ASSESSMENT_TEXT_LIMIT)
+AssessmentText = Annotated[str, Field(min_length=1, max_length=ASSESSMENT_TEXT_LIMIT)]
 
 
 class FindingAssessment(StructuredOutput):
-    statement: Text
+    statement: AssessmentText
     hypothesis_ids: list[Label] = Field(min_length=1, max_length=4)
     evidence_ids: list[Reference] = Field(min_length=1, max_length=4)
 
@@ -28,19 +35,28 @@ class HypothesisAssessment(StructuredOutput):
     status: Literal["open", "supported", "refuted", "inconclusive"]
     supporting: list[Reference] = Field(max_length=4)
     refuting: list[Reference] = Field(max_length=4)
-    rationale: Text
+    rationale: AssessmentExplanation
 
 
 class TaskAssessment(StructuredOutput):
     task_id: Label
     findings: list[FindingAssessment] = Field(max_length=3)
     hypotheses: list[HypothesisAssessment] = Field(max_length=4)
-    open_questions: list[Text] = Field(max_length=3)
+    open_questions: list[AssessmentText] = Field(max_length=3)
     proposed_outcome: Literal["continue", "completed", "inconclusive"] = "continue"
-    outcome_reason: Text | None = None
+    outcome_reason: AssessmentExplanation | None = None
     completion_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
-    replan_reason: Text | None = None
+    replan_reason: AssessmentExplanation | None = None
     replan_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
+
+    @model_validator(mode="after")
+    def _completion_refs_only_when_completed(self):
+        # Completion references mean nothing unless the task is proposed as
+        # completed. Ignore stray ones rather than discarding a valid decision;
+        # the audited model reply keeps the original output.
+        if self.proposed_outcome != "completed" and self.completion_evidence_ids:
+            self.completion_evidence_ids = []
+        return self
 
 
 def _key(*parts):

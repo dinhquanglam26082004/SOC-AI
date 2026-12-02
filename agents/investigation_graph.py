@@ -602,11 +602,16 @@ class InvestigationGraph:
             raise WorkflowError('not_security_alert','Ordinary logs cannot launch an investigation')
         # Retain the V1 entry point and protect existing running checkpoint layouts.
         engine=os.getenv('SOC_AI_INVESTIGATION_ENGINE','legacy').strip().lower()
-        if engine not in {'legacy','adaptive_v2'}:
+        if engine not in {'legacy','adaptive_v2','adaptive_v3'}:
             raise ValueError('Unknown SOC_AI_INVESTIGATION_ENGINE')
         previous=self.audit.current(alert['id'])
         if previous and previous['status']=='running':
             engine=previous['summary'].get('investigation_engine','legacy')
+        if engine=='adaptive_v3':
+            from agents.investigation_workflow_v3 import LoopWorkflow
+            return LoopWorkflow(self.store,self.audit,checkpoint_path=self.checkpoint_path,
+                model=self.model,limits=self.explicit_limits,client=self.client,retrieve=self.retrieve,
+                on_progress=self.on_progress).run_alert(alert,force_new=force_new)
         if engine=='adaptive_v2':
             from agents.investigation_workflow_v2 import AdaptiveWorkflow
             return AdaptiveWorkflow(self.store,self.audit,checkpoint_path=self.checkpoint_path,
@@ -614,7 +619,7 @@ class InvestigationGraph:
                 on_progress=self.on_progress).run_alert(alert,force_new=force_new)
         with self.audit.lease(alert['id'],315360000 if self.default_limits.progress_mode else self.default_limits.seconds):
             previous=self.audit.current(alert['id'])
-            if previous and previous['status']=='running' and previous['summary'].get('investigation_engine')=='adaptive_v2':
+            if previous and previous['status']=='running' and previous['summary'].get('investigation_engine') in {'adaptive_v2','adaptive_v3'}:
                 raise WorkflowError('engine_mismatch','An adaptive V2 investigation already owns this alert')
             if previous and previous['status']=='completed' and not force_new:
                 return previous['report']

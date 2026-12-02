@@ -159,16 +159,13 @@ def evidence_summary(e, local_timezone=None):
             detail={**{k:detail[k] for k in ('full_log','data','syscheck','decoder','predecoder') if k in detail},**detail}
         compact['event_details'] = bounded(detail, text=400)
         compact['details_excerpted'] = compact['event_details'] != detail
-    # Rootcheck reports are detector alerts, not direct confirmation; module
-    # and taint records are separate observations. Avoid repeating the full
-    # agent metadata and generic rule description for every related record.
-    rid=str(rule.get('id') or '')
+    # Kernel/rootcheck records repeat across a rootkit investigation. Compact
+    # only repeated metadata. The source's own rule ID and description stay,
+    # and no role is assigned from the rule ID: the model interprets them.
     groups=set(rule.get('groups') or [])
-    if rid in {'521','5132','100200','100201','100205'} and (
-            data.get('rootkit_evidence_class') or groups.intersection({'rootcheck','kernel_monitoring','kernel_integrity','kernel_module_activity'})):
-        compact['event_role'] = ('detector_alert' if rid in {'521','5132'} else
-                                 'kernel_state_context' if rid=='100201' else 'kernel_module_observation')
-        compact['rule']={'id':rid}
+    if data.get('rootkit_evidence_class') or groups.intersection(
+            {'rootcheck','kernel_monitoring','kernel_integrity','kernel_module_activity'}):
+        compact['rule']={k:compact['rule'][k] for k in ('id','description') if k in compact['rule']}
         if isinstance(compact.get('agent'),dict):
             compact['agent']={k:compact['agent'][k] for k in ('id',) if k in compact['agent']}
         compact.pop('auth_outcome',None)

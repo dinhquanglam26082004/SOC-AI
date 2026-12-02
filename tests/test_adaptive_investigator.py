@@ -61,7 +61,9 @@ def test_planner_task_single_call_with_independent_parallel_reads(case, monkeypa
     def choices(packet):
         assert packet["task"]["id"] == "T1"
         assert packet["task"]["completion_criteria"] and packet["task"]["hypotheses"]
-        assert packet["scope"]["agent_id"] == "001" and packet["evidence"] == []
+        assert packet["scope"]["agent_id"] == "001"
+        # Collected incident evidence is ranked into the packet and its coverage is reported.
+        assert packet["context_coverage"]["facts_shown_total"][0] == len(packet["evidence"])
         assert {"search_auth_events", "search_file_changes"} <= packet["tools"].keys()
         return proposal(action("A"), action("B", "search_file_changes"))
 
@@ -81,16 +83,22 @@ def test_planner_task_single_call_with_independent_parallel_reads(case, monkeypa
 def test_duplicates_reuse_action_and_audit_without_spending_model_or_tool_budget(case):
     inputs, audit, _ = case
     checkpoint = lease(inputs)
-    investigator = AdaptiveInvestigator(inputs, client=replies(proposal(
-        action("A"), action("B", args={"agent_id": "001", "limit": 20}))))
+    choices = proposal(action("A"), action("B", args={"agent_id": "001", "limit": 20}))
+    investigator = AdaptiveInvestigator(inputs, client=replies(choices, choices))
     first = investigator.run(checkpoint)
     assert (first["metrics"]["tool_calls"], first["metrics"]["cache_hits"]) == (1, 1)
     assert first["actions"][0]["call_id"] == first["actions"][1]["call_id"]
-    counts = audit.counts(checkpoint["incident_id"])
+    # The first batch's evidence is now in context, so the model decides again,
+    # but the equivalent reads are served from the audit without new tool calls.
     second = investigator.run(checkpoint)
-    assert second["decision_reused"] and second["metrics"]["model"]["calls"] == 0
+    assert not second["decision_reused"] and second["metrics"]["model"]["calls"] == 1
     assert (second["metrics"]["tool_calls"], second["metrics"]["cache_hits"]) == (0, 2)
-    assert second["evidence_ids"] == first["evidence_ids"]
+    counts = audit.counts(checkpoint["incident_id"])
+    # Replaying with an unchanged context reuses the decision and spends no budget.
+    third = investigator.run(checkpoint)
+    assert third["decision_reused"] and third["metrics"]["model"]["calls"] == 0
+    assert (third["metrics"]["tool_calls"], third["metrics"]["cache_hits"]) == (0, 2)
+    assert third["evidence_ids"] == first["evidence_ids"]
     after = audit.counts(checkpoint["incident_id"])
     assert after["tool"] == counts["tool"] and after["model"] == counts["model"]
 

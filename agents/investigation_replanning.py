@@ -25,7 +25,7 @@ SYSTEM = (
     "Keep completed/inconclusive tasks unchanged. New IDs must be distinct; keep dependencies valid. "
     "Use resolves only for a replacement task covering the same gap, hypotheses and unmet criteria of an inconclusive task. "
     "Add hypotheses/gaps only if necessary, with visible factual origins. Guidance is not evidence. "
-    "Use granted sources and short strings. Do not repeat exhausted tasks. Empty data does not establish safety. "
+    "Use granted sources and short strings. Never re-ask an earlier task question; findings are already known. Empty data does not establish safety. "
     "Prefer unblocking an existing pending/blocked direct-verification task. Do not add an unnecessary dependency. "
     "Use only editable_task_ids for update/remove, new_task_ids for add, and allowed_origins for origins. "
     "Write human-readable plan text in Vietnamese; preserve IDs, source keys, entities and enums. "
@@ -103,6 +103,9 @@ class ConditionalReplanner:
                     item["open_question"] = assessment["open_questions"][0][:width]
                 if assessment.get("hypotheses"):
                     item["hypothesis_status"] = {h["hypothesis_id"]: h["status"] for h in assessment["hypotheses"]}
+                if assessment.get("findings"):
+                    # What the task already established, so a new task does not re-ask it.
+                    item["finding"] = assessment["findings"][0]["statement"][:width]
             extra = {"trigger": gate["reason"], "trigger_detail": (gate.get("detail") or "")[:width], "objective": plan["objective"][:width], "tasks": tasks,
                      "hypotheses": [{"id": h["id"], "kind": h["kind"], "explanation": h["explanation"][:width]}
                                     for h in plan["triage"]["hypotheses"]],
@@ -156,14 +159,20 @@ class ConditionalReplanner:
             def signature(t):
                 return (_normalized(t["question"]), frozenset(map(_normalized, t["required_evidence"])),
                         frozenset(t["candidate_sources"]))
-            historical_signatures = {}
+            historical_signatures, historical_questions = {}, {}
             for history in db.execute("SELECT draft FROM investigation_plans WHERE incident_id=?", (self.incident_id,)):
                 for t in json.loads(history["draft"])["tasks"]:
                     historical_signatures.setdefault(signature(t), set()).add(t["id"])
+                    historical_questions.setdefault(_normalized(t["question"]), set()).add(t["id"])
             for t in patch.add + patch.update:
                 prior_ids = historical_signatures.get(signature(t.model_dump()), set())
                 if prior_ids - {t.id}:
                     raise ValueError("Patch duplicates the query objective of another historical task")
+                # Rewording the required evidence does not make a question new:
+                # asking it again re-runs the same reads.
+                repeated = historical_questions.get(_normalized(t.question), set()) - {t.id}
+                if repeated:
+                    raise ValueError(f"Patch task {t.id} repeats the question of task {sorted(repeated)[0]}")
             if any(t not in state or state[t]["status"] not in {"pending", "blocked"} for t in [x.id for x in patch.update] + patch.remove):
                 raise ValueError("Only pending or blocked tasks can be replaced or removed")
             old_h = {h.id for h in triage.hypotheses}

@@ -146,6 +146,9 @@ def recent_queries(audit, incident_id, task, scope, max_bytes=530):
                     item['full_scope'] = True
                 if action.get('status') == 'truncated' or action.get('observations', {}).get('truncated'):
                     item['partial'] = True
+            result_id = (action.get('observations') or {}).get('aggregate_evidence_id')
+            if result_id:
+                item['result_id'] = result_id  # where this query's summarized result is
             if action.get('cache_hit'):
                 item['reused'] = True
             if action.get('error'):
@@ -182,7 +185,9 @@ def batch_has_gain(batch, earlier):
             return True
         signature = encoded([a.get('tool'), a.get('status'), sorted(a.get('evidence_ids', [])),
                              sorted(a.get('guidance_ids', [])), a.get('observations', {})])
-        if signature not in prior_results and a.get('observations'):
+        # A cache hit replays a stored result; its observations can be shaped
+        # differently from the executed copy without carrying new information.
+        if signature not in prior_results and a.get('observations') and not a.get('cache_hit'):
             return True
         if a.get('status') == 'empty' and query_identity(a) not in prior_keys:
             return True
@@ -208,7 +213,11 @@ def review_gain(batch, earlier, visible_refs=()):
     if batch_has_gain(batch, earlier):
         return True
     visible = set(visible_refs)
+    # When a replayed query's summary was already shown, its remaining raw lines
+    # add nothing the assessment has not seen in summarized form; another round
+    # would pack the same items again.
     refs = {r for a in batch.get('actions', []) if a.get('status') in READ_OK
+            and not (a.get('cache_hit') and (a.get('observations') or {}).get('aggregate_evidence_id') in visible)
             for r in a.get('evidence_ids', [])}
     return bool(refs - visible)
 

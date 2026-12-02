@@ -46,7 +46,8 @@ class MenuTests(unittest.TestCase):
         offered=offered_registry(REGISTRY)
         for assess in (False,True):
             schema=_format(task,offered,assess=assess,visible_refs=['EV-'+'0'*24])
-            variants=schema['properties']['actions']['items']['anyOf']
+            root=schema['anyOf'][0] if assess else schema
+            variants=root['properties']['actions']['items']['anyOf']
             self.assertEqual({v['properties']['tool']['const'] for v in variants},MENU)
             for v in variants:
                 self.assertIn('properties',v['properties']['arguments'])

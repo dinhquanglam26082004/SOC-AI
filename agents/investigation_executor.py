@@ -11,7 +11,7 @@ from pydantic import Field
 
 from agents.investigation_context import compact_auth_summary, compact_dns_summary, compact_flow_summary
 from agents.investigation_inputs import KnowledgeQuestion, PRELIMINARY_READS
-from agents.investigation_plan_schema import HypothesisRefs, Label, Reference, StructuredOutput
+from agents.investigation_plan_schema import Explanation, HypothesisRefs, Label, Reference, StructuredOutput
 from agents.investigation_schema import WorkflowError
 from agents.investigation_store import encode
 from agents.investigation_query_memory import effective_arguments, scoped_revision, knowledge_revision, validate_temporal_arguments
@@ -19,7 +19,8 @@ from agents.investigation_query_memory import effective_arguments, scoped_revisi
 
 READ_OK = {"ok", "empty", "truncated"}
 REFERENCE_TOOLS = {"search_runbook", "search_knowledge"}
-ActionText = Annotated[str, Field(min_length=1, max_length=320)]
+ACTION_TEXT_LIMIT = 600
+ActionText = Explanation(ACTION_TEXT_LIMIT)  # question/rationale/reason of a tool choice
 
 
 class TaskAction(StructuredOutput):

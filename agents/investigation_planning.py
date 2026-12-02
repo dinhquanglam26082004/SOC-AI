@@ -2,6 +2,7 @@
 import json
 import os
 import time
+from copy import deepcopy
 
 from pydantic import ValidationError
 
@@ -56,6 +57,36 @@ ONE_PASS_PROMPT = (
 
 def _json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+SOURCE_GLOSSARY_BYTES = 640
+
+
+def source_glossary(registry, sources, budget=SOURCE_GLOSSARY_BYTES):
+    """Describe every available source to the planner, independent of the alert.
+
+    Sources are ordered by name and each lists all of its tools' capabilities.
+    When space is short, every description is shortened equally; a source is
+    never dropped, so the planner itself decides where to look.
+    """
+    full = {}
+    for source in sorted(sources):
+        # get_alert is a system-only read, not something the planner can schedule.
+        capabilities = sorted({entry["capability"] for name, entry in registry.items()
+                               if entry["source"] == source and name != "get_alert"})
+        full[source] = "; ".join(capabilities)
+
+    def clip(text, width):
+        if len(text) <= width:
+            return text
+        cut = text[:width]
+        return (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ;,(")
+
+    for width in (160, 120, 90, 70, 55, 40, 30, 22, 16):
+        glossary = {source: clip(text, width) for source, text in full.items()}
+        if len(_json(glossary).encode("utf-8")) <= budget:
+            return glossary
+    return {source: "" for source in full}
 
 
 def _factual_refs(packet):
@@ -197,14 +228,8 @@ class InvestigationPlanning:
                 max_calls = min(max_calls, 2)
                 sources = self.inputs.planning_sources()
                 selectable = {k:v for k,v in sources.items() if v in {"observed", "retained_alert"}}
-                caps = {}
-                trigger_source = self.inputs.incident_context()["source"].get("log_type")
-                for name, entry in sorted(registry.items(), key=lambda x: (x[1]["source"] != trigger_source, x[0])):
-                    src = entry["source"]
-                    if src in selectable and src not in caps:
-                        candidate = {**caps, src:entry["capability"][:65]}
-                        if len(_json(candidate).encode("utf-8")) <= 300:
-                            caps = candidate
+                # Every available source, never ranked or filtered by the trigger.
+                caps = source_glossary(registry, selectable)
                 extra = {"candidate_sources":selectable,"source_capabilities":caps}
                 view = packet("planner", ONE_PASS_PROMPT, extra)
                 view.pop("tools", None)
@@ -273,20 +298,10 @@ class InvestigationPlanning:
             sources = self.inputs.planning_sources()
             handoff["candidate_sources"] = {k:v for k,v in sources.items() if not lean or v in {"observed","retained_alert"}}
             if lean:
-                # A bounded capability glossary, ranked by source availability;
-                # never select or force a tool based on alert type.
-                capabilities = {}
-                for name, entry in registry.items():
-                    source = entry["source"]
-                    if sources.get(source) not in {"observed", "retained_alert"}:
-                        continue
-                    description = entry["capability"][:80]
-                    if source in capabilities:
-                        continue
-                    candidate = {**capabilities, source: description}
-                    if len(_json(candidate).encode("utf-8")) <= 360:
-                        capabilities = candidate
-                handoff["source_capabilities"] = capabilities
+                # A bounded glossary of every available source; never select,
+                # rank or drop a source based on alert type.
+                handoff["source_capabilities"] = source_glossary(
+                    registry, {k for k, v in sources.items() if v in {"observed", "retained_alert"}})
             if lean:
                 plan_prompt += " Select sources only from candidate_sources. An absent source is not executable; choose another relevant available capability or explicitly leave a gap. A high-priority direct task must not be replaced by unrelated context."
             plan_view = packet("planner", plan_prompt, handoff, tuple(dict.fromkeys(refs)))
@@ -307,6 +322,21 @@ class InvestigationPlanning:
                 task_schema["candidate_sources"]["items"]["enum"] = sorted(selectable)
             else:
                 task_schema["candidate_sources"]["maxItems"] = 0
+            # Each gap names the hypotheses it tests. Encode that pairing in the
+            # grammar so a task cites only its gap's hypotheses; the model still
+            # chooses the gap, hypotheses, sources and questions itself.
+            variants = []
+            for gap in sorted(triage_result.gaps, key=lambda g: g.id):
+                linked = sorted(set(gap.hypotheses) & hypotheses)
+                if not linked:
+                    continue
+                variant = deepcopy(schema["$defs"]["InvestigationTask"])
+                variant["properties"]["gap"]["enum"] = [gap.id]
+                variant["properties"]["hypotheses"]["items"]["enum"] = linked
+                variant["properties"]["hypotheses"]["maxItems"] = len(linked)  # curbs repeats such as [H1, H1]
+                variants.append(variant)
+            if variants:
+                schema["properties"]["tasks"]["items"] = variants[0] if len(variants) == 1 else {"anyOf": variants}
             def admit(proposal):
                 nonlocal accepted
                 if lean and any(set(t.candidate_sources) - set(selectable) for t in proposal.tasks):

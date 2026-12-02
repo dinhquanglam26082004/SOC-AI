@@ -126,3 +126,47 @@ def test_sparse_context_reports_absent_candidates(tmp_path):
     result = run_case("sparse_alert", tmp_path, client=replies(triage(), planner))
     assert result["status"] == "ok", result
     assert result["source_status_by_task"] == {"T1": {}}
+
+
+def test_source_glossary_lists_every_source_without_trigger_ranking():
+    from agents.investigation_planning import source_glossary
+    from agents.investigation_catalog import tool_registry
+    from agents.investigation_inputs import KnowledgeQuestion
+    from agents.investigation_tools import MODELS
+    registry = tool_registry(set(MODELS) | {"search_knowledge"}, KnowledgeQuestion)
+    available = {entry["source"] for entry in registry.values()} - {"evidence_store", "playbooks", "mitre,cve,playbooks"}
+    glossary = source_glossary(registry, available)
+    assert list(glossary) == sorted(available)  # every source, ordered by name, none dropped
+    assert len(json.dumps(glossary, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= 640
+    # A source with several tools describes all of them when space allows.
+    roomy = source_glossary(registry, {"zeek.dns"}, budget=2000)
+    dns_caps = [e["capability"] for e in registry.values() if e["source"] == "zeek.dns"]
+    assert len(dns_caps) == 3 and all(cap in roomy["zeek.dns"] for cap in dns_caps)
+    # Too little room shortens descriptions but never drops sources.
+    assert list(source_glossary(registry, available, budget=10)) == sorted(available)
+
+
+def test_planner_grammar_pairs_each_gap_with_its_own_hypotheses(tmp_path):
+    split = triage()
+    split["gaps"] = [{"id": "G1", "question": "Was the session approved?", "hypotheses": ["H1"]},
+                     {"id": "G2", "question": "Was the account misused?", "hypotheses": ["H2"]}]
+    schemas = []
+    valid = plan()
+    valid["tasks"][0]["hypotheses"] = ["H1"]
+    base = replies(split, valid)
+
+    def client(messages, *, schema, timeout):
+        schemas.append(schema)
+        return base(messages, schema=schema, timeout=timeout)
+
+    draft = plan()
+    draft["tasks"][0]["hypotheses"] = ["H1", "H2"]  # G1 only tests H1
+    result = run_case("same_rule_login", tmp_path, client=client)
+    assert result["status"] == "ok", result
+    variants = schemas[1]["properties"]["tasks"]["items"]["anyOf"]
+    assert {(v["properties"]["gap"]["enum"][0], tuple(v["properties"]["hypotheses"]["items"]["enum"]))
+            for v in variants} == {("G1", ("H1",)), ("G2", ("H2",))}
+    # The validator still guards against a model that ignores the grammar, naming the allowed IDs.
+    with pytest.raises(ValueError) as error:
+        validate_plan(InvestigationPlan.model_validate(draft), TriageResult.model_validate(split), {"alert"}, {"auth"})
+    assert {"code": "gap_hypothesis_mismatch", "allowed": ["H1"]}.items() <= error.value.issues[0].items()

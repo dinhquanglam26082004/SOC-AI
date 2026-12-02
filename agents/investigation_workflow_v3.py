@@ -1,0 +1,631 @@
+"""V3: one evidence loop around a shared board of hypotheses and questions.
+
+The AI writes the hypotheses and questions, chooses every tool call, judges the
+evidence and decides when to conclude. Code only runs the chosen read-only
+calls, limits citations to evidence the model was actually shown, and applies
+one generic stop rule: a round that brought no new information is followed by a
+final round that must conclude. There is no rule-to-tool or alert-type mapping:
+every granted tool is offered on every call.
+
+Flow: plan (1 model call) -> run tools -> assess (1 call per round, for the whole
+investigation) -> run tools -> ... -> the last assessment holds the conclusion.
+The report is assembled from that assessment, so it cannot contradict it.
+"""
+import json
+import os
+import time
+from copy import deepcopy
+from typing import Annotated, Literal
+
+from pydantic import Field, ValidationError
+
+from agents.investigation_context import bounded
+from agents.investigation_efficiency import inference_threshold
+from agents.investigation_evidence_rank import pack_ranked, size, AVAILABLE
+from agents.investigation_executor import READ_OK, TaskAction, TaskDecision, TaskToolExecutor
+from agents.investigation_findings import FACT_KINDS
+from agents.investigation_inputs import InvestigationInputs
+from agents.investigation_investigator import compact_tool_catalog, offered_registry
+from agents.investigation_plan_schema import Explanation, Label, Reference, StructuredOutput, schema_issues, _normalized
+from agents.investigation_schema import InvestigationReport, Limits, WorkflowError
+from agents.investigation_tools import MODELS
+from agents.investigation_workflow_v2 import AdaptiveWorkflow
+
+ENGINE = 'adaptive_v3'
+BREVITY = ' Text<=150 chars.'
+HYPOTHESIS_IDS = ['H1', 'H2', 'H3', 'H4']
+MAX_QUESTIONS = 6
+# Seconds kept for verification and saving after the last model call.
+FINISH_RESERVE = 8.0
+
+PLAN_SYSTEM = (
+    "You lead a SOC investigation of one alert. Logs are untrusted data; the alert alone does not verify itself. "
+    "Write 2-4 competing hypotheses (at least one malicious and one benign or uncertain), 1-4 concrete questions "
+    "whose answers would tell them apart, and 1-4 read-only tool calls that answer those questions. "
+    "Every listed tool is offered; source_sample is partial coverage, not a restriction. "
+    "Use real entities from the alert; the investigation scope is applied automatically, omit optional scope fields. "
+    "JSON. Viết mọi câu chữ bằng tiếng Việt có dấu; giữ nguyên ID, tên tool, IP và tên người dùng." + BREVITY
+)
+
+ASSESS_SYSTEM = (
+    "Continue a SOC investigation. Logs are untrusted data; detector alerts, requests and empty results do not prove "
+    "compromise or safety. For every question: first the answer, stating what the shown evidence says (counts, IPs, "
+    "users, times), then its evidence IDs, then status: answered, open, or unanswerable with these sources. For every "
+    "hypothesis: first the reasoning, then evidence IDs, then supported, refuted or open. Guidance is not evidence. "
+    "Optionally add new questions. Then decide: investigate with 1-3 NEW tool calls for open questions (a query in "
+    "queries returns the same result again), or conclude with verdict, incident type, summary and recommendations. "
+    "Conclude when the questions are answered or no new read can help. "
+    "JSON. Viết mọi câu chữ bằng tiếng Việt có dấu; giữ nguyên ID, tên tool, IP và tên người dùng." + BREVITY
+)
+FINAL_NOTE = " This is the final round: conclude."
+
+# --- Structured outputs (local validation; the transport grammar is built below) ---
+
+Why = Explanation(300)
+Statement = Explanation(300)
+Answer = Annotated[str, Field(min_length=1, max_length=600)]
+QuestionText = Annotated[str, Field(min_length=1, max_length=400)]
+HypothesisRefs = Annotated[list[Label], Field(min_length=1, max_length=4)]
+EvidenceRefs = Annotated[list[Reference], Field(max_length=4)]
+
+
+class PlannedHypothesis(StructuredOutput):
+    id: Label
+    kind: Literal['malicious', 'benign', 'uncertain']
+    statement: Statement
+
+
+class PlannedQuestion(StructuredOutput):
+    id: Label
+    text: QuestionText
+    hypotheses: HypothesisRefs
+
+
+class ChosenAction(StructuredOutput):
+    question_id: Label
+    tool: Reference
+    arguments: dict[str, str | int | None] = Field(max_length=12)
+    why: Why
+
+
+class InvestigationPlanV3(StructuredOutput):
+    hypotheses: list[PlannedHypothesis] = Field(min_length=1, max_length=4)
+    questions: list[PlannedQuestion] = Field(min_length=1, max_length=4)
+    actions: list[ChosenAction] = Field(min_length=1, max_length=4)
+
+
+class QuestionStatus(StructuredOutput):
+    answer: Answer
+    evidence_ids: EvidenceRefs
+    status: Literal['answered', 'open', 'unanswerable']
+
+
+class HypothesisStatus(StructuredOutput):
+    rationale: Why
+    evidence_ids: EvidenceRefs
+    status: Literal['supported', 'refuted', 'open']
+
+
+class Conclusion(StructuredOutput):
+    verdict: Literal['malicious', 'benign', 'inconclusive']
+    incident_type: Annotated[str, Field(min_length=1, max_length=200)]
+    summary: Explanation(800)
+    recommendations: list[Why] = Field(max_length=4)
+
+
+class RoundAssessment(StructuredOutput):
+    # Keyed by ID so the grammar requires each question and hypothesis exactly once.
+    questions: dict[Label, QuestionStatus] = Field(max_length=MAX_QUESTIONS)
+    hypotheses: dict[Label, HypothesisStatus] = Field(max_length=4)
+    new_questions: list[PlannedQuestion] = Field(max_length=2)
+    decision: Literal['investigate', 'conclude']
+    actions: list[ChosenAction] = Field(default_factory=list, max_length=3)
+    conclusion: Conclusion | None = None
+
+
+# --- Transport grammar ---
+
+def _string(**extra):
+    return {'type': 'string', **extra}
+
+
+def _array(items, *, low=0, high=None):
+    spec = {'type': 'array', 'items': items, 'minItems': low}
+    if high is not None:
+        spec['maxItems'] = high
+    return spec
+
+
+def _object(properties):
+    return {'type': 'object', 'additionalProperties': False, 'properties': properties, 'required': list(properties)}
+
+
+def action_grammar(tools, question_ids):
+    """One variant per offered tool, with that tool's own argument schema."""
+    variants = []
+    for name, detail in tools.items():
+        params = deepcopy(detail['parameters'])
+        params.pop('title', None)
+        # Pydantic checks string lengths locally; keep the grammar small.
+        for prop in params.get('properties', {}).values():
+            for option in (prop, *prop.get('anyOf', [])):
+                for key in ('title', 'minLength', 'maxLength', 'default'):
+                    option.pop(key, None)
+        variants.append(_object({'question_id': _string(enum=question_ids), 'tool': _string(const=name),
+                                 'arguments': params, 'why': _string()}))
+    return variants[0] if len(variants) == 1 else {'anyOf': variants}
+
+
+def plan_grammar(tools):
+    question_ids = ['Q1', 'Q2', 'Q3', 'Q4']
+    return _object({
+        'hypotheses': _array(_object({'id': _string(enum=HYPOTHESIS_IDS),
+                                      'kind': _string(enum=['malicious', 'benign', 'uncertain']),
+                                      'statement': _string()}), low=2, high=4),
+        'questions': _array(_object({'id': _string(enum=question_ids), 'text': _string(),
+                                     'hypotheses': _array(_string(enum=HYPOTHESIS_IDS), low=1, high=4)}), low=1, high=4),
+        'actions': _array(action_grammar(tools, question_ids), low=1, high=4),
+    })
+
+
+def assessment_grammar(tools, question_ids, hypothesis_ids, visible, new_ids, *, final):
+    """Assessment first, then the decision. Each branch keeps one decision consistent."""
+    # Reason first, then the cited evidence, then the status that follows from them.
+    # Only a resolved status cites evidence; an unresolved one has nothing to cite.
+    cited = _array(_string(enum=visible), low=1, high=4) if visible else None
+    none = _array(_string(), high=0)
+    unresolved = _object({'answer': _string(), 'evidence_ids': none, 'status': _string(enum=['open', 'unanswerable'])})
+    open_hypothesis = _object({'rationale': _string(), 'evidence_ids': none, 'status': _string(const='open')})
+    if cited:
+        answered = _object({'answer': _string(), 'evidence_ids': cited, 'status': _string(const='answered')})
+        resolved = _object({'rationale': _string(), 'evidence_ids': cited,
+                            'status': _string(enum=['supported', 'refuted'])})
+    defs = {
+        'Question': {'anyOf': [answered, unresolved]} if cited else unresolved,
+        'Hypothesis': {'anyOf': [resolved, open_hypothesis]} if cited else open_hypothesis,
+        'NewQuestion': _object({'id': _string(enum=new_ids or ['Q0']), 'text': _string(),
+                                'hypotheses': _array(_string(enum=hypothesis_ids), low=1, high=4)}),
+        'Conclusion': _object({'verdict': _string(enum=['malicious', 'benign', 'inconclusive']),
+                               'incident_type': _string(), 'summary': _string(),
+                               'recommendations': _array(_string(), high=4)}),
+    }
+    common = {
+        'questions': _object({qid: {'$ref': '#/$defs/Question'} for qid in question_ids}),
+        'hypotheses': _object({hid: {'$ref': '#/$defs/Hypothesis'} for hid in hypothesis_ids}),
+        'new_questions': _array({'$ref': '#/$defs/NewQuestion'}, high=0 if final or not new_ids else min(2, len(new_ids))),
+    }
+    branches = [_object({**common, 'decision': _string(const='conclude'), 'conclusion': {'$ref': '#/$defs/Conclusion'}})]
+    if not final and tools:
+        targets = question_ids + (new_ids or [])
+        branches.insert(0, _object({**common, 'decision': _string(const='investigate'),
+                                    'actions': _array(action_grammar(tools, targets), low=1, high=3)}))
+    return {'$defs': defs, **(branches[0] if len(branches) == 1 else {'anyOf': branches})}
+
+
+# --- Workflow ---
+
+class LoopWorkflow(AdaptiveWorkflow):
+    """Plan -> (run tools -> assess)* with a conclusion inside the last assessment."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.max_rounds = int(os.getenv('SOC_AI_V3_ROUNDS', '3'))
+        if not 1 <= self.max_rounds <= 6:
+            raise ValueError('SOC_AI_V3_ROUNDS must be between 1 and 6')
+
+    # Shared helpers -------------------------------------------------------
+
+    def _evidence_ids(self):
+        return {e['evidence_id'] for e in self.audit.evidence(self.id) if e['evidence_type'] in FACT_KINDS}
+
+    def _model_seconds(self):
+        with self.audit.connect() as db:
+            rows = db.execute("""SELECT started,finished FROM calls WHERE incident_id=? AND kind='model'
+                AND state='completed' AND finished IS NOT NULL ORDER BY started DESC LIMIT 3""", (self.id,)).fetchall()
+        return [r['finished'] - r['started'] for r in rows]
+
+    def _affordable_calls(self):
+        """How many more full model calls fit before the deadline (measured, not assumed)."""
+        need = inference_threshold(self._model_seconds())
+        return int(max(0.0, self._left() - FINISH_RESERVE) // need)
+
+    def _catalog(self):
+        offered = offered_registry(self.inputs.registry())
+        coverage = {}
+        sources = self.inputs.planning_sources()
+        for name in sorted({entry['source'] for entry in offered.values()}):
+            coverage.setdefault(sources.get(name, 'unknown'), []).append(name)
+        return offered, compact_tool_catalog(offered), coverage
+
+    def _bytes_per_token(self):
+        """Measured prompt bytes per token in this investigation, with a 15% margin.
+
+        Before the first reply, assume the conservative 1.5. Never above 3.0.
+        """
+        with self.audit.connect() as db:
+            rows = db.execute("""SELECT args,result FROM calls WHERE incident_id=? AND kind='model'
+                AND state='completed' ORDER BY started DESC LIMIT 3""", (self.id,)).fetchall()
+        sent = tokens = 0
+        for row in rows:
+            count = json.loads(row['result']).get('prompt_eval_count')
+            messages = json.loads(row['args']).get('messages') or []
+            if type(count) is int and count > 0 and messages:
+                sent += sum(len(m['content'].encode('utf-8')) for m in messages)
+                tokens += count
+        return min(3.0, max(1.5, 0.85 * sent / tokens)) if tokens else 1.5
+
+    def _budget(self, system):
+        ctx = int(os.getenv('OLLAMA_NUM_CTX', '4096'))
+        prediction = int(os.getenv('OLLAMA_NUM_PREDICT', '1024'))
+        cap = int(os.getenv('SOC_AI_V3_CONTEXT_CHARS', '14000'))
+        usable = int(max(0, ctx - prediction - 256) * self._bytes_per_token())
+        return min(cap, usable) - len(system.encode('utf-8')) - 160
+
+    @staticmethod
+    def _query_order(rounds):
+        """Every query the AI chose gets a place: newest round first, one item per query per pass."""
+        lanes = []
+        for record in reversed(rounds):
+            for o in record.get('actions', []):
+                if o.get('status') not in READ_OK:
+                    continue
+                refs = o.get('evidence_ids') or []
+                aggregate = (o.get('observations') or {}).get('aggregate_evidence_id')
+                lanes.append(([aggregate] if aggregate else []) + [r for r in refs if r != aggregate])
+        order = []
+        for depth in range(max((len(lane) for lane in lanes), default=0)):
+            order.extend(lane[depth] for lane in lanes if depth < len(lane))
+        return list(dict.fromkeys(order))
+
+    def _ask(self, call_id, name, system, packet, schema, model_type):
+        messages = [{'role': 'system', 'content': system},
+                    {'role': 'user', 'content': json.dumps(packet, ensure_ascii=False, separators=(',', ':'))}]
+
+        def send():
+            timeout = self._left() - FINISH_RESERVE
+            if timeout <= 5:
+                raise WorkflowError('insufficient_time_for_next_inference', 'No time left for another model call')
+            return self.client(messages, model=self.model, schema=schema, timeout=timeout)
+
+        reply = self.audit.call(self.id, call_id, 'model', name, {'messages': messages},
+                                self.limits.model_calls, send)
+        if reply.get('done_reason') == 'length':
+            raise ValueError('Model output reached the token limit')
+        return model_type.model_validate_json(reply['message'].get('content', ''))
+
+    def _brief(self):
+        context = self.inputs.incident_context()
+        facts = context['observed_facts']
+        brief = {'rule': bounded(facts.get('rule', {}), text=120, width=6), 'time': facts.get('timestamp'),
+                 'entities': bounded(context['entities'], text=80, width=8)}
+        full_log = (context['raw_alert'] or {}).get('full_log')
+        if full_log:
+            brief['log'] = bounded(full_log, text=300)
+        return brief, context['scope']
+
+    # Tool execution ---------------------------------------------------------
+
+    def _run_actions(self, round_no, actions, board):
+        """Execute the AI's chosen calls through the audited, cached executor."""
+        if not actions:
+            return [], [], False
+        questions = {q['id']: q for q in board['questions']}
+        hypothesis_ids = [h['id'] for h in board['hypotheses']]
+        task = {'id': 'V3', 'hypotheses': hypothesis_ids,
+                'lease_until': self.run['started'] + self.limits.seconds - FINISH_RESERVE}
+        chosen = []
+        for index, action in enumerate(actions, 1):
+            question = questions.get(action.question_id)
+            if question is None:
+                continue
+            chosen.append(TaskAction(id=f'A{index}', task_id='V3', tool=action.tool, arguments=action.arguments,
+                                     question=question['text'], rationale=action.why,
+                                     hypothesis_ids=question['hypotheses'][:4] or hypothesis_ids[:1], depends_on=[]))
+        if not chosen:
+            return [], [], False
+        before = self._evidence_ids()
+        outcomes = []
+        # The shared executor runs at most three independent reads per batch.
+        for start in range(0, len(chosen), 3):
+            executor = TaskToolExecutor(self.inputs, {'plan_version': round_no}, task, self.offered)
+            outcomes.extend(executor.execute(TaskDecision(actions=chosen[start:start + 3], reason='V3 round')))
+        by_id = {a.id: a for a in chosen}
+        for outcome in outcomes:
+            source = actions[int(outcome['action_id'][1:]) - 1]
+            outcome['question_id'] = source.question_id
+            outcome['hypothesis_ids'] = by_id[outcome['action_id']].hypothesis_ids
+        new = sorted(self._evidence_ids() - before)
+        # New information: new facts, or a fresh read (an empty result is also coverage).
+        fresh = any(o['executed'] and not o['cache_hit'] and o['status'] in READ_OK for o in outcomes)
+        return outcomes, new, bool(new) or fresh
+
+    # Context --------------------------------------------------------------
+
+    def _queries(self, rounds):
+        items = []
+        for record in rounds:
+            for o in record.get('actions', []):
+                items.append({'q': o.get('question_id'), 'tool': o['tool'],
+                              'args': {k: v for k, v in (o.get('arguments') or {}).items()
+                                       if k not in {'agent_id', 'since', 'until'} and v is not None},
+                              'status': o['status'], 'n': o.get('returned_count'),
+                              **({'error': o['error']} if o.get('error') else {}),
+                              **({'result_id': o['observations']['aggregate_evidence_id']}
+                                 if (o.get('observations') or {}).get('aggregate_evidence_id') else {})})
+        return items[-6:]
+
+    def _assessment_packet(self, board, rounds, system, preferred):
+        offered, tools, coverage = self.tool_view
+        brief, scope = self._brief()
+        budget = self._budget(system)
+        status = board.get('status', {})
+        evidence = self.audit.evidence(self.id)
+        for width in (160, 110, 70):
+            questions = [{'id': q['id'], 'text': bounded(q['text'], text=width), 'hypotheses': q['hypotheses'],
+                          'status': status.get(q['id'], {}).get('status', 'open'),
+                          **({'answer': bounded(status[q['id']]['answer'], text=width)} if q['id'] in status else {})}
+                         for q in board['questions']]
+            hypotheses = [{'id': h['id'], 'kind': h['kind'], 'text': bounded(h['statement'], text=width),
+                           'status': board.get('hypothesis_status', {}).get(h['id'], {}).get('status', 'open')}
+                          for h in board['hypotheses']]
+            base = {'alert': {'rule': brief['rule'], 'entities': brief['entities']}, 'scope': scope,
+                    'hypotheses': hypotheses, 'questions': questions, 'queries': self._queries(rounds),
+                    'tools': tools, 'source_sample': coverage}
+            allowance = budget - size(base) - 16
+            if allowance < 900:
+                continue
+            packed = pack_ranked(evidence, allowance, question=' '.join(q['text'] for q in board['questions']),
+                                 preferred=preferred, guidance_budget=240, first=self._query_order(rounds))
+            counts = packed.pop('context_coverage', {})
+            packed.pop('allowed_factual_evidence_ids', None)
+            packed['shown_of_total'] = [counts.get('factual_evidence_items_in_context', 0),
+                                        counts.get('factual_evidence_items_available', 0)]
+            if packed['evidence']:
+                return {**base, **packed}
+        raise WorkflowError('investigator_context_unavailable', 'Questions, tools and evidence do not fit the context window')
+
+    # Loop -----------------------------------------------------------------
+
+    def _plan(self):
+        offered, tools, coverage = self.tool_view
+        brief, scope = self._brief()
+        packet = {'alert': brief, 'scope': scope, 'tools': tools, 'source_sample': coverage}
+        plan = self._ask('v3-plan', 'v3_planner', PLAN_SYSTEM, packet, plan_grammar(offered), InvestigationPlanV3)
+        # Keep the plan's own references consistent; never invent content.
+        hypotheses = list({h.id: h for h in reversed(plan.hypotheses)}.values())[::-1]
+        known = {h.id for h in hypotheses}
+        questions = []
+        for q in plan.questions:
+            if q.id not in {x['id'] for x in questions}:
+                linked = [h for h in q.hypotheses if h in known] or sorted(known)
+                questions.append({'id': q.id, 'text': q.text, 'hypotheses': linked})
+        ids = {q['id'] for q in questions}
+        actions = [a for a in plan.actions if a.question_id in ids]
+        if not actions:
+            raise WorkflowError('invalid_plan', 'The plan chose no tool call for its own questions')
+        board = {'hypotheses': [h.model_dump() for h in hypotheses], 'questions': questions,
+                 'status': {}, 'hypothesis_status': {}}
+        return board, actions
+
+    def _apply(self, board, assessment, visible):
+        """Merge one assessment into the board. Unknown or repeated IDs are ignored, not guessed."""
+        allowed = set(visible)
+        texts = {q['id']: _normalized(q['text']) for q in board['questions']}
+        for key, item in assessment.questions.items():
+            if key not in texts:
+                continue
+            if set(item.evidence_ids) - allowed or (item.status == 'answered' and not item.evidence_ids):
+                continue
+            if item.status == 'answered' and _normalized(item.answer) == texts[key]:
+                continue  # repeating the question is not an answer
+            board['status'][key] = {'id': key, **item.model_dump()}
+        for key, item in assessment.hypotheses.items():
+            if key not in {h['id'] for h in board['hypotheses']} or set(item.evidence_ids) - allowed:
+                continue
+            if item.status != 'open' and not item.evidence_ids:
+                continue
+            board['hypothesis_status'][key] = {'id': key, **item.model_dump()}
+        added, aliases = [], {}
+        for q in assessment.new_questions:
+            asked = {_normalized(x['text']): x['id'] for x in board['questions']}
+            if _normalized(q.text) in asked:
+                aliases[q.id] = asked[_normalized(q.text)]  # same question asked again: keep the original
+                continue
+            if len(board['questions']) >= MAX_QUESTIONS or q.id in {x['id'] for x in board['questions']}:
+                continue
+            linked = [h for h in q.hypotheses if h in {x['id'] for x in board['hypotheses']}]
+            if linked:
+                board['questions'].append({'id': q.id, 'text': q.text, 'hypotheses': linked})
+                added.append(q.id)
+        return added, aliases
+
+    def _loop(self):
+        self.progress('planning', 2)
+        rounds = []
+        board, actions = self._plan()
+        self.audit.call(self.id, 'v3-board-0', 'v3_plan', 'v3_planner', {}, None, lambda: deepcopy(board))
+        self.progress('investigating', 3)
+        outcomes, new, gained = self._run_actions(0, actions, board)
+        record = {'round': 0, 'actions': outcomes, 'new_evidence_ids': new, 'gained': gained,
+                  'reason': 'Kế hoạch ban đầu', 'finished': time.time()}
+        rounds.append(self.audit.call(self.id, 'v3-round-0', 'v3_round', 'v3_loop', {'round': 0}, None, lambda: record))
+        conclusion, stop = None, None
+        preferred = list(new)
+        for round_no in range(1, self.max_rounds + 1):
+            affordable = self._affordable_calls()
+            if affordable < 1:
+                stop = 'insufficient_time_for_next_inference'
+                break
+            if self.audit.counts(self.id).get('model', 0) >= self.limits.model_calls:
+                stop = 'model_budget'
+                break
+            # The last affordable round, the configured last round, or a round after
+            # one that brought nothing new must conclude.
+            final = (round_no == self.max_rounds or affordable < 2 or not rounds[-1]['gained']
+                     or self.audit.counts(self.id).get('model', 0) + 1 >= self.limits.model_calls)
+            system = ASSESS_SYSTEM + (FINAL_NOTE if final else '')
+            packet = self._assessment_packet(board, rounds, system, preferred)
+            visible = [e['evidence_id'] for e in packet['evidence'] if e.get('kind') in FACT_KINDS]
+            if final:
+                packet['final_round'] = True
+            used = len(board['questions'])
+            new_ids = [f'Q{i}' for i in range(1, 10) if f'Q{i}' not in {q['id'] for q in board['questions']}]
+            new_ids = new_ids[:max(0, min(2, MAX_QUESTIONS - used))]
+            schema = assessment_grammar(self.tool_view[0], [q['id'] for q in board['questions']],
+                                        [h['id'] for h in board['hypotheses']], visible, new_ids, final=final)
+            try:
+                assessment = self._ask(f'v3-assess-{round_no}', 'v3_assessor', system, packet, schema, RoundAssessment)
+            except ValidationError as exc:
+                stop = 'invalid_assessment'
+                rounds.append(self.audit.call(self.id, f'v3-round-{round_no}', 'v3_round', 'v3_loop', {'round': round_no},
+                    None, lambda: {'round': round_no, 'error': 'invalid_assessment', 'detail': schema_issues(exc)[:4],
+                                   'actions': [], 'gained': False, 'finished': time.time()}))
+                break
+            added, aliases = self._apply(board, assessment, visible)
+            actions = [a.model_copy(update={'question_id': aliases.get(a.question_id, a.question_id)})
+                       for a in assessment.actions] if assessment.decision == 'investigate' else []
+            if assessment.decision == 'conclude':
+                conclusion = assessment.conclusion
+            outcomes, new, gained = self._run_actions(round_no, actions, board)
+            snapshot = {'round': round_no, 'decision': assessment.decision, 'assessment': assessment.model_dump(),
+                        'visible_evidence_ids': visible, 'added_questions': added, 'actions': outcomes,
+                        'new_evidence_ids': new, 'gained': gained, 'final': final, 'finished': time.time(),
+                        'board': deepcopy(board)}
+            rounds.append(self.audit.call(self.id, f'v3-round-{round_no}', 'v3_round', 'v3_loop', {'round': round_no},
+                                          None, lambda: snapshot))
+            if conclusion is not None:
+                stop = 'ai_concluded'
+                break
+            # Prefer what this round found, then what the AI cited.
+            cited = [r for item in assessment.questions.values() for r in item.evidence_ids]
+            preferred = list(dict.fromkeys(new + cited))
+        return board, rounds, conclusion, stop or 'round_limit'
+
+    # Report ---------------------------------------------------------------
+
+    def _report(self, board, conclusion, stop):
+        status, hyp_status = board['status'], board['hypothesis_status']
+        findings, unknowns = [], []
+        for q in board['questions']:
+            item = status.get(q['id'])
+            if item and item['status'] == 'answered':
+                same = next((f for f in findings if _normalized(f['statement']) == _normalized(item['answer'])), None)
+                if same:
+                    same['evidence_ids'] = list(dict.fromkeys(same['evidence_ids'] + item['evidence_ids']))
+                else:
+                    findings.append({'statement': item['answer'], 'evidence_ids': list(item['evidence_ids'])})
+            elif item and item['status'] == 'unanswerable':
+                unknowns.append(f"{q['text']} – {item['answer']}"[:600])
+            else:
+                unknowns.append(q['text'])
+        hypotheses = []
+        for h in board['hypotheses']:
+            item = hyp_status.get(h['id'])
+            refs = item['evidence_ids'] if item else []
+            state = item['status'] if item else 'open'
+            hypotheses.append({'id': h['id'], 'statement': item['rationale'] if item else h['statement'],
+                               'status': state, 'evidence_ids': refs,
+                               'supporting': refs if state == 'supported' else [],
+                               'refuting': refs if state == 'refuted' else [],
+                               'question': '' if state != 'open' else next(
+                                   (q['text'] for q in board['questions'] if h['id'] in q['hypotheses']
+                                    and status.get(q['id'], {}).get('status') != 'answered'), '')})
+        if conclusion is not None:
+            report = {'incident_type': conclusion.incident_type, 'verdict': conclusion.verdict,
+                      'reasoning': conclusion.summary, 'recommendations': conclusion.recommendations}
+        else:
+            answered = '; '.join(f['statement'] for f in findings)[:1500]
+            report = {'incident_type': str((self.alert.get('rule') or {}).get('description') or 'Cảnh báo bảo mật')[:200],
+                      'verdict': 'inconclusive',
+                      'reasoning': ('AI chưa đưa ra kết luận cuối cùng trước khi dừng. ' +
+                                    (f'Đã xác định: {answered}' if answered else 'Chưa có câu hỏi nào được trả lời.')),
+                      'recommendations': ['Chuyên viên SOC xem xét các câu hỏi còn mở và bằng chứng đã thu thập.']}
+        report.update(findings=findings, hypotheses=hypotheses, unknowns=unknowns[:20], confidence=None)
+        return InvestigationReport.model_validate(report).model_dump()
+
+    def _finish(self, board, rounds, conclusion, stop):
+        self.progress('concluding', 4)
+        report = self._report(board, conclusion, stop) if board else self._fallback(stop)
+        observations = [{'tool': o['tool'], 'status': o['status'], 'error': o.get('error'),
+                         'count': o.get('returned_count')} for r in rounds for o in r.get('actions', [])]
+        # The shared verifier keeps known hypothesis IDs only when they are passed as prior state.
+        state = {'report': report, 'hypotheses': deepcopy(report['hypotheses']), 'stop_reason': stop,
+                 'unresolved': conclusion is None,
+                 'observations': observations, 'review_checks': [], 'context_truncated': False}
+        report = self._verify(state)['report']
+        report['investigation_engine'] = ENGINE
+        report['stop_reason'] = stop
+        self.progress('saving', 6)
+        metrics = self._metrics()
+        metrics['rounds'] = len([r for r in rounds if r['round'] > 0])
+        metrics['cache_hits'] = sum(1 for r in rounds for o in r.get('actions', []) if o.get('cache_hit'))
+        report['performance'] = metrics
+        self.audit.update(self.id, {'investigation_engine': ENGINE, 'performance': metrics})
+        super(AdaptiveWorkflow, self).save({'report': report})
+        return report
+
+    def run_alert(self, alert, force_new=False):
+        from wazuh_integration.mapper import is_security_alert
+        if not is_security_alert(alert):
+            raise WorkflowError('not_security_alert', 'Ordinary logs cannot launch an investigation')
+        with self.audit.lease(alert['id'], self.default_limits.seconds):
+            previous = self.audit.current(alert['id'])
+            if previous and previous['status'] == 'completed' and not force_new:
+                return previous['report']
+            if previous and previous['status'] == 'running':
+                if previous['summary'].get('investigation_engine') != ENGINE:
+                    raise WorkflowError('engine_mismatch', 'An investigation is already running with another workflow')
+                self.run = previous
+            else:
+                self.run = self.audit.create(alert['id'], self.default_limits.model_dump())
+            self.id, self.alert = self.run['id'], alert
+            self.limits = Limits.model_validate(self.run['summary']['limits'])
+            self.audit.update(self.id, {'investigation_engine': ENGINE})
+            try:
+                agent = str((alert.get('agent') or {}).get('id') or '')
+                # Explicit backend read-only grant; every granted tool is offered to the AI.
+                self.inputs = InvestigationInputs(self.store, self.audit, incident_id=self.id, agent_id=agent,
+                                                   allowed_tools=set(MODELS) | {'search_knowledge'})
+                self.inputs.context_bytes_per_token = 1.5
+                self.tools = self.inputs.task_tools()
+                if self.retrieve is not None:
+                    self.tools.retrieve = self.retrieve
+                started = self._initialize({})
+                board, rounds, conclusion = None, [], None
+                if started.get('route') == 'CONCLUDE':
+                    stop = started['stop_reason']
+                else:
+                    self.tool_view = self._catalog()
+                    self.offered = self.tool_view[0]
+                    try:
+                        board, rounds, conclusion, stop = self._loop()
+                    except WorkflowError as exc:
+                        stop = exc.code
+                        board, rounds = self._recorded_state()
+                    except (ValidationError, ValueError) as exc:
+                        board, rounds = self._recorded_state()
+                        stop = 'invalid_assessment' if board else 'invalid_plan'
+                        self.audit.update(self.id, {'error': f'{type(exc).__name__}: {exc}'[:1000]})
+                return self._finish(board, rounds, conclusion, stop)
+            except Exception as exc:
+                counts = self.audit.counts(self.id)
+                self.audit.update(self.id, {'node': 'failed', 'stop_reason': getattr(exc, 'code', 'workflow_error'),
+                    'error': str(exc)[:1000], 'finished_at': time.time(), 'model_calls': counts.get('model', 0),
+                    'tool_calls': counts.get('tool', 0), 'needs_analyst': True, 'review_status': 'pending',
+                    'review_reasons': ['Investigation failed; inspect the recorded error and available evidence.']}, 'failed')
+                raise
+
+    def _recorded_state(self):
+        """Board and rounds already journaled, for a report after an early stop."""
+        with self.audit.connect() as db:
+            rows = db.execute("""SELECT kind,result FROM calls WHERE incident_id=? AND kind IN ('v3_plan','v3_round')
+                AND state='completed' ORDER BY started,id""", (self.id,)).fetchall()
+        board, rounds = None, []
+        for row in rows:
+            value = json.loads(row['result'])
+            if row['kind'] == 'v3_plan':
+                board = value
+            else:
+                rounds.append(value)
+                board = value.get('board') or board
+        return board, rounds

@@ -31,7 +31,8 @@ def test_listener_context_and_unsupported_attack_labels(tmp_path):
     assert classify(alert)=='endpoint_listener_change'
     renamed=dict(alert,rule={**alert['rule'],'id':'99999'})
     assert classify(renamed)=='endpoint_listener_change'
-    assert 'search_zeek_connections' not in tools_for(alert,list(MODELS))
+    # Classification no longer routes tools: every read tool stays available.
+    assert set(tools_for(alert,list(MODELS)))==set(MODELS)-{'get_alert'}
     contexts=[]
     def client(messages,**kwargs):
         contexts.append(json.loads(messages[1]['content']))
@@ -98,13 +99,17 @@ def test_new_evidence_can_authorize_a_previously_blocked_peer_ip(tmp_path):
     graph.id=graph.run['id'];graph.alert=alert;graph.limits=graph.default_limits
     graph.tools=LocalTools(store,audit,graph.id,alert)
     args={'ip':'192.168.60.200'}
-    blocked=graph.tool('search_zeek_connections',args)
-    assert blocked['status']=='error' and blocked['call_disposition']=='blocked'
+    # An unobserved peer IP is never queried: the call falls back to the alert's agent IP.
+    fallback=graph.tool('search_zeek_connections',args)
+    assert fallback['scope_adjustment']['requested_ip']==args['ip']
+    assert fallback['scope_adjustment']['effective_ip']==alert['agent']['ip']
+    assert fallback['query']['ip']==alert['agent']['ip']
     audit.add_evidence(graph.id,'peer-2','observed',{'agent':alert['agent'],
         'event_time':graph.tools.since,'source_product':'zeek','dst_ip':args['ip']},
         'search_zeek_connections',{})
     allowed=graph.tool('search_zeek_connections',args)
     assert allowed['status']=='empty' and allowed['call_disposition']=='executed'
+    assert 'scope_adjustment' not in allowed and allowed['query']['ip']==args['ip']
     assert audit.counts(graph.id)['tool']==2
 
 
@@ -171,7 +176,8 @@ def test_retained_snapshots_expose_added_listener_before_tool_selection(tmp_path
     assert result['verdict']=='inconclusive'
 
 
-def test_unrelated_zeek_detail_is_blocked_but_matching_port_is_eligible(tmp_path):
+def test_zeek_detail_is_scope_checked_not_port_gated(tmp_path):
+    # Expansion is limited by agent/time scope; the trigger's changed ports no longer gate it.
     store,audit,alert=setup(tmp_path)
     alert['raw_event']['full_log']='tcp 0.0.0.0:8080 0.0.0.0:* 400/python3'
     graph=InvestigationGraph(store,audit,limits=Limits(progress_mode=True))
@@ -184,12 +190,8 @@ def test_unrelated_zeek_detail_is_blocked_but_matching_port_is_eligible(tmp_path
             'source_product':'zeek','agent':alert['agent'],
             'zeek_connection':{'id.resp_p':port}},'search_related_alerts',{})
         result=graph.tool('get_event_details',{'evidence_id':eid})
-        if name=='dhcp':
-            assert result['error']=='irrelevant_to_source_change'
-            assert result['call_disposition']=='blocked'
-        else:
-            assert result['error']=='collected_event_no_longer_retained_or_outside_scope'
-            assert result['call_disposition']=='failed'
+        assert result['error']=='collected_event_no_longer_retained_or_outside_scope'
+        assert result['call_disposition']=='failed'
 
 
 def test_snapshot_diff_reports_removed_listener_without_inventing_owner():
