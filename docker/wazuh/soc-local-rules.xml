@@ -9,6 +9,16 @@
   </rule>
 </group>
 
+<!-- Installed packages are review signals, not proof of malicious use. -->
+<group name="soc_local,package_review,">
+  <rule id="101210" level="5">
+    <if_sid>2902</if_sid>
+    <field name="package" type="pcre2">^(iodine|dns2tcp|dnscat2|nmap|masscan|hydra|john|hashcat|sqlmap|metasploit-framework|netcat-openbsd|netcat-traditional|socat|tcpdump|tshark)$</field>
+    <description>Goi cong cu $(package) duoc ghi nhan da cai dat; can xac minh muc dich</description>
+    <group>soc_package_review,</group>
+  </rule>
+</group>
+
 <group name="syslog,linux,account_management,">
   <rule id="101200" level="5">
     <if_group>syslog</if_group>

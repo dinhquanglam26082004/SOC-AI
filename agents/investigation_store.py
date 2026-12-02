@@ -348,3 +348,10 @@ class InvestigationStore:
     def evidence(self, incident_id):
         with self.connect() as db:
             return [json.loads(r[0]) for r in db.execute('SELECT payload FROM evidence WHERE incident_id=? ORDER BY event_time,id',(incident_id,))]
+
+    def evidence_references(self, incident_id):
+        """Return identifiers and types without loading stored evidence or logs."""
+        with self.connect() as db:
+            return [{'evidence_id': row['id'], 'evidence_type': row['kind']}
+                    for row in db.execute('SELECT id,kind FROM evidence WHERE incident_id=? ORDER BY id',
+                                          (incident_id,))]

@@ -1,0 +1,643 @@
+{
+  "version": "1.6.0",
+  "language": "vi",
+  "provenance": "Supplemental Vietnamese technique names prepared for SOC-AI; retain and verify against the MITRE English originals.",
+  "titles": {
+    "D3-ABPI": {
+      "en": "Application-based Process Isolation",
+      "vi": "Cô lập tiến trình dựa trên ứng dụng"
+    },
+    "D3-ACA": {
+      "en": "Active Certificate Analysis",
+      "vi": "Phân tích chứng chỉ chủ động"
+    },
+    "D3-ALLM": {
+      "en": "Active Logical Link Mapping",
+      "vi": "Lập bản đồ liên kết logic chủ động"
+    },
+    "D3-ANAA": {
+      "en": "Administrative Network Activity Analysis",
+      "vi": "Phân tích hoạt động mạng quản trị"
+    },
+    "D3-APCA": {
+      "en": "Application Protocol Command Analysis",
+      "vi": "Phân tích lệnh giao thức ứng dụng"
+    },
+    "D3-APLM": {
+      "en": "Active Physical Link Mapping",
+      "vi": "Lập bản đồ liên kết vật lý chủ động"
+    },
+    "D3-BA": {
+      "en": "Bootloader Authentication",
+      "vi": "Xác thực bộ nạp khởi động"
+    },
+    "D3-BDI": {
+      "en": "Broadcast Domain Isolation",
+      "vi": "Cô lập miền quảng bá"
+    },
+    "D3-BMA": {
+      "en": "Bus Message Authentication",
+      "vi": "Xác thực thông điệp trên bus"
+    },
+    "D3-BSE": {
+      "en": "Byte Sequence Emulation",
+      "vi": "Mô phỏng chuỗi byte"
+    },
+    "D3-CE": {
+      "en": "Credential Eviction",
+      "vi": "Loại bỏ thông tin xác thực"
+    },
+    "D3-CFI": {
+      "en": "Control Flow Integrity",
+      "vi": "Bảo vệ tính toàn vẹn luồng điều khiển"
+    },
+    "D3-CHN": {
+      "en": "Connected Honeynet",
+      "vi": "Mạng bẫy kết nối"
+    },
+    "D3-CIA": {
+      "en": "Container Image Analysis",
+      "vi": "Phân tích image container"
+    },
+    "D3-CNE": {
+      "en": "Content Excision",
+      "vi": "Cắt bỏ nội dung"
+    },
+    "D3-CNS": {
+      "en": "Content Substitution",
+      "vi": "Thay thế nội dung"
+    },
+    "D3-CS": {
+      "en": "Credential Scrubbing",
+      "vi": "Loại bỏ thông tin xác thực khỏi mã"
+    },
+    "D3-CSPP": {
+      "en": "Client-server Payload Profiling",
+      "vi": "Lập hồ sơ đặc trưng payload giữa máy khách và máy chủ"
+    },
+    "D3-CTS": {
+      "en": "Credential Transmission Scoping",
+      "vi": "Giới hạn phạm vi truyền thông tin xác thực"
+    },
+    "D3-DCE": {
+      "en": "Dead Code Elimination",
+      "vi": "Loại bỏ mã không còn tác dụng"
+    },
+    "D3-DLIC": {
+      "en": "Driver Load Integrity Checking",
+      "vi": "Kiểm tra tính toàn vẹn khi tải trình điều khiển"
+    },
+    "D3-DLV": {
+      "en": "Domain Logic Validation",
+      "vi": "Xác thực logic miền nghiệp vụ"
+    },
+    "D3-DNL": {
+      "en": "Directional Network Link",
+      "vi": "Liên kết mạng một chiều"
+    },
+    "D3-DO": {
+      "en": "Decoy Object",
+      "vi": "Đối tượng mồi nhử"
+    },
+    "D3-DP": {
+      "en": "Decoy Persona",
+      "vi": "Danh tính mồi nhử"
+    },
+    "D3-DPLM": {
+      "en": "Direct Physical Link Mapping",
+      "vi": "Lập bản đồ liên kết vật lý trực tiếp"
+    },
+    "D3-DPR": {
+      "en": "Decoy Public Release",
+      "vi": "Phát hành công khai thông tin mồi nhử"
+    },
+    "D3-DQSA": {
+      "en": "Database Query String Analysis",
+      "vi": "Phân tích chuỗi truy vấn cơ sở dữ liệu"
+    },
+    "D3-DRT": {
+      "en": "Domain Registration Takedown",
+      "vi": "Gỡ bỏ đăng ký tên miền"
+    },
+    "D3-DST": {
+      "en": "Decoy Session Token",
+      "vi": "Token phiên mồi nhử"
+    },
+    "D3-DTP": {
+      "en": "Domain Trust Policy",
+      "vi": "Chính sách tin cậy giữa các miền"
+    },
+    "D3-EBWSAM": {
+      "en": "Endpoint-based Web Server Access Mediation",
+      "vi": "Kiểm soát truy cập máy chủ web tại điểm cuối"
+    },
+    "D3-EFA": {
+      "en": "Emulated File Analysis",
+      "vi": "Phân tích tệp bằng mô phỏng"
+    },
+    "D3-EHB": {
+      "en": "Endpoint Health Beacon",
+      "vi": "Tín hiệu trạng thái an toàn điểm cuối"
+    },
+    "D3-EHPV": {
+      "en": "Exception Handler Pointer Validation",
+      "vi": "Xác thực con trỏ bộ xử lý ngoại lệ"
+    },
+    "D3-ELM": {
+      "en": "Electronic Lock Monitoring",
+      "vi": "Giám sát khóa điện tử"
+    },
+    "D3-EMH": {
+      "en": "Electromagnetic Radiation Hardening",
+      "vi": "Tăng khả năng chống bức xạ điện từ"
+    },
+    "D3-EPL": {
+      "en": "Physical Locking",
+      "vi": "Khóa vật lý"
+    },
+    "D3-ET": {
+      "en": "Encrypted Tunnels",
+      "vi": "Đường hầm mã hóa"
+    },
+    "D3-FAPA": {
+      "en": "File Access Pattern Analysis",
+      "vi": "Phân tích mẫu truy cập tệp"
+    },
+    "D3-FBA": {
+      "en": "Firmware Behavior Analysis",
+      "vi": "Phân tích hành vi firmware"
+    },
+    "D3-FC": {
+      "en": "File Carving",
+      "vi": "Trích xuất tệp từ dữ liệu mạng"
+    },
+    "D3-FCDC": {
+      "en": "File Content Decompression Checking",
+      "vi": "Kiểm tra giải nén nội dung tệp"
+    },
+    "D3-FCR": {
+      "en": "File Content Rules",
+      "vi": "Quy tắc kiểm tra nội dung tệp"
+    },
+    "D3-FEMC": {
+      "en": "Firmware Embedded Monitoring Code",
+      "vi": "Mã giám sát nhúng trong firmware"
+    },
+    "D3-FEV": {
+      "en": "File Eviction",
+      "vi": "Loại bỏ tệp"
+    },
+    "D3-FISV": {
+      "en": "File Internal Structure Verification",
+      "vi": "Xác minh cấu trúc bên trong của tệp"
+    },
+    "D3-FMBV": {
+      "en": "File Magic Byte Verification",
+      "vi": "Xác minh byte định danh định dạng tệp"
+    },
+    "D3-FMCV": {
+      "en": "File Metadata Consistency Validation",
+      "vi": "Xác thực tính nhất quán của siêu dữ liệu tệp"
+    },
+    "D3-FMVV": {
+      "en": "File Metadata Value Verification",
+      "vi": "Xác minh giá trị siêu dữ liệu tệp"
+    },
+    "D3-FRDDL": {
+      "en": "Forward Resolution Domain Denylisting",
+      "vi": "Chặn tên miền khi phân giải thuận"
+    },
+    "D3-FRIDL": {
+      "en": "Forward Resolution IP Denylisting",
+      "vi": "Chặn địa chỉ IP khi phân giải thuận"
+    },
+    "D3-HBPI": {
+      "en": "Hardware-based Process Isolation",
+      "vi": "Cô lập tiến trình dựa trên phần cứng"
+    },
+    "D3-HBWP": {
+      "en": "Hardware-based Write Protection",
+      "vi": "Chống ghi dựa trên phần cứng"
+    },
+    "D3-HCI": {
+      "en": "Hardware Component Inventory",
+      "vi": "Kiểm kê thành phần phần cứng"
+    },
+    "D3-HD": {
+      "en": "Homoglyph Detection",
+      "vi": "Phát hiện ký tự đồng dạng"
+    },
+    "D3-HDDL": {
+      "en": "Hierarchical Domain Denylisting",
+      "vi": "Chặn tên miền theo phân cấp"
+    },
+    "D3-HDL": {
+      "en": "Homoglyph Denylisting",
+      "vi": "Chặn tên miền chứa ký tự đồng dạng"
+    },
+    "D3-HR": {
+      "en": "Host Reboot",
+      "vi": "Khởi động lại thiết bị"
+    },
+    "D3-HS": {
+      "en": "Host Shutdown",
+      "vi": "Tắt thiết bị"
+    },
+    "D3-IAA": {
+      "en": "Identifier Activity Analysis",
+      "vi": "Phân tích hoạt động của định danh"
+    },
+    "D3-IBCA": {
+      "en": "Indirect Branch Call Analysis",
+      "vi": "Phân tích lệnh gọi nhánh gián tiếp"
+    },
+    "D3-ID": {
+      "en": "Identifier Analysis",
+      "vi": "Phân tích định danh"
+    },
+    "D3-IDA": {
+      "en": "Input Device Analysis",
+      "vi": "Phân tích thiết bị đầu vào"
+    },
+    "D3-IHN": {
+      "en": "Integrated Honeynet",
+      "vi": "Mạng bẫy tích hợp"
+    },
+    "D3-IOPR": {
+      "en": "IO Port Restriction",
+      "vi": "Hạn chế truy cập cổng vào ra"
+    },
+    "D3-IPCTA": {
+      "en": "IPC Traffic Analysis",
+      "vi": "Phân tích lưu lượng giao tiếp liên tiến trình"
+    },
+    "D3-IPRA": {
+      "en": "IP Reputation Analysis",
+      "vi": "Phân tích độ tin cậy của địa chỉ IP"
+    },
+    "D3-IRA": {
+      "en": "Identifier Reputation Analysis",
+      "vi": "Phân tích độ tin cậy của định danh"
+    },
+    "D3-IRV": {
+      "en": "Integer Range Validation",
+      "vi": "Xác thực phạm vi số nguyên"
+    },
+    "D3-ISVA": {
+      "en": "Inbound Session Volume Analysis",
+      "vi": "Phân tích số lượng phiên kết nối đi vào"
+    },
+    "D3-JFAPA": {
+      "en": "Job Function Access Pattern Analysis",
+      "vi": "Phân tích mẫu truy cập theo chức năng công việc"
+    },
+    "D3-KBPI": {
+      "en": "Kernel-based Process Isolation",
+      "vi": "Cô lập tiến trình dựa trên nhân hệ điều hành"
+    },
+    "D3-LAM": {
+      "en": "Local Account Monitoring",
+      "vi": "Giám sát tài khoản cục bộ"
+    },
+    "D3-LAMED": {
+      "en": "LAN Access Mediation",
+      "vi": "Kiểm soát truy cập mạng LAN"
+    },
+    "D3-LFAM": {
+      "en": "Local File Access Mediation",
+      "vi": "Kiểm soát truy cập tệp cục bộ"
+    },
+    "D3-LFP": {
+      "en": "Local File Permissions",
+      "vi": "Quyền truy cập tệp cục bộ"
+    },
+    "D3-LLM": {
+      "en": "Logical Link Mapping",
+      "vi": "Lập bản đồ liên kết logic"
+    },
+    "D3-MA": {
+      "en": "Message Analysis",
+      "vi": "Phân tích thông điệp"
+    },
+    "D3-MAN": {
+      "en": "Message Authentication",
+      "vi": "Xác thực thông điệp"
+    },
+    "D3-MBSV": {
+      "en": "Memory Block Start Validation",
+      "vi": "Xác thực điểm bắt đầu khối bộ nhớ"
+    },
+    "D3-MBT": {
+      "en": "Memory Boundary Tracking",
+      "vi": "Theo dõi ranh giới bộ nhớ"
+    },
+    "D3-MENCR": {
+      "en": "Message Encryption",
+      "vi": "Mã hóa thông điệp"
+    },
+    "D3-MFA": {
+      "en": "Multi-factor Authentication",
+      "vi": "Xác thực đa yếu tố"
+    },
+    "D3-MH": {
+      "en": "Message Hardening",
+      "vi": "Tăng cường bảo vệ thông điệp"
+    },
+    "D3-MSM": {
+      "en": "Motion Sensor Monitoring",
+      "vi": "Giám sát cảm biến chuyển động"
+    },
+    "D3-NAM": {
+      "en": "Network Access Mediation",
+      "vi": "Kiểm soát truy cập mạng"
+    },
+    "D3-NM": {
+      "en": "Network Mapping",
+      "vi": "Lập bản đồ mạng"
+    },
+    "D3-NNI": {
+      "en": "Network Node Inventory",
+      "vi": "Kiểm kê nút mạng"
+    },
+    "D3-NPC": {
+      "en": "Null Pointer Checking",
+      "vi": "Kiểm tra con trỏ null"
+    },
+    "D3-NRAM": {
+      "en": "Network Resource Access Mediation",
+      "vi": "Kiểm soát truy cập tài nguyên mạng"
+    },
+    "D3-NTCD": {
+      "en": "Network Traffic Community Deviation",
+      "vi": "Phát hiện sai lệch giao tiếp giữa các nhóm máy trong mạng"
+    },
+    "D3-NTF": {
+      "en": "Network Traffic Filtering",
+      "vi": "Lọc lưu lượng mạng"
+    },
+    "D3-NTPM": {
+      "en": "Network Traffic Policy Mapping",
+      "vi": "Lập bản đồ chính sách lưu lượng mạng"
+    },
+    "D3-NTSA": {
+      "en": "Network Traffic Signature Analysis",
+      "vi": "Phân tích lưu lượng mạng theo chữ ký"
+    },
+    "D3-NVA": {
+      "en": "Network Vulnerability Assessment",
+      "vi": "Đánh giá lỗ hổng mạng"
+    },
+    "D3-OAM": {
+      "en": "Operational Activity Mapping",
+      "vi": "Lập bản đồ hoạt động vận hành"
+    },
+    "D3-ODM": {
+      "en": "Operational Dependency Mapping",
+      "vi": "Lập bản đồ phụ thuộc vận hành"
+    },
+    "D3-OE": {
+      "en": "Object Eviction",
+      "vi": "Loại bỏ đối tượng"
+    },
+    "D3-OLV": {
+      "en": "Operational Logic Validation",
+      "vi": "Xác thực logic vận hành"
+    },
+    "D3-OM": {
+      "en": "Organization Mapping",
+      "vi": "Lập bản đồ tổ chức"
+    },
+    "D3-OMM": {
+      "en": "Operating Mode Monitoring",
+      "vi": "Giám sát chế độ vận hành"
+    },
+    "D3-OPM": {
+      "en": "Operational Process Monitoring",
+      "vi": "Giám sát quy trình vận hành"
+    },
+    "D3-OPR": {
+      "en": "Operating Mode Restriction",
+      "vi": "Hạn chế thay đổi chế độ vận hành"
+    },
+    "D3-OTP": {
+      "en": "One-time Password",
+      "vi": "Mật khẩu dùng một lần"
+    },
+    "D3-OVAR": {
+      "en": "OT Variable Access Restriction",
+      "vi": "Hạn chế truy cập biến trong hệ thống OT"
+    },
+    "D3-PAM": {
+      "en": "Physical Access Mediation",
+      "vi": "Kiểm soát truy cập vật lý"
+    },
+    "D3-PAN": {
+      "en": "Pointer Authentication",
+      "vi": "Xác thực con trỏ"
+    },
+    "D3-PBWSAM": {
+      "en": "Proxy-based Web Server Access Mediation",
+      "vi": "Kiểm soát truy cập máy chủ web qua proxy"
+    },
+    "D3-PCA": {
+      "en": "Passive Certificate Analysis",
+      "vi": "Phân tích chứng chỉ thụ động"
+    },
+    "D3-PCSV": {
+      "en": "Process Code Segment Verification",
+      "vi": "Xác minh đoạn mã của tiến trình"
+    },
+    "D3-PE": {
+      "en": "Process Eviction",
+      "vi": "Loại bỏ tiến trình"
+    },
+    "D3-PEH": {
+      "en": "Physical Enclosure Hardening",
+      "vi": "Tăng cường bảo vệ vỏ thiết bị"
+    },
+    "D3-PFV": {
+      "en": "Peripheral Firmware Verification",
+      "vi": "Xác minh firmware thiết bị ngoại vi"
+    },
+    "D3-PHAM": {
+      "en": "Physical Access Monitoring",
+      "vi": "Giám sát truy cập vật lý"
+    },
+    "D3-PHDURA": {
+      "en": "Per Host Download-Upload Ratio Analysis",
+      "vi": "Phân tích tỷ lệ tải xuống và tải lên theo thiết bị"
+    },
+    "D3-PLLM": {
+      "en": "Passive Logical Link Mapping",
+      "vi": "Lập bản đồ liên kết logic thụ động"
+    },
+    "D3-PLM": {
+      "en": "Physical Link Mapping",
+      "vi": "Lập bản đồ liên kết vật lý"
+    },
+    "D3-PSEP": {
+      "en": "Process Segment Execution Prevention",
+      "vi": "Ngăn thực thi đoạn bộ nhớ của tiến trình"
+    },
+    "D3-PSM": {
+      "en": "Proximity Sensor Monitoring",
+      "vi": "Giám sát cảm biến tiệm cận"
+    },
+    "D3-PUM": {
+      "en": "Platform Uptime Monitoring",
+      "vi": "Giám sát thời gian hoạt động của nền tảng"
+    },
+    "D3-PV": {
+      "en": "Pointer Validation",
+      "vi": "Xác thực con trỏ"
+    },
+    "D3-RAM": {
+      "en": "Routing Access Mediation",
+      "vi": "Kiểm soát truy cập định tuyến"
+    },
+    "D3-RAPA": {
+      "en": "Resource Access Pattern Analysis",
+      "vi": "Phân tích mẫu truy cập tài nguyên"
+    },
+    "D3-RDI": {
+      "en": "Restore Disk Image",
+      "vi": "Khôi phục ảnh đĩa"
+    },
+    "D3-RE": {
+      "en": "Restore Email",
+      "vi": "Khôi phục email"
+    },
+    "D3-RFAM": {
+      "en": "Remote File Access Mediation",
+      "vi": "Kiểm soát truy cập tệp từ xa"
+    },
+    "D3-RFS": {
+      "en": "RF Shielding",
+      "vi": "Che chắn tần số vô tuyến"
+    },
+    "D3-RFUM": {
+      "en": "Remote Firmware Update Monitoring",
+      "vi": "Giám sát cập nhật firmware từ xa"
+    },
+    "D3-RH": {
+      "en": "Radiation Hardening",
+      "vi": "Tăng khả năng chống bức xạ"
+    },
+    "D3-RIC": {
+      "en": "Reissue Credential",
+      "vi": "Cấp lại thông tin xác thực"
+    },
+    "D3-RN": {
+      "en": "Reference Nullification",
+      "vi": "Vô hiệu hóa tham chiếu"
+    },
+    "D3-RO": {
+      "en": "Restore Object",
+      "vi": "Khôi phục đối tượng"
+    },
+    "D3-RPA": {
+      "en": "Relay Pattern Analysis",
+      "vi": "Phân tích mẫu chuyển tiếp"
+    },
+    "D3-RRID": {
+      "en": "Reverse Resolution IP Denylisting",
+      "vi": "Chặn địa chỉ IP khi phân giải ngược"
+    },
+    "D3-RUAA": {
+      "en": "Restore User Account Access",
+      "vi": "Khôi phục quyền truy cập tài khoản người dùng"
+    },
+    "D3-SAOR": {
+      "en": "Segment Address Offset Randomization",
+      "vi": "Ngẫu nhiên hóa độ lệch địa chỉ phân đoạn"
+    },
+    "D3-SBV": {
+      "en": "Service Binary Verification",
+      "vi": "Xác minh tệp thực thi của dịch vụ"
+    },
+    "D3-SCH": {
+      "en": "Source Code Hardening",
+      "vi": "Tăng cường bảo mật mã nguồn"
+    },
+    "D3-SCP": {
+      "en": "System Configuration Permissions",
+      "vi": "Quyền truy cập cấu hình hệ thống"
+    },
+    "D3-SDM": {
+      "en": "System Daemon Monitoring",
+      "vi": "Giám sát tiến trình dịch vụ hệ thống"
+    },
+    "D3-SFCV": {
+      "en": "Stack Frame Canary Validation",
+      "vi": "Xác thực giá trị canary của khung ngăn xếp"
+    },
+    "D3-SFV": {
+      "en": "System Firmware Verification",
+      "vi": "Xác minh firmware hệ thống"
+    },
+    "D3-SHN": {
+      "en": "Standalone Honeynet",
+      "vi": "Mạng bẫy độc lập"
+    },
+    "D3-SICA": {
+      "en": "System Init Config Analysis",
+      "vi": "Phân tích cấu hình khởi tạo hệ thống"
+    },
+    "D3-SMRA": {
+      "en": "Sender MTA Reputation Analysis",
+      "vi": "Phân tích độ tin cậy của máy chủ chuyển thư gửi"
+    },
+    "D3-SSC": {
+      "en": "Shadow Stack Comparisons",
+      "vi": "So sánh ngăn xếp bóng"
+    },
+    "D3-SVCDM": {
+      "en": "Service Dependency Mapping",
+      "vi": "Lập bản đồ phụ thuộc dịch vụ"
+    },
+    "D3-SYSDM": {
+      "en": "System Dependency Mapping",
+      "vi": "Lập bản đồ phụ thuộc hệ thống"
+    },
+    "D3-TAAN": {
+      "en": "Transfer Agent Authentication",
+      "vi": "Xác thực tác nhân chuyển tiếp"
+    },
+    "D3-TB": {
+      "en": "Token Binding",
+      "vi": "Liên kết token"
+    },
+    "D3-TBI": {
+      "en": "TPM Boot Integrity",
+      "vi": "Tính toàn vẹn khởi động TPM"
+    },
+    "D3-TL": {
+      "en": "Trusted Library",
+      "vi": "Thư viện đáng tin cậy"
+    },
+    "D3-UGLPA": {
+      "en": "User Geolocation Logon Pattern Analysis",
+      "vi": "Phân tích mẫu vị trí địa lý đăng nhập của người dùng"
+    },
+    "D3-USICA": {
+      "en": "User Session Init Config Analysis",
+      "vi": "Phân tích cấu hình khởi tạo phiên người dùng"
+    },
+    "D3-VI": {
+      "en": "Variable Initialization",
+      "vi": "Khởi tạo biến"
+    },
+    "D3-VS": {
+      "en": "Video Surveillance",
+      "vi": "Giám sát bằng video"
+    },
+    "D3-VTV": {
+      "en": "Variable Type Validation",
+      "vi": "Xác thực kiểu biến"
+    },
+    "D3-WSAM": {
+      "en": "Web Session Access Mediation",
+      "vi": "Kiểm soát truy cập phiên web"
+    }
+  }
+}

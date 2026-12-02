@@ -1,0 +1,1 @@
+Giữ nguyên toàn bộ 114 mục ZIP gốc. Ontology nguồn: 41031 bộ ba RDF. Chỉ dịch nhãn cho 185 / 5323 thực thể có nhãn; 185 nhãn tiếng Việt. Các định nghĩa và trường văn bản khác chưa dịch, giữ nguyên tiếng Anh. JSONL là chỉ mục thực thể có nhãn, không thay thế ontology RDF đầy đủ. Không tự động thay đổi URI hoặc mã kỹ thuật.

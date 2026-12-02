@@ -5,8 +5,10 @@ Ho tro Smart Retrieval:
 - Loc giam noise tu kho CVE khi cau hoi khong lien quan CVE.
 """
 import re
+import math
 import logging
 import threading
+from collections import Counter
 from pathlib import Path
 import chromadb
 
@@ -75,7 +77,7 @@ def embedding_status() -> dict:
     }
 
 
-def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None, *, strict_corpus=False) -> dict:
+def smart_retrieve(query: str, top_k: int | None = 5, doc_type: str = None, *, strict_corpus=False) -> dict:
     """
     Truy van thong minh da tang (Hybrid Exact + Semantic):
     1. Kiem tra CVE ID (CVE-YYYY-NNNNN): neu co -> tim exact theo cve_id metadata.
@@ -95,12 +97,13 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None, *, strict_c
         # The V2 caller selects one corpus. An exact hit can answer without an embedding.
         embedder = None if strict_corpus else _get_embedder()
 
-        count = collection.count()
+        count = (len(collection.get(where={'type': doc_type}, include=[])['ids'])
+                 if top_k is None and doc_type else collection.count())
         if count == 0:
             logger.warning("[RAG] Collection '%s' is empty. Run 'python -m rag.ingest' first.", COLLECTION_NAME)
             return {"documents": [], "metadatas": [], "distances": [], "ids": []}
 
-        effective_top_k = min(top_k, count)
+        effective_top_k = count if top_k is None else min(top_k, count)
 
         retrieved_docs = []
         retrieved_metas = []
@@ -131,6 +134,24 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None, *, strict_c
             except Exception as e:
                 logger.debug("Exact CVE lookup error: %s", e)
 
+        # D3FEND has its own identifiers and corpus, distinct from ATT&CK.
+        d3fend_match = re.search(r"\b(D3-[A-Z0-9]+)\b", query, re.IGNORECASE)
+        if d3fend_match and doc_type in (None, "d3fend") and len(retrieved_ids) < effective_top_k:
+            d3fend_id = d3fend_match.group(1).upper()
+            try:
+                exact_d3fend = collection.get(
+                    where={"$and": [{"type": "d3fend"}, {"d3fend_id": d3fend_id}]},
+                    limit=effective_top_k, include=["documents", "metadatas"])
+                for cid, doc, meta in zip(exact_d3fend["ids"], exact_d3fend["documents"], exact_d3fend["metadatas"]):
+                    if cid not in seen_ids and len(retrieved_ids) < effective_top_k:
+                        seen_ids.add(cid)
+                        retrieved_ids.append(cid)
+                        retrieved_docs.append(doc)
+                        retrieved_metas.append(meta)
+                        retrieved_dists.append(0.0)
+            except Exception as e:
+                logger.debug("Exact D3FEND ID lookup error: %s", e)
+
         # 2. Kiem tra MITRE Tech ID
         tech_match = re.search(r"\b(T\d{4}(?:\.\d{3})?)\b", query, re.IGNORECASE)
         if tech_match and len(retrieved_ids) < effective_top_k and (not strict_corpus or doc_type == "mitre"):
@@ -153,7 +174,7 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None, *, strict_c
                 logger.debug("Exact Tech ID lookup error: %s", e)
 
         # 3. Neu da du top_k ket qua tu exact lookup -> return ngay
-        if len(retrieved_ids) >= effective_top_k or (strict_corpus and retrieved_ids):
+        if len(retrieved_ids) >= effective_top_k or (strict_corpus and retrieved_ids and top_k is not None):
             return {
                 "documents": retrieved_docs[:effective_top_k],
                 "metadatas": retrieved_metas[:effective_top_k],
@@ -208,6 +229,106 @@ def smart_retrieve(query: str, top_k: int = 5, doc_type: str = None, *, strict_c
     except Exception as exc:
         logger.error("[RAG] retrieval failed (%s); inspect service health", type(exc).__name__)
         return {"documents": [], "metadatas": [], "distances": [], "ids": [], "error": str(exc)}
+
+
+def d3fend_related_to_attack(query: str, attack_ids: list[str], top_k: int | None = 8) -> dict:
+    """Rank D3FEND entries with indexed MITRE-inferred links to the given ATT&CK IDs.
+
+    This works for any ATT&CK ID in the indexed corpus. A mapping is only a
+    retrieval hint; it does not prove a defense applies to a particular event.
+    """
+    empty = {"documents": [], "metadatas": [], "distances": [], "ids": []}
+    ids = sorted({str(value).upper() for value in attack_ids
+                  if re.fullmatch(r'T\d{4}(?:\.\d{3})?', str(value).upper())})
+    if not ids:
+        return empty
+    try:
+        collection = _get_collection()
+        matches = {}
+        for attack_id in ids:
+            found = collection.get(where={'type': 'd3fend'}, where_document={'$contains': attack_id},
+                                   include=['documents', 'metadatas'])
+            pattern = re.compile(r'^- MITRE ATT&CK [^\n]*?\b' + re.escape(attack_id) + r'(?=\s|\||$)', re.M)
+            for doc, meta in zip(found.get('documents', []), found.get('metadatas', [])):
+                if isinstance(meta, dict) and meta.get('d3fend_id') and pattern.search(doc or ''):
+                    matches.setdefault(meta['d3fend_id'], set()).add(attack_id)
+        if not matches:
+            return empty
+        ranked = collection.query(query_embeddings=[_get_embedder().encode(query)],
+            n_results=len(matches) if top_k is None else min(top_k, len(matches)),
+            where={'$and': [{'type': 'd3fend'}, {'d3fend_id': {'$in': list(matches)}}]},
+            include=['documents', 'metadatas', 'distances'])
+        metadata = [{**(meta or {}), 'matched_attack_ids': sorted(matches.get((meta or {}).get('d3fend_id'), set()))}
+                    for meta in ranked.get('metadatas', [[]])[0]]
+        return {'documents': ranked.get('documents', [[]])[0], 'metadatas': metadata,
+                'distances': ranked.get('distances', [[]])[0], 'ids': ranked.get('ids', [[]])[0]}
+    except Exception:
+        logger.warning('D3FEND ATT&CK mapping lookup unavailable', exc_info=True)
+        return empty
+
+
+_KEYWORD_STOPWORDS = frozenset('''a an and are as at be by for from how in into is it of on or
+    that the their these this those through to via was were with do does not what when where
+    incident report observed question analytical need please need hãy cho các của có được để một
+    những như này từ trong và với về việc là theo khi được do hay không đã đang'''.split())
+
+
+def _keyword_tokens(text):
+    return [word for word in re.findall(r'[^\W_]+', str(text or '').casefold(), re.UNICODE)
+            if len(word) >= 3 and not word.isdigit() and word not in _KEYWORD_STOPWORDS]
+
+
+def keyword_d3fend(query: str, top_k: int = 32) -> dict:
+    """Rank indexed titles/definitions by BM25; scores are not probabilities.
+
+    Keyword retrieval complements vector retrieval, especially for exact words.
+    The returned documents are the full, unchanged D3FEND source records.
+    """
+    empty = {'documents': [], 'metadatas': [], 'distances': [], 'ids': []}
+    terms = set(_keyword_tokens(query))
+    if not terms or top_k < 1:
+        return empty
+    try:
+        collection = _get_collection()
+        entries = collection.get(where={'type': 'd3fend'}, include=['metadatas'])
+        docs = []
+        for item_id, meta in zip(entries.get('ids', []), entries.get('metadatas', [])):
+            if not isinstance(meta, dict):
+                continue
+            # Repeating the title gives it more weight, without rules per attack.
+            title = str(meta.get('title_en') or meta.get('title') or '')
+            tokens = _keyword_tokens((title + ' ') * 2 + str(meta.get('search_summary') or ''))
+            if tokens:
+                docs.append((item_id, tokens))
+        if not docs:
+            return empty
+        avg_len = sum(len(tokens) for _, tokens in docs) / len(docs)
+        document_frequency = Counter(term for _, tokens in docs for term in set(tokens) if term in terms)
+        ranked = []
+        for item_id, tokens in docs:
+            frequencies = Counter(tokens)
+            score = sum(math.log(1 + (len(docs) - document_frequency[term] + 0.5) /
+                                 (document_frequency[term] + 0.5)) *
+                        frequencies[term] * 2.2 /
+                        (frequencies[term] + 1.2 * (0.25 + 0.75 * len(tokens) / avg_len))
+                        for term in terms if frequencies[term])
+            if score > 0:
+                ranked.append((score, item_id))
+        ranked.sort(key=lambda item: (-item[0], item[1]))
+        ranked = ranked[:top_k]
+        if not ranked:
+            return empty
+        found = collection.get(ids=[item_id for _, item_id in ranked], include=['documents', 'metadatas'])
+        by_id = {item_id: (doc, meta) for item_id, doc, meta in
+                 zip(found.get('ids', []), found.get('documents', []), found.get('metadatas', []))}
+        ordered = [(score, item_id, *by_id[item_id]) for score, item_id in ranked if item_id in by_id]
+        return {'ids': [item_id for _, item_id, _, _ in ordered],
+                'documents': [doc for _, _, doc, _ in ordered],
+                'metadatas': [meta for _, _, _, meta in ordered],
+                'scores': [score for score, _, _, _ in ordered]}
+    except Exception:
+        logger.warning('D3FEND keyword lookup unavailable', exc_info=True)
+        return empty
 
 
 def retrieve(query: str, top_k: int = 3, doc_type: str = None):

@@ -188,7 +188,7 @@
     <group>zeek_telemetry,zeek_dns_failure,</group>
   </rule>
 
-  <rule id="100151" level="7" frequency="20" timeframe="60" ignore="60">
+  <rule id="100151" level="7" frequency="20" timeframe="60" ignore="300">
     <if_sid>100150</if_sid>
     <if_matched_sid>100150</if_matched_sid>
     <same_field>id.orig_h</same_field>
@@ -206,7 +206,7 @@
   </rule>
 
   <!-- Cung agent, nguon, dich, cong va loai query; different_field khong dem so ten duy nhat. -->
-  <rule id="100181" level="7" frequency="5" timeframe="60" ignore="200">
+  <rule id="100181" level="5" frequency="5" timeframe="60" ignore="300">
     <if_matched_sid>100183</if_matched_sid>
     <same_field>id.orig_h</same_field>
     <same_field>id.resp_h</same_field>
@@ -227,7 +227,7 @@
     <group>zeek_telemetry,zeek_dns_anomaly,</group>
   </rule>
 
-  <rule id="100154" level="7">
+  <rule id="100154" level="5">
     <if_sid>100152</if_sid>
     <field name="qtype_name" type="pcre2">^(TXT|NULL|CNAME|MX)$</field>
     <description>Zeek DNS label dai, loai $(qtype_name) tu $(id.orig_h): $(query)</description>
@@ -241,7 +241,7 @@
     <group>zeek_telemetry,zeek_dns_anomaly,</group>
   </rule>
 
-  <rule id="100153" level="8" frequency="2" timeframe="120">
+  <rule id="100153" level="8" frequency="2" timeframe="120" ignore="300">
     <if_matched_sid>100152</if_matched_sid>
     <same_field>id.orig_h</same_field>
     <different_field>query</different_field>
@@ -250,7 +250,7 @@
     <group>zeek_detection,zeek_dns_tunneling,</group>
   </rule>
 
-  <rule id="100156" level="12" frequency="5" timeframe="120">
+  <rule id="100156" level="12" frequency="5" timeframe="120" ignore="300">
     <if_matched_sid>100154</if_matched_sid>
     <same_field>id.orig_h</same_field>
     <different_field>query</different_field>
@@ -259,7 +259,7 @@
     <group>zeek_detection,zeek_dns_tunneling,</group>
   </rule>
 
-  <rule id="100157" level="8" frequency="2" timeframe="120">
+  <rule id="100157" level="8" frequency="2" timeframe="120" ignore="300">
     <if_matched_sid>100155</if_matched_sid>
     <same_field>id.orig_h</same_field>
     <different_field>query</different_field>

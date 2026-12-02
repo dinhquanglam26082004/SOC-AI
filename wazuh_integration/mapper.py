@@ -64,7 +64,17 @@ def is_dns_long_label_candidate(record):
     groups = set(rule.get('groups') or [])
     return (record.get('source_product') == 'zeek' and record.get('log_type') == 'dns'
             and str(rule.get('id')) == '100154' and 'zeek_dns_anomaly' in groups
-            and 'zeek_operational' not in groups and rule.get('level', 0) >= 7)
+            and 'zeek_operational' not in groups and rule.get('level', 0) in {5, 7})
+
+
+def is_low_dns_rare_alert(record):
+    """Keep low-severity correlated rare DNS alerts visible for manual review."""
+    rule = record.get('rule') or {}
+    groups = set(rule.get('groups') or [])
+    return (record.get('source_product') == 'zeek' and record.get('log_type') == 'dns'
+            and str(rule.get('id')) == '100181' and rule.get('level') == 5
+            and {'zeek_detection', 'zeek_dns_anomaly'} <= groups
+            and 'zeek_operational' not in groups)
 
 
 def map_wazuh_alert(raw):
@@ -145,7 +155,7 @@ def map_wazuh_alert(raw):
         record['transport'] = 'wazuh'
         record['log_type'] = location.rsplit('/', 1)[-1][:-4]
         detection = (('zeek_detection' in groups and 'zeek_operational' not in groups and level >= 7)
-                     or is_dns_long_label_candidate(record))
+                     or is_dns_long_label_candidate(record) or is_low_dns_rare_alert(record))
         summary = dos_summary(data) if 'zeek_dos_summary' in groups else None
         if 'zeek_dos_summary' in groups and summary is None:
             detection = False
@@ -201,9 +211,14 @@ def is_security_alert(record):
     groups = set(rule.get('groups', []))
     if record.get('source_product') == 'zeek':
         note = str(record.get('zeek_notice', {}).get('note', ''))
-        return (('zeek_detection' in groups or is_dns_long_label_candidate(record))
-                and 'zeek_operational' not in groups and rule.get('level', 0) >= 7
+        return ((('zeek_detection' in groups and rule.get('level', 0) >= 7)
+                 or is_dns_long_label_candidate(record) or is_low_dns_rare_alert(record))
+                and 'zeek_operational' not in groups
                 and not note.startswith(('CaptureLoss::', 'ChecksumOffloading::')))
+    raw = record.get('raw_event') or {}
+    if (str(rule.get('id')) == '101210' and rule.get('level') == 5
+            and 'soc_package_review' in groups and raw.get('location') == '/var/log/dpkg.log'):
+        return True
     if groups.intersection({'sca', 'syscollector', 'dpkg', 'package', 'package_management', 'inventory'}):
         return False
     # Endpoint snapshot/kernel observations are retained telemetry. Their

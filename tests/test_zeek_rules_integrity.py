@@ -31,13 +31,17 @@ def test_removed_lab_rules_do_not_remove_general_dns_detections():
             '100156', '100157', '100181', '100183'} <= ids
 
 
-def test_dns_tunneling_rules_do_not_suppress_repeat_alerts_for_five_minutes():
+def test_dns_correlation_alerts_have_five_minute_ignore_without_suppressing_inputs():
     root = ET.parse(RULE_FILE).getroot()
     for rule_id in ('100153', '100156', '100157'):
         rule = root.find(f"rule[@id='{rule_id}']")
-        assert rule is not None and rule.get('ignore') is None
+        assert rule is not None and rule.get('ignore') == '300'
         assert rule.get('timeframe') == '120' and int(rule.get('frequency')) >= 2
-    assert root.find("rule[@id='100151']").get('ignore') == '60'
+    assert root.find("rule[@id='100151']").get('ignore') == '300'
+    for rule_id in ('100150', '100152', '100154', '100155', '100183'):
+        assert root.find(f"rule[@id='{rule_id}']").get('ignore') is None
+    assert root.find("rule[@id='100154']").get('level') == '5'
+    assert root.find("rule[@id='100156']").findtext('if_matched_sid') == '100154'
 
 
 def test_rare_dns_records_are_telemetry_until_correlated():
@@ -50,7 +54,7 @@ def test_rare_dns_records_are_telemetry_until_correlated():
     assert base.find("field[@name='qtype_name']").text == '^(NULL|PRIVATE|KEY)$'
     assert 'zeek_telemetry' in base.findtext('group').split(',')
     assert 'zeek_detection' not in base.findtext('group').split(',')
-    assert (alert.get('level'), alert.get('frequency'), alert.get('timeframe'), alert.get('ignore')) == ('7', '5', '60', '200')
+    assert (alert.get('level'), alert.get('frequency'), alert.get('timeframe'), alert.get('ignore')) == ('5', '5', '60', '300')
     assert alert.findtext('if_matched_sid') == '100183'
     assert {field.text for field in alert.findall('same_field')} == {
         'id.orig_h', 'id.resp_h', 'id.resp_p', 'qtype_name'
@@ -77,4 +81,6 @@ def test_rare_dns_candidates_and_correlated_alert_reach_the_right_soc_views(monk
         }
         mapped = map_wazuh_alert(event)
         assert mapped['event_kind'] == expected_kind
-        assert ai_eligible(mapped) is (expected_kind == 'alert')
+        assert not ai_eligible(mapped)
+        if rule_id == '100181':
+            assert mapped['severity'] == 'LOW' and mapped['ai_allowed']

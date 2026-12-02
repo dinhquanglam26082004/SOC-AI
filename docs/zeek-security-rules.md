@@ -27,13 +27,13 @@ Do not edit default Wazuh rules. IDs in this managed range must remain unique.
 | 100150 | DNS NXDOMAIN response | 3 | Correlation evidence, Telemetry |
 | 100151 | Frequency 20 / 60 seconds; same origin, rule 100150 | 7 | DNS failure burst / Medium |
 | 100152 | DNS label at least 32 octets, including Zeek `\xNN` representations, with domain exclusions | 5 | Candidate / telemetry |
-| 100154 | Long label and TXT, NULL, CNAME or MX query type | 7 | Candidate alert; manual AI investigation |
+| 100154 | Long label and TXT, NULL, CNAME or MX query type | 5 | Low-severity candidate alert; manual AI investigation |
 | 100155 | Long label resembling base32 or hex | 7 | Candidate / telemetry |
 | 100153 | 2 distinct long-label queries from same source in 120 seconds | 8 | Suspected DNS tunneling / Medium |
 | 100156 | 5 distinct long-label TXT/NULL/CNAME/MX queries from same source in 120 seconds | 12 | Suspected DNS tunneling / High |
 | 100157 | 2 distinct encoded-looking long-label queries from same source in 120 seconds | 8 | Suspected DNS tunneling / Medium |
 | 100183 | A DNS query type NULL, PRIVATE or KEY | 4 | Individual observation / telemetry |
-| 100181 | Frequency 5 / 60 seconds for the same agent, source, destination/port and rare query type, with a differing query; ignore for 200 seconds after firing | 7 | Unusual DNS activity / Medium |
+| 100181 | Frequency 5 / 60 seconds for the same agent, source, destination/port and rare query type, with a differing query; ignore for 300 seconds after firing | 5 | Unusual DNS activity / Low |
 | 100142 | Failed TCP flow burst to the same destination port | 8 | Suspected DoS / Medium |
 | 100160 | Unclassified live DoS summary | 3 | Telemetry |
 | 100161–100164 | Live TCP/HTTP/UDP-flow/ICMP-flow threshold summaries | 8 | Suspected DoS / Medium |
@@ -45,8 +45,12 @@ must not be described as confirmed DoS or DDoS.
 Rule 100152 counts each Zeek `\xNN` escape as one byte, not four display
 characters. Escaped bytes or long labels alone do not prove a tunnel or intent;
 the broader match may increase candidate and correlated alert volume.
-DNS tunneling rules 100153, 100156, and 100157 do not set a Wazuh ignore interval.
-Rule 100151 retains its 60-second interval. Correlation counters are scoped
+DNS alert rules 100151, 100153, 100156, 100157, and 100181 use a 300-second
+Wazuh ignore interval. Rule 100154 has no ignore because it supplies events to
+100156; applying ignore there can prevent that correlation from firing. Rule 100154
+can therefore still generate repeated candidate alerts. Wazuh logtest also showed
+that an ignored rule can suppress an alert from a different source IP; do not
+assume the ignore period is isolated by source or agent. Correlation counters are scoped
 to the collecting Wazuh agent and reset with the Manager/session. Sensor overlap
 and duplicated input can affect thresholds. Tune for actual traffic before
 using findings for response decisions. A DNS failure burst may be a configuration
@@ -72,7 +76,7 @@ DNS types alone do not prove tunneling. Rule 100183 is telemetry in SOC; Wazuh
 itself may still write its level-4 match to `alerts.json`. Long-label matches can
 take the 100152/100154/100155 branch and reach its correlation rules instead of
 100181; 100181 therefore does not count every rare-type query. After rule 100181
-fires, its `ignore=200` interval suppresses repeat matches for 200 seconds. Do
+fires, its `ignore=300` interval suppresses repeat matches for 300 seconds. Do
 not assume this interval is isolated per source or agent; validate on the deployed
 Wazuh version. Other rule IDs can still alert, and retained source logs are needed
 to inspect activity during suppression. This 5/60 threshold may miss slow tunnels;

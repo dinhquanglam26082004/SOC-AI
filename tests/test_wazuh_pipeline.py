@@ -58,6 +58,33 @@ def test_wazuh_statistics_rule_without_description_is_retained_as_log(event):
     assert record['event_kind']=='telemetry' and not ai_eligible(record)
 
 
+def test_suspicious_package_rule_is_low_alert_but_regular_dpkg_stays_telemetry(tmp_path, event, monkeypatch):
+    monkeypatch.setenv('WAZUH_AI_MIN_LEVEL', '7')
+    event.update(location='/var/log/dpkg.log',
+                 full_log='2026-11-27 14:42:23 status installed iodine:amd64 0.7.0-10',
+                 data={'dpkg_status': 'status installed', 'package': 'iodine', 'arch': 'amd64', 'version': '0.7.0-10'})
+    event['rule'] = {'id': '101210', 'level': 5, 'description': 'Installed iodine',
+                     'groups': ['syslog', 'dpkg', 'config_changed', 'soc_package_review']}
+    mapped = map_wazuh_alert(event)
+    assert mapped['event_kind'] == 'alert' and mapped['severity'] == 'LOW'
+    assert mapped['ai_allowed'] and not ai_eligible(mapped)
+    store = EventStore(tmp_path / 'runtime.db')
+    saved, _ = store.accept(mapped, ai_eligible(mapped))
+    assert saved['ai_status'] == 'skipped' and store.retry(saved['id'])
+    event['rule'] = {'id': '2902', 'level': 7, 'description': 'Installed package', 'groups': ['syslog', 'dpkg']}
+    assert map_wazuh_alert(event)['event_kind'] == 'telemetry'
+
+
+@pytest.mark.parametrize('change', [
+    {'id': '2902'}, {'level': 7}, {'groups': ['syslog', 'dpkg']},
+])
+def test_package_exception_does_not_promote_other_rules(event, change):
+    event['location'] = '/var/log/dpkg.log'
+    event['rule'] = {'id': '101210', 'level': 5, 'description': 'Package review',
+                     'groups': ['syslog', 'dpkg', 'soc_package_review'], **change}
+    assert map_wazuh_alert(event)['event_kind'] == 'telemetry'
+
+
 def test_windows_evidence_and_optional_fields(event):
     event.pop('syscheck')
     event['data'] = {'win': {'system': {'eventID': '4625'}, 'eventdata': {'targetUserName': 'soc-lab-user', 'ipAddress': '198.51.100.8'}}}
@@ -106,6 +133,30 @@ def test_webhook_auth_durable_async_and_restart_dedup(tmp_path, event):
         assert c.post('/wazuh', json=event, headers=headers).json()['duplicate']
         assert c.get('/api/cases').json()['cases'] == []
         assert c.app.state.store.queue_stats() == {'queued': 1}
+
+
+def test_investigation_list_includes_older_job_outside_recent_alerts(tmp_path, event):
+    path = tmp_path / 'runtime.db'
+    store = EventStore(path)
+    high = deepcopy(event)
+    high['id'] = 'old-high'
+    high['rule'] = {'id': '100156', 'level': 12, 'description': 'DNS tunnel',
+                    'groups': ['zeek_detection', 'zeek_dns_tunneling']}
+    high['location'] = '/opt/zeek/logs/current/dns.log'
+    high['data'] = {'query': 'long.example.test', 'qtype_name': 'NULL'}
+    record = map_wazuh_alert(high)
+    store.accept(record, True)
+    assert store.finish(store.claim(), error='test-model-error')
+    for i in range(110):
+        noise = deepcopy(event)
+        noise['id'] = f'noise-{i}'
+        store.accept(map_wazuh_alert(noise), False)
+    with TestClient(create_app(path, workers=False)) as client:
+        assert record['id'] not in [x['id'] for x in client.get('/api/alerts').json()['alerts']]
+        page = client.get('/api/investigation-alerts?limit=1').json()
+        assert page['total'] == 1 and page['next_offset'] is None
+        assert page['alerts'][0]['id'] == record['id']
+        assert page['alerts'][0]['ai_status'] == 'failed'
 
 
 def test_payload_and_queue_backpressure(tmp_path, event, monkeypatch):
@@ -343,17 +394,19 @@ def test_exact_zeek_duplicate_from_archive_and_alert(event):
     assert map_wazuh_alert(other)['id']!=first['id']
 
 
-def test_dns_100154_is_visible_and_can_be_investigated_manually(tmp_path, event):
+@pytest.mark.parametrize('level', [5, 7])
+def test_dns_100154_is_visible_and_can_be_investigated_manually(tmp_path, event, level):
     event.update(location='/opt/zeek/logs/current/dns.log',
                  full_log='{"uid":"C-DNS","query":"long.example"}',
                  data={'uid': 'C-DNS', 'query': 'long.example', 'qtype_name': 'NULL'})
-    event['rule'] = {'id': '100154', 'level': 7, 'description': 'Long DNS label',
+    event['rule'] = {'id': '100154', 'level': level, 'description': 'Long DNS label',
                      'groups': ['zeek', 'zeek_telemetry', 'zeek_dns_anomaly']}
     archive = deepcopy(event)
     archive['_soc_stream'] = 'archives'
     archive['id'] = 'different-manager-id'
     alert, archived = map_wazuh_alert(event), map_wazuh_alert(archive)
     assert alert['event_kind'] == 'alert' and alert['ai_allowed']
+    assert alert['severity'] == ('LOW' if level == 5 else 'MEDIUM')
     assert not ai_eligible(alert) and not ai_eligible(archived)
     assert alert['id'] == archived['id']
 
@@ -381,6 +434,34 @@ def test_dns_candidate_exception_does_not_promote_other_records(event, change):
     mapped = map_wazuh_alert(event)
     assert mapped['event_kind'] == 'telemetry'
     assert not ai_eligible(mapped)
+
+
+def test_low_rare_dns_alert_is_visible_and_manual_only_by_default(tmp_path, event, monkeypatch):
+    monkeypatch.setenv('WAZUH_AI_MIN_LEVEL', '7')
+    event.update(location='/opt/zeek/logs/current/dns.log',
+                 data={'query': 'example.test', 'qtype_name': 'NULL'})
+    event['rule'] = {'id': '100181', 'level': 5, 'description': 'Repeated rare DNS',
+                     'groups': ['zeek', 'zeek_detection', 'zeek_dns_anomaly']}
+    mapped = map_wazuh_alert(event)
+    assert mapped['event_kind'] == 'alert' and mapped['severity'] == 'LOW'
+    assert mapped['ai_allowed'] and not ai_eligible(mapped)
+    store = EventStore(tmp_path / 'runtime.db')
+    stored, duplicate = store.accept(mapped, ai_eligible(mapped))
+    assert not duplicate and stored['ai_status'] == 'skipped'
+    assert store.retry(stored['id']) and store.queue_stats() == {'queued': 1}
+
+
+@pytest.mark.parametrize('change', [
+    {'id': '100180'}, {'level': 4}, {'groups': ['zeek', 'zeek_dns_anomaly']},
+    {'groups': ['zeek', 'zeek_detection', 'zeek_dns_anomaly', 'zeek_operational']},
+])
+def test_low_dns_rare_alert_exception_does_not_promote_unrelated_events(event, change):
+    event.update(location='/opt/zeek/logs/current/dns.log',
+                 data={'query': 'example.test', 'qtype_name': 'NULL'})
+    event['rule'] = {'id': '100181', 'level': 5, 'description': 'DNS',
+                     'groups': ['zeek', 'zeek_detection', 'zeek_dns_anomaly'], **change}
+    assert map_wazuh_alert(event)['event_kind'] == 'telemetry'
+
 
 def test_agent_queue_alerts_remain_visible_but_skip_ai(event):
     for rule in ('202','203','204'):

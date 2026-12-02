@@ -250,8 +250,9 @@ là một byte. Label dài hoặc byte bất thường không chứng minh hành
 `100153`/`100157` là rule tương quan có thể xuất hiện tùy nhánh khớp. `100154`
 hiện là cảnh báo ứng viên để điều tra thủ công; `100155` vẫn là telemetry.
 `100156` và `100181` có điều kiện riêng. Không
-cam kết mọi ID cùng xuất hiện. Các rule `100153`, `100156`, `100157` không còn
-`ignore=300`, nhưng vẫn cần đủ điều kiện tương quan. Xem [bộ rule](../docker/wazuh/zeek-notice-rules.xml)
+cam kết mọi ID cùng xuất hiện. Các rule `100153`, `100156`, `100157` có `ignore=300`; sau khi phát,
+chúng có thể không phát lại trong 5 phút. Rule 100154 không có ignore vì là
+đầu vào tương quan 100156. Không giả định ignore được tách theo từng IP. Xem [bộ rule](../docker/wazuh/zeek-notice-rules.xml)
 và [hướng dẫn logtest](kiem-tra-dns-wazuh.md).
 
 Kiểm tra các query đã ghi:
@@ -335,8 +336,8 @@ nhầm và so sánh baseline. AI và tài liệu tra cứu không thay thế b�
 4. Kiểm tra hai service và cron như mục 2 nếu còn nghi chạy nền.
 5. Lưu thời gian, alert ID và hash file giả nếu cần báo cáo. Log và hồ sơ không
    bị xóa trong quy trình này.
-6. Khi làm lại, quay về mục 2 rồi tiếp tục. Các rule DNS tunneling nói trên không
-   yêu cầu chờ 5 phút; mỗi lần mục 7 tạo một ID file mới.
+6. Khi làm lại, quay về mục 2 rồi tiếp tục. Các rule tương quan DNS có khoảng chờ 5 phút sau khi phát; mỗi lần mục 7
+   tạo một ID file mới.
 
 ## 10. Xử lý nhanh khi không thấy cảnh báo
 
@@ -402,7 +403,7 @@ thật hay xác nhận toàn bộ pipeline Zeek → Agent → Manager → SOC.
 | **Telemetry** | Dữ liệu quan sát được giữ để tra cứu hoặc làm bối cảnh, chưa nhất thiết được SOC xếp là cảnh báo bảo mật. |
 | **Alert / cảnh báo** | Một sự kiện được hệ thống phân loại để chuyên viên chú ý. Alert thể hiện dấu hiệu cần xem xét, không tự chứng minh tấn công thành công. |
 | **`frequency` / `timeframe`** | Điều kiện tương quan của Wazuh: số lần rule xét cùng một khoảng thời gian. Các điều kiện `same_field` và `different_field` cũng phải được đáp ứng. |
-| **`ignore`** | Khoảng Wazuh tạm bỏ qua một rule sau khi rule đó đã phát cảnh báo. Các rule `100153`, `100156`, `100157` hiện không đặt khoảng `ignore=300`. |
+| **`ignore`** | Khoảng Wazuh tạm bỏ qua một rule sau khi rule đó đã phát cảnh báo. Các rule `100151`, `100153`, `100156`, `100157`, `100181` đặt `ignore=300`; 100154 không đặt vì còn cấp dữ liệu cho tương quan. |
 | **Wazuh archives / alerts** | Hai nguồn lưu sự kiện và alert của Manager. Một sự kiện có thể xuất hiện trong cả hai; không cộng số dòng một cách máy móc để suy ra số sự kiện duy nhất. |
 | **Forwarder** | Thành phần chuyển sự kiện từ Wazuh sang SOC-AI. Hàng đợi và trạng thái của forwarder giúp kiểm tra có chuyển trễ hay lỗi. |
 | **Bằng chứng / evidence** | Bản ghi hoặc kết quả quan sát có nguồn và phạm vi rõ ràng. Cần phân biệt bằng chứng gốc, số liệu tổng hợp và nhận định do model tạo. |

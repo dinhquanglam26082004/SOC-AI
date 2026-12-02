@@ -496,6 +496,20 @@ class EventStore:
                      'investigation':json.loads(r[4] or '{}')}
                     for r in db.execute("SELECT e.id,json_extract(e.payload,'$.ai_status'),json_extract(e.payload,'$.ai_progress'),json_extract(e.payload,'$.ai_error'),json_extract(e.payload,'$.investigation') FROM ai_jobs j JOIN events e ON e.id=j.event_id WHERE j.state IN ('queued','running') OR j.updated>? ORDER BY j.updated DESC LIMIT 50", (time.time()-60,))]
 
+    def list_investigation_alerts(self, limit=100, offset=0):
+        """List investigation jobs independently of the recent-alert page."""
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError('Invalid investigation alert page')
+        with self.connect() as db:
+            where = "j.state IN ('running','queued','failed','completed')"
+            total = db.execute('SELECT COUNT(*) FROM ai_jobs j JOIN events e ON e.id=j.event_id WHERE ' + where).fetchone()[0]
+            rows = db.execute('''SELECT e.payload FROM ai_jobs j JOIN events e ON e.id=j.event_id WHERE ''' + where + '''
+                ORDER BY CASE j.state WHEN 'running' THEN 0 WHEN 'queued' THEN 1
+                         WHEN 'failed' THEN 2 ELSE 3 END, j.updated DESC, e.id
+                LIMIT ? OFFSET ?''', (limit, offset)).fetchall()
+            return {'alerts': [json.loads(r[0]) for r in rows], 'total': total,
+                    'next_offset': offset + limit if offset + len(rows) < total else None}
+
     def list_zeek_logs(self, limit=100, before=None, log_type=None):
         # A rowid cursor keeps pagination stable while new logs arrive.
         where, params = [], []

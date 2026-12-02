@@ -1,0 +1,1091 @@
+{
+  "version": "1.6.0",
+  "language": "vi",
+  "provenance": "Automatic Google Translate translation of public MITRE definitions; selected terminology adjusted, not independently reviewed.",
+  "definitions": {
+    "D3-AA": {
+      "text": "Xác thực tác nhân là quá trình xác minh danh tính của tác nhân để đảm bảo họ là những người tham gia được ủy quyền và đáng tin cậy trong hệ thống.",
+      "source_sha256": "767b26bcebf209e3ca978a735c192e0a44eeb76b52323eab13d40d826acc198e"
+    },
+    "D3-ABPI": {
+      "text": "Mã ứng dụng ngăn các chương trình con của chính nó truy cập vào không gian bộ nhớ trong/tiến trình nội bộ.",
+      "source_sha256": "8c914ba30441976abddd6e819fa4ba25192425ab0c68a996f62971ca677db1e6"
+    },
+    "D3-ACA": {
+      "text": "Tích cực thu thập chứng chỉ PKI bằng cách kết nối với máy chủ và tải xuống chứng chỉ máy chủ của nó để phân tích.",
+      "source_sha256": "f330c34f2e7a31aeb52e8647db230480312742a6b373bfea23e349359817dbff"
+    },
+    "D3-ACH": {
+      "text": "Sửa đổi cấu hình của ứng dụng để giảm bề mặt tấn công của nó.",
+      "source_sha256": "f59ba203c95328037f823b1cf6ba2813432da54093d8fc38d9275eb649ab7c79"
+    },
+    "D3-AEM": {
+      "text": "Giám sát lỗi của bộ đếm và bộ hẹn giờ hệ thống.",
+      "source_sha256": "6dfeb2260faed6018aa0172272082b19576456672164bf20f7e8b9707f9504f9"
+    },
+    "D3-AH": {
+      "text": "Tăng cường ứng dụng giúp ứng dụng thực thi có khả năng phục hồi tốt hơn trước một lớp khai thác giới thiệu mã mới hoặc thực thi mã hiện có không mong muốn. Những kỹ thuật này có thể được áp dụng tại thời điểm biên dịch hoặc trên tệp nhị phân của ứng dụng.",
+      "source_sha256": "185f22e74a9ac65269b7d0629005a2e2bc5a6dd6ad60eb77ef29c5f3179f1ce3"
+    },
+    "D3-AI": {
+      "text": "Kiểm kê tài sản xác định và ghi lại tài sản của tổ chức, đồng thời làm phong phú thêm kiến ​​thức về các lỗ hổng của từng hạng mục kiểm kê.",
+      "source_sha256": "922b835a18fff07555e73d20d650b1752c631c32cd0b073577361cda857eeb47"
+    },
+    "D3-AL": {
+      "text": "Quá trình vô hiệu hóa tạm thời tài khoản người dùng trên một hệ thống hoặc miền.",
+      "source_sha256": "03383123d7fadc096febba2f75c0b4c972b064c16f799004dc7d92ae38f186db"
+    },
+    "D3-ALLM": {
+      "text": "Ánh xạ liên kết logic hoạt động gửi và nhận lưu lượng mạng như một phương tiện để ánh xạ toàn bộ lớp liên kết dữ liệu, trong đó các liên kết biểu thị các luồng dữ liệu logic thay vì kết nối vật lý",
+      "source_sha256": "a9c79c2cbe6f536d08a7835a94eb85b25ca25699d3eaf4de6d2d584baef8fe39"
+    },
+    "D3-AM": {
+      "text": "Mô hình truy cập nắm bắt và ghi lại các quyền truy cập được cấp cho danh tính (ví dụ: quản trị viên, người dùng, nhóm, hệ thống) và tùy ý bao gồm các chi tiết về cách các danh tính này được lưu trữ, quản lý và chia sẻ trên các hệ thống.",
+      "source_sha256": "2652dcb3c1e70f67eb1f7e8a0b2e6c01a7997ae5d7aa7d036c0ad189feb92128"
+    },
+    "D3-AMED": {
+      "text": "Kiểm soát truy cập là quá trình chấp nhận hoặc từ chối các yêu cầu cụ thể để: 1) thu thập và sử dụng thông tin cũng như các dịch vụ xử lý thông tin liên quan; và 2) vào các cơ sở vật chất cụ thể (ví dụ: các tòa nhà Liên bang, cơ sở quân sự, lối vào biên giới). Các quyết định kiểm soát quyền truy cập phải thực thi đặc quyền tối thiểu bằng cách cấp quyền truy cập trong khoảng thời gian xác định để ngăn chặn tình trạng leo thang đặc quyền và triển khai quyền truy cập đúng lúc (JIT), nếu có. Các quyết định từ chối có thể ngăn chặn quyền truy cập ban đầu hoặc chấm dứt quyền truy cập đã được cấp, đảm bảo thực thi liên tục các chính sách bảo mật.",
+      "source_sha256": "c803e8dfd016bba1016cfac0da7c93c92044b49b6ccb6024ebdeaafabd23b97c"
+    },
+    "D3-ANAA": {
+      "text": "Phát hiện việc sử dụng trái phép các giao thức mạng quản trị bằng cách phân tích hoạt động mạng dựa trên đường cơ sở.",
+      "source_sha256": "e3e5bacac8438ce763fff00b17ca7d89a56d9dd06ca54e34172ae1636de51eed"
+    },
+    "D3-ANCI": {
+      "text": "Xóa mã thông báo hoặc thông tin xác thực khỏi bộ nhớ đệm xác thực để ngăn chặn các hoạt động truy cập tiếp theo vào tài khoản liên quan đến người dùng.",
+      "source_sha256": "50c63dce3be4bb63787df54bdcac716183446066bcd9d8f9221c774cb0aa1520"
+    },
+    "D3-ANET": {
+      "text": "Thu thập các sự kiện xác thực, tạo hồ sơ người dùng cơ sở và xác định xem các sự kiện xác thực có nhất quán với hồ sơ cơ sở hay không.",
+      "source_sha256": "4a5ac98e1378af5377ac9d7c24a44831def2b94ff01b2775c9e259c2b5744346"
+    },
+    "D3-APA": {
+      "text": "Quản trị chính sách truy cập là quy trình có hệ thống nhằm xác định, triển khai và quản lý các chính sách kiểm soát truy cập quy định quyền của người dùng đối với tài nguyên.",
+      "source_sha256": "8ba271e256015a30e277dfbfe4892ddf2b15e8eb5722814f7c2d3102e4efaf51"
+    },
+    "D3-APCA": {
+      "text": "Phân tích các lệnh từ xa ở cấp độ giao thức ứng dụng để phát hiện hoạt động trái phép.",
+      "source_sha256": "5fec012a9b2a4231c0f46346cb13963b2338a27ff628dc4e626754615197718c"
+    },
+    "D3-APLM": {
+      "text": "Ánh xạ liên kết vật lý hoạt động gửi và nhận lưu lượng mạng như một phương tiện để ánh xạ lớp vật lý.",
+      "source_sha256": "89de32c0f829d5d57c8aec0d20b59fd633bbc1009ae9f480c459400dc4385c2e"
+    },
+    "D3-APM": {
+      "text": "Giám sát số lượng và thời lượng của ứng dụng hoặc chu trình chương trình.",
+      "source_sha256": "b1ab7ebc10485f4c3c0441643d6d7f8a1e5cac54a35aca8511b3f4a7a3608e77"
+    },
+    "D3-AVE": {
+      "text": "Việc liệt kê lỗ hổng tài sản làm phong phú thêm các hạng mục kiểm kê với kiến ​​thức xác định các lỗ hổng của chúng.",
+      "source_sha256": "ee3af36e5c0ecc7e3c21dfb1f2d18f3c977a1d56f781a82b62abf3cbcbb7f62f"
+    },
+    "D3-AZET": {
+      "text": "Thu thập các sự kiện ủy quyền, tạo hồ sơ người dùng cơ sở và xác định xem các sự kiện ủy quyền có nhất quán với hồ sơ cơ sở hay không.",
+      "source_sha256": "a33d1d0e64c8ad0422dea38157037aefde6d22c5c518821c553e630ae550f714"
+    },
+    "D3-BA": {
+      "text": "Xác thực bằng mật mã phần mềm bộ nạp khởi động trước khi khởi động hệ thống.",
+      "source_sha256": "9ef8db014a8b715fa515476a12c8ad47085859cae494dcfa02fd784487b4c760"
+    },
+    "D3-BAN": {
+      "text": "Sử dụng các biện pháp sinh học để xác thực người dùng.",
+      "source_sha256": "2e948f8fb9ec6d6e1e52d3ed97fffd8a184b075bb1b62037f54919cd8b6c57e7"
+    },
+    "D3-BDI": {
+      "text": "Cách ly phát sóng hạn chế số lượng máy tính mà máy chủ có thể liên hệ trên mạng LAN của họ.",
+      "source_sha256": "a901cef577b9d12703a93c6de06f1aa14ecb73706c3c8ff2a90a30abfa02e935"
+    },
+    "D3-BMA": {
+      "text": "Áp dụng các nguyên tắc mã hóa nguyên thủy cho các khung bus riêng lẻ để xác minh danh tính của người gửi và đảm bảo tính toàn vẹn của tải trọng dữ liệu.",
+      "source_sha256": "c7bf8470ecb280213b4732bbe4432dc6b47e6bf97d47b17a285bc578b23c33c6"
+    },
+    "D3-BSE": {
+      "text": "Phân tích chuỗi byte và xác định xem chúng có khả năng đại diện cho shellcode độc ​​hại hay không.",
+      "source_sha256": "e2a437f041fc04a419c2efaf70a3c62ba34c3ea733049ddcd0b40234aee12928"
+    },
+    "D3-CA": {
+      "text": "Phân tích chứng chỉ Cơ sở hạ tầng khóa công khai để phát hiện xem chúng có bị định cấu hình sai hoặc giả mạo hay không bằng cách sử dụng cả lưu lượng mạng, trường chứng chỉ và nhật ký của bên thứ ba.",
+      "source_sha256": "3e692a0885cc0d29f1ee255faf1920a4206921a8883780687744f40af45236fb"
+    },
+    "D3-CAA": {
+      "text": "Phân tích các kết nối không thành công trong mạng để phát hiện hoạt động trái phép.",
+      "source_sha256": "e24b40e9deedda7097c19aeb4265ce811c12acd20a11f9c40cc8f0c2ecc67907"
+    },
+    "D3-CBAN": {
+      "text": "Yêu cầu chứng chỉ kỹ thuật số để xác thực người dùng.",
+      "source_sha256": "309adc291af296d042296334e761424060c0752f3cf19129123fe15ab0db0102"
+    },
+    "D3-CCSA": {
+      "text": "Xác định thông tin xác thực nào có thể đã bị xâm phạm bằng cách phân tích lịch sử đăng nhập của người dùng trên một hệ thống cụ thể.",
+      "source_sha256": "c0eabd6aea234d312c333fe9be474a2fc83f6def3970cc2bff80b6af33ceb8f5"
+    },
+    "D3-CDP": {
+      "text": "Thay đổi mật khẩu mặc định có nghĩa là thay thế thông tin xác thực cài đặt gốc bằng mật khẩu mạnh, duy nhất trước khi thiết bị được triển khai, ngăn chặn truy cập trái phép.",
+      "source_sha256": "dd445bd02e6974070a36541c2ef9d047bb64c1a0e55507d4ec871a7166ade3ea"
+    },
+    "D3-CE": {
+      "text": "Kỹ thuật Loại bỏ thông tin xác thực sẽ vô hiệu hóa hoặc xóa thông tin xác thực bị xâm phạm khỏi mạng máy tính.",
+      "source_sha256": "6def25bd64629144478c119196e66f3e978721de4993781c16de426f7d5d50f4"
+    },
+    "D3-CERO": {
+      "text": "Xoay vòng chứng chỉ bao gồm việc thay thế chứng chỉ kỹ thuật số và khóa riêng của chúng để duy trì tính toàn vẹn và tin cậy của mật mã, giảm thiểu rủi ro xâm phạm chính và đảm bảo liên lạc an toàn liên tục.",
+      "source_sha256": "5a332a56f71c847e2acdabe6c2447dbed52750de4d9942addb743badd0ad7cf6"
+    },
+    "D3-CF": {
+      "text": "Kỹ thuật lọc nội dung hỗ trợ quá trình phân tích tệp đầu vào để tìm nội dung độc hại hoặc sai và xuất ra phiên bản đã được làm sạch.",
+      "source_sha256": "40cc9314f110a9a534d05476a097c811c8cae4acd7797817798c2953349f4890"
+    },
+    "D3-CFC": {
+      "text": "Chuyển đổi định dạng nội dung là chuyển đổi cơ học từ định dạng này sang định dạng khác có thể là chuẩn hóa hoặc làm phẳng cụ thể.",
+      "source_sha256": "2c33ada835a89b125647a7ee31cb2b465fa57d6662c00e435a754a7e16561506"
+    },
+    "D3-CFI": {
+      "text": "Thực thi chuyển giao luồng kiểm soát hợp pháp trong quá trình thực hiện quy trình ứng dụng.",
+      "source_sha256": "e3280c077336d7e7a01ecbd78c0c7e9c1edeadf534a110d552ff074055423ebb"
+    },
+    "D3-CH": {
+      "text": "Kỹ thuật tăng cường thông tin xác thực sửa đổi các thuộc tính hệ thống hoặc mạng để bảo vệ thông tin xác thực hệ thống hoặc mạng/miền.",
+      "source_sha256": "d7989b6819e797b02aa2ad5d53e167f9775197c134e3d00a118d2bf48d3b9aa2"
+    },
+    "D3-CHN": {
+      "text": "Một dịch vụ, hệ thống hoặc môi trường giả được kết nối với mạng doanh nghiệp và mô phỏng hoặc mô phỏng một số chức năng nhất định đối với mạng mà không để lộ toàn quyền truy cập vào hệ thống sản xuất.",
+      "source_sha256": "2d43756973c0c5a69baa7a4dc3761a93e2f61aec6b5d81a4546436eece2185f9"
+    },
+    "D3-CI": {
+      "text": "Kiểm kê cấu hình xác định và ghi lại cấu hình của phần mềm và phần cứng cũng như các thành phần của chúng trong toàn tổ chức.",
+      "source_sha256": "0bb90fb03c0f97879a0adf2ce18b252750b5e3db0a3034a11b14890d09de6ea7"
+    },
+    "D3-CIA": {
+      "text": "Phân tích Hình ảnh vùng chứa liên quan đến một bộ chính sách.",
+      "source_sha256": "77cf5488c15077346ca2fe3cb592b0891735ab71a8617e8a10da031610d24594"
+    },
+    "D3-CM": {
+      "text": "Sửa đổi nội dung không tuân thủ chính sách.",
+      "source_sha256": "3517cd9a67ed7309bd81c2ae2208cc2452dd4e9e3988a84956ab48406d7c981c"
+    },
+    "D3-CNE": {
+      "text": "Xóa các phần nội dung cụ thể, có khả năng độc hại",
+      "source_sha256": "e95f957ca236235bc6e73698d39128e91f9f37c3e12c0315cbde566bdc178966"
+    },
+    "D3-CNR": {
+      "text": "Xây dựng lại tệp theo thông số kỹ thuật để loại bỏ mọi thành phần hoặc đối tượng không được tham chiếu.",
+      "source_sha256": "9e9a90b82a0ac7a79c8f044cf20efbcb4c9984002bad95ff476f7f5b1c0dd7ad"
+    },
+    "D3-CNS": {
+      "text": "Sửa đổi thông tin nội dung số cụ thể bằng cách thay thế nó bằng thông tin khác.",
+      "source_sha256": "fdc9fb220f84533c69e7fa032b60ddc793ea3c9ce5f6944fb5d33de21e36a0e1"
+    },
+    "D3-CP": {
+      "text": "Duy trì chứng chỉ X.509 của máy chủ hoặc khóa chung của chúng và so sánh điều đó với danh tính được trình bày của máy chủ để giúp khách hàng tin tưởng hơn vào danh tính của máy chủ từ xa đối với các kết nối SSL.",
+      "source_sha256": "47f391ddfc5dc8c3a0206dbd1c6d88724804c9a5e0c6077800000392e6814f18"
+    },
+    "D3-CQ": {
+      "text": "Chuyển nội dung không tuân thủ chính sách đến khu vực cách ly.",
+      "source_sha256": "bd1900a46b658660405d820ad2f5f189b2d5f7d1dccca8533dd7a18bb7b3605d"
+    },
+    "D3-CR": {
+      "text": "Xóa vĩnh viễn một bộ thông tin xác thực để ngăn chúng được sử dụng để xác thực.",
+      "source_sha256": "5c428ebda57bf0b13c2ef3f627d00af47c47ede316008ee7c439b8d6f0cc0277"
+    },
+    "D3-CRO": {
+      "text": "Xoay vòng thông tin xác thực là một quy trình bảo mật trong đó thông tin xác thực, chẳng hạn như mật khẩu, khóa API hoặc chứng chỉ, thường xuyên được thay đổi hoặc thay thế để giảm thiểu rủi ro truy cập trái phép.",
+      "source_sha256": "cc94e2c60a6cc416f732fc4cea33f464b0e2a29fc4ba08484087d6a0746b3bdb"
+    },
+    "D3-CS": {
+      "text": "Việc loại bỏ một cách có hệ thống các thông tin xác thực được mã hóa cứng khỏi mã nguồn để ngăn chặn việc vô tình bị lộ và truy cập trái phép.",
+      "source_sha256": "d7f3899f627e00f1939ff5698a8bcc4b30c8c5d61f116f0664fb1c75bdaeb11a"
+    },
+    "D3-CSPP": {
+      "text": "So sánh nội dung yêu cầu và phản hồi giữa máy khách và máy chủ với hồ sơ thông thường để xác định các trường hợp bất thường.",
+      "source_sha256": "36263ad70384466c5b2933631aac4c3f08a15a9628bc136d7f4661e6d85452ca"
+    },
+    "D3-CTS": {
+      "text": "Hạn chế việc truyền thông tin xác thực cho một nhóm các bên tin cậy trong phạm vi.",
+      "source_sha256": "4300aa8d0ce16c85bd1f3f033058f30d5f086276a4541a3c0c126057e27e7906"
+    },
+    "D3-CV": {
+      "text": "Xác minh và xác thực nội dung tuân thủ chính sách",
+      "source_sha256": "4e8a8c3139c6240c5779504ac9e944f017e2e869b0d778d142a2bdd6518f48b2"
+    },
+    "D3-DA": {
+      "text": "Thực thi hoặc mở tệp trong môi trường \"hộp cát\" tổng hợp để xác định xem tệp đó có phải là chương trình độc hại hay tệp khai thác chương trình khác như trình đọc tài liệu.",
+      "source_sha256": "c323680829c32899d04417b8914b561295c78c1d4794b341ff2e97e0338fc2b2"
+    },
+    "D3-DAM": {
+      "text": "Giám sát sự tồn tại hoặc thay đổi đối với Tài khoản người dùng miền.",
+      "source_sha256": "4dd9d0e544887f4cbea2e5705a166d2a24b83ea0ffdc45c8a08ebd82b2a2894a"
+    },
+    "D3-DCE": {
+      "text": "Loại bỏ \"mã chết\" hoặc không thể truy cập được khỏi mã nguồn đã biên dịch.",
+      "source_sha256": "b4a02959263dd23b2dd5b6a4c49e6d293b91c0ca7aac471755f79399961b6d6c"
+    },
+    "D3-DE": {
+      "text": "Môi trường mồi nhử bao gồm các máy chủ và mạng nhằm mục đích đánh lừa kẻ tấn công.",
+      "source_sha256": "7b88110a38f9338567d1c9a686907d50cca34baf5848df300fda0ea71aba3f1a"
+    },
+    "D3-DEM": {
+      "text": "Ánh xạ trao đổi dữ liệu xác định và lập mô hình thiết kế dự định của tổ chức cho các luồng dữ liệu, định dạng và khối lượng giữa các hệ thống ở lớp ứng dụng.",
+      "source_sha256": "4c2d852dcdc9797bc5e67e44f10ac18919898a818c66ce707d10d01c0691d36e"
+    },
+    "D3-DENCR": {
+      "text": "Mã hóa phân vùng đĩa cứng để ngăn truy cập văn bản rõ ràng vào hệ thống tệp.",
+      "source_sha256": "7ae68086085fe2882db389656d7e32b226a3077310680d9f29fe4ffa67478147"
+    },
+    "D3-DF": {
+      "text": "Một tập tin được tạo ra nhằm mục đích đánh lừa đối thủ.",
+      "source_sha256": "0260e25fc74e5686351e418e4956a89ed82fbbe1f2c90a630af1f279a27e456d"
+    },
+    "D3-DI": {
+      "text": "Kiểm kê dữ liệu xác định và ghi lại các lược đồ, định dạng, khối lượng và vị trí của dữ liệu được lưu trữ và sử dụng trên kiến ​​trúc của tổ chức.",
+      "source_sha256": "984ef12714dffe1cfe14f4d4866c19db76d7db09531acb00e13baf3506afa879"
+    },
+    "D3-DKE": {
+      "text": "Xóa đĩa là quá trình xóa an toàn tất cả dữ liệu trên đĩa để đảm bảo rằng nó không thể được phục hồi bằng bất kỳ phương tiện nào.",
+      "source_sha256": "42490a4d0b8a12253e4dbb3a7dce62a9a5b00bed50c50aea7c47335a21a3cc09"
+    },
+    "D3-DKF": {
+      "text": "Định dạng đĩa là quá trình chuẩn bị thiết bị lưu trữ dữ liệu, chẳng hạn như ổ cứng, ổ cứng thể rắn hoặc ổ flash USB để sử dụng lần đầu.",
+      "source_sha256": "714c70f12af350b72982ce66d2245d3e3afdaa548e61abd816e9d6dab5395c63"
+    },
+    "D3-DKP": {
+      "text": "Phân vùng đĩa là quá trình chia đĩa thành nhiều phần riêng biệt, được gọi là phân vùng.",
+      "source_sha256": "16b8f1785a2957d797dc4d3e6a5b0ca5eb0f16d7ef6e58c7951a253dd81bf908"
+    },
+    "D3-DLIC": {
+      "text": "Đảm bảo tính toàn vẹn của trình điều khiển được tải trong quá trình khởi tạo hệ điều hành.",
+      "source_sha256": "b03a937c63bb83932deaba530a5a07fa3671ff7c3952ec8c6c74ee0ff676a2ac"
+    },
+    "D3-DLV": {
+      "text": "Xác thực trạng thái biến trong ngữ cảnh của ứng dụng miền.",
+      "source_sha256": "e8b0c44067aadf097871c31c3becaa5ea05eb18818c9055e67940c703bf67177"
+    },
+    "D3-DNL": {
+      "text": "Thực thi giao tiếp mạng một chiều bằng cách ngăn chặn giao tiếp hai chiều.",
+      "source_sha256": "6bed752ab82c6a0702614150cfec39a0b584f0919798466087272dbf6e5cdc48"
+    },
+    "D3-DNR": {
+      "text": "Triển khai tài nguyên mạng nhằm mục đích đánh lừa đối thủ.",
+      "source_sha256": "578e4296968c9faf757a6da371d1b4f8fc1f0da6a5a5c8bf228b14054ccb08eb"
+    },
+    "D3-DNRA": {
+      "text": "Phân tích danh tiếng của một tên miền.",
+      "source_sha256": "2088b5804639d2857deb7f7886c460ea2b4b2a7130de186eb30b299b7a9a22e1"
+    },
+    "D3-DNSAL": {
+      "text": "Chỉ cho phép các tên miền được phê duyệt và tên miền phụ của chúng được giải quyết.",
+      "source_sha256": "3b114903ea58337ca6dedb14a9c95f896f9a1cd130306de374c40112cc1fb5b5"
+    },
+    "D3-DNSCE": {
+      "text": "Xóa bộ nhớ đệm DNS để loại bỏ các địa chỉ IP hoặc bản ghi DNS khác được lưu trong bộ đệm.",
+      "source_sha256": "7706dffb3dddd00bae8c06d7a9fc01771a426064aa21acf2150028f48b11fa50"
+    },
+    "D3-DNSDL": {
+      "text": "Chặn lưu lượng truy cập mạng DNS dựa trên các tiêu chí như địa chỉ IP, tên miền hoặc loại truy vấn DNS.",
+      "source_sha256": "657f6b33a88fd1c05f8a41fa26776d576eae3136e2f6a236c99ba1173b3dd30d"
+    },
+    "D3-DNSTA": {
+      "text": "Phân tích siêu dữ liệu tên miền, bao gồm bản ghi tên và DNS, để xác định xem tên miền có khả năng phân giải thành máy chủ không mong muốn hay không.",
+      "source_sha256": "435ca87cb5d25f670f7fe1317ed0cec414cf66ec7f0c901827a6f72fad0d117f"
+    },
+    "D3-DO": {
+      "text": "Đối tượng mồi nhử được tạo ra và triển khai nhằm mục đích đánh lừa những kẻ tấn công.",
+      "source_sha256": "77c6dbddc441ed7e67495b84281eb8d62c839f50256fa87b1bea2f1c1cf8b0a3"
+    },
+    "D3-DP": {
+      "text": "Thiết lập danh tính giả trực tuyến để định hướng sai, đánh lừa hoặc tương tác với đối thủ.",
+      "source_sha256": "fdae75656fd41b7739ecd8a7b12a88fc066b479558c931cdafe389d97a799754"
+    },
+    "D3-DPLM": {
+      "text": "Ánh xạ liên kết vật lý trực tiếp tạo ra bản đồ liên kết vật lý bằng cách quan sát và ghi lại trực tiếp các liên kết mạng vật lý.",
+      "source_sha256": "240ac7d1be32a2fac8f1d7c327eb117683d7f2396c6c0c519eba45993ac61a44"
+    },
+    "D3-DPR": {
+      "text": "Phát hành các phương tiện thông tin đại chúng để đánh lừa đối thủ.",
+      "source_sha256": "96610ea75749f6b6da25eae416e6e76ed65f1b34632afc1b5bbafb9753a61b5b"
+    },
+    "D3-DQSA": {
+      "text": "Phân tích các truy vấn cơ sở dữ liệu để phát hiện [SQL injection](https://capec.mitre.org/data/definitions/66.html).",
+      "source_sha256": "3513ce38560dccef8c1dc0ba8ddd0262391bc8702e9e3ca634936ca13bab0c1f"
+    },
+    "D3-DRA": {
+      "text": "Giới hạn quyền truy cập vào một thiết bị máy tính không được yêu cầu thông qua hoặc từ mạng không do tổ chức kiểm soát.",
+      "source_sha256": "379cf3dee2e8fa4f2837b738c58484c60b188869a4f752b9928d68253776b637"
+    },
+    "D3-DRT": {
+      "text": "Quá trình thực hiện việc phá hủy cơ sở hạ tầng đăng ký tên miền của kẻ tấn công.",
+      "source_sha256": "b42ecf28a35c09b2534631d563211fca2e5a76ccedc128e9e17da9433b774f97"
+    },
+    "D3-DST": {
+      "text": "Mã thông báo xác thực được tạo nhằm mục đích đánh lừa đối thủ.",
+      "source_sha256": "ba845cedc7f52cfded869c30c338333c5b616d8962520f8904ba4aa7d271a208"
+    },
+    "D3-DTP": {
+      "text": "Hạn chế sự tin cậy giữa các miền bằng cách sửa đổi cấu hình miền.",
+      "source_sha256": "0e10c362d5dccc518d54899e03c6e423cd7a3d5558d4b53197356dfdb5ef4633"
+    },
+    "D3-DUC": {
+      "text": "Thông tin xác thực được tạo ra nhằm mục đích đánh lừa đối thủ.",
+      "source_sha256": "bffb9048b0f0d6a79d38dac7fa5b476010c49934da2019f6c12d7b90ea2b0105"
+    },
+    "D3-EAL": {
+      "text": "Sử dụng chữ ký số để xác thực tệp trước khi mở.",
+      "source_sha256": "68e95fc3adba92cf63bbe9f4e2cebce08ff93f2e73b27486f284fe9b0f5933c0"
+    },
+    "D3-EBWSAM": {
+      "text": "Kiểm soát truy cập máy chủ web dựa trên điểm cuối điều chỉnh quyền truy cập máy chủ web trực tiếp từ điểm cuối của người dùng bằng cách triển khai các cơ chế như chứng chỉ phía máy khách và phần mềm bảo mật điểm cuối để xác thực thiết bị và đảm bảo quyền truy cập tuân thủ.",
+      "source_sha256": "d942b1c809141400d23d77df41a27d3ad9c22a7d7e727e66562b872c8363f2c8"
+    },
+    "D3-EDL": {
+      "text": "Chặn việc thực thi các tệp trên máy chủ theo các quy tắc chính sách ứng dụng đã xác định.",
+      "source_sha256": "ccc76d7116f1b26a15749b2538ad4ad7dd441f1b6211796e54159735f6ef0e64"
+    },
+    "D3-EF": {
+      "text": "Lọc lưu lượng email đến dựa trên các tiêu chí cụ thể.",
+      "source_sha256": "231b7d75d987f2853d297d8e471039ff0bfdb8a3308c9d8a681f45395945f2ef"
+    },
+    "D3-EFA": {
+      "text": "Hướng dẫn mô phỏng trong một tệp để tìm kiếm các mẫu cụ thể.",
+      "source_sha256": "1dccc89ed889a38a7a9dea0674309998cf1043c33073d047eab06f7db78f5dda"
+    },
+    "D3-EHB": {
+      "text": "Giám sát trạng thái bảo mật của điểm cuối bằng cách gửi tin nhắn định kỳ về trạng thái tình trạng, trong đó việc không có phản hồi có thể cho thấy điểm cuối đã bị xâm phạm.",
+      "source_sha256": "5082c9cbf4127701fd131a733599bfed5dfdb002dd25b869d9236c02bf9e3fed"
+    },
+    "D3-EHPV": {
+      "text": "Xác thực rằng con trỏ xử lý ngoại lệ được tham chiếu là trình xử lý ngoại lệ hợp lệ.",
+      "source_sha256": "f63dbe4dbaeaaf7cafb343bc26cf93f8180003e1a6641260e4328763a037b03c"
+    },
+    "D3-EI": {
+      "text": "Kỹ thuật Cách ly thực thi ngăn chặn các tiến trình ứng dụng truy cập vào các tài nguyên hệ thống không cần thiết, chẳng hạn như bộ nhớ, thiết bị hoặc tệp.",
+      "source_sha256": "e8497e7f97f8f0d05d5633a35a4dc5428fc2e7e170855bf5220bde1a61624db4"
+    },
+    "D3-ELM": {
+      "text": "Giám sát trạng thái khóa điện tử và phần cứng cửa cũng như các sự kiện truy cập (ví dụ: khóa/mở khóa, cấp/từ chối quyền truy cập, cưỡng bức/giữ cửa, giả mạo) để phát hiện và phản hồi khi có sự xâm nhập trái phép.",
+      "source_sha256": "5227ca02918ff42b7f9e53553317022f37da1cffeb06b8d3a342903309c6e70e"
+    },
+    "D3-EMH": {
+      "text": "Việc áp dụng các biện pháp thiết kế ở cấp độ vật lý và vật liệu cho các hệ thống, bộ phận hoặc cơ sở điện tử để giảm khả năng bị hư hỏng hoặc gián đoạn do các mối đe dọa điện từ.",
+      "source_sha256": "de2b7ffbe5733ffb9abe20b93cdbb6bb0bb9cd13c1d9401e01c4c46106126513"
+    },
+    "D3-EPL": {
+      "text": "Sử dụng thiết bị khóa cơ học để cố định các phần có thể di chuyển được của rào cản vật lý (ví dụ: cửa, cổng, ngăn kéo) ở vị trí an toàn.",
+      "source_sha256": "17cdc98a2d24ac04ea2effe4aa779029e1a579123510c1e8c2fe85301857aa43"
+    },
+    "D3-ER": {
+      "text": "Kỹ thuật xóa email sẽ xóa các tệp email khỏi bộ nhớ hệ thống.",
+      "source_sha256": "c6a5c6b1b7b14b3b0ec7a31e4ef68bc93a4370c3714319c69ee451a161edc456"
+    },
+    "D3-ET": {
+      "text": "Đóng gói được mã hóa lưu lượng mạng có thể định tuyến.",
+      "source_sha256": "30489fdd104403680033557d956438e11ba0d22dacdcd39450e90c6d268e7f5b"
+    },
+    "D3-FA": {
+      "text": "Phân tích tệp là một quá trình phân tích để xác định trạng thái của tệp. Ví dụ: virus, trojan, lành tính, độc hại, đáng tin cậy, trái phép, nhạy cảm, v.v.",
+      "source_sha256": "31334e72352f0d45d144d724ae077fc544bd5c5c5d80df49036a83c2518aa5a9"
+    },
+    "D3-FAPA": {
+      "text": "Phân tích các tệp được truy cập bởi một quy trình để xác định hoạt động trái phép.",
+      "source_sha256": "48bcd96abb57f8101afe21235555c5ccfb0c3cb6a6f1f7417b6608c66b599606"
+    },
+    "D3-FBA": {
+      "text": "Phân tích hành vi của mã nhúng trong chương trình cơ sở và tìm kiếm hành vi bất thường cũng như hoạt động đáng ngờ.",
+      "source_sha256": "5e8536fb04826287126d47bdd4f486753d325eb1000ea0a9a85c5cacf5c54479"
+    },
+    "D3-FC": {
+      "text": "Xác định và trích xuất các tập tin từ các giao thức ứng dụng mạng thông qua việc sử dụng phần mềm tập hợp lại luồng mạng.",
+      "source_sha256": "38c499507456704f4c866c87910344500f34db6b9d275b6bee9f7a5f5d6b2cf4"
+    },
+    "D3-FCA": {
+      "text": "Phân tích các thuộc tính của tệp tạo lệnh gọi hệ thống.",
+      "source_sha256": "4124b682a54327e4b377ac783957a1146b5ba22eef7cae04f2c1bdb602d8f7f0"
+    },
+    "D3-FCDC": {
+      "text": "Kiểm tra xem các phần dữ liệu được nén hoặc mã hóa có thể được giải nén hoặc giải mã thành công hay không. Có thể tiếp tục phân tích sâu hơn với kiến ​​thức ngữ nghĩa",
+      "source_sha256": "b66702e39ddbd7ba4906596f93bdef8b6c0219d1c2e94468ce91f66bc1a867c5"
+    },
+    "D3-FCOA": {
+      "text": "Sử dụng thuật toán khớp mẫu để phân tích tĩnh nội dung của tệp.",
+      "source_sha256": "c2f227c9aaebdbdcf1be0df1dc116ea60cb7810059ad3fd6e9683ffe70b56f2b"
+    },
+    "D3-FCR": {
+      "text": "Sử dụng ngôn ngữ quy tắc khớp mẫu để phân tích nội dung của tệp.",
+      "source_sha256": "5ce38475b859c6a7920a233eae49b99526f06de2304a0d774f6d336e00da5545"
+    },
+    "D3-FE": {
+      "text": "Mã hóa một tập tin bằng khóa mật mã.",
+      "source_sha256": "fa84953feda6acb824269bdd63742f7d98f47ebb6a10e645d269f602f55fe687"
+    },
+    "D3-FEMC": {
+      "text": "Mã giám sát được đưa vào phần sụn để giám sát tính toàn vẹn của phần sụn và dữ liệu phần sụn.",
+      "source_sha256": "fe4797a671de4d9f38d50dd79ec303df94762b945e11f2c5a11ec72f059fce07"
+    },
+    "D3-FEV": {
+      "text": "Kỹ thuật loại bỏ tệp sẽ xóa tệp khỏi bộ nhớ hệ thống.",
+      "source_sha256": "6426c56f5498a6d0d52c25d0ef1fe5243b612ec9c8bebb167253f233bbc53e38"
+    },
+    "D3-FFV": {
+      "text": "Xác minh rằng tệp tuân thủ các thông số định dạng mong đợi của nó",
+      "source_sha256": "1244d6ab925c8b2d79f66f14aa3e3c67ad9654d19cbca8192c2fcee7ab55637e"
+    },
+    "D3-FH": {
+      "text": "Sử dụng so sánh băm tệp để phát hiện phần mềm độc hại đã biết.",
+      "source_sha256": "fca1a97b00fc7ed2bfe3556ea1d143b2463ee74e9f520651cd4602dc1ca6b6f1"
+    },
+    "D3-FHRA": {
+      "text": "Phân tích danh tiếng của hàm băm tập tin.",
+      "source_sha256": "56fb95259d84a4aaaf4391dfbaf84b28d3924e8c8199aba4f3693e8595eec11d"
+    },
+    "D3-FIM": {
+      "text": "Phát hiện bất kỳ thay đổi đáng ngờ nào đối với các tệp trong hệ thống máy tính.",
+      "source_sha256": "41bef242e01c02e6848be413c726790f405a4e7de23da1da967aa7a303dbd95a"
+    },
+    "D3-FISV": {
+      "text": "Quá trình kiểm tra các giá trị tĩnh cụ thể trong một tệp, chẳng hạn như chữ ký tệp hoặc số ma thuật, để đảm bảo chúng khớp với các giá trị mong đợi được xác định bởi đặc tả định dạng tệp.",
+      "source_sha256": "54c4587769e0599df3bd5b8f337a76475c3272b9d0aff3eb5e35d8c1cb80e012"
+    },
+    "D3-FMBV": {
+      "text": "Sử dụng số ma thuật để xác minh tệp",
+      "source_sha256": "5d4b28adef6b1390c24c4efde40f7f1ae89776cca9c09fc4a721ce2bff469dbf"
+    },
+    "D3-FMCV": {
+      "text": "Quá trình xác thực tính nhất quán giữa siêu dữ liệu của tệp và nội dung thực tế của tệp, đảm bảo rằng các phần tử như độ dài, con trỏ và tổng kiểm tra được khai báo mô tả chính xác nội dung của tệp.",
+      "source_sha256": "32610ec4f62e377e86640ae48c35d04bfd9cbe60cad4948beae48e49dc54342c"
+    },
+    "D3-FMVV": {
+      "text": "Quá trình kiểm tra các giá trị tĩnh cụ thể trong một tệp, chẳng hạn như chữ ký tệp hoặc số ma thuật, để đảm bảo chúng khớp với các giá trị mong đợi được xác định bởi đặc tả định dạng tệp.",
+      "source_sha256": "54c4587769e0599df3bd5b8f337a76475c3272b9d0aff3eb5e35d8c1cb80e012"
+    },
+    "D3-FRDDL": {
+      "text": "Chặn tra cứu dựa trên giá trị tên miền của truy vấn.",
+      "source_sha256": "27a01cb5983cf020eb3de9bafe94c4c41a1727326cb9f85b5d53ad4328c0bb5c"
+    },
+    "D3-FRIDL": {
+      "text": "Chặn giá trị địa chỉ IP của câu trả lời tra cứu DNS.",
+      "source_sha256": "377174f25b270995c0882e043eebfae667476ecf992cf676299f69164254377e"
+    },
+    "D3-FV": {
+      "text": "Xác minh tính toàn vẹn của phần mềm bằng mật mã.",
+      "source_sha256": "df02f3d947277b0aa9fce72d94f44628dd6fc0f58c1364c0468ef32a71588dfe"
+    },
+    "D3-HBPI": {
+      "text": "Ngăn chặn một quá trình ghi vào không gian bộ nhớ của một quá trình khác thông qua việc triển khai trình quản lý địa chỉ dựa trên phần cứng.",
+      "source_sha256": "90bb66f9b8367bbe112676723dc40877193f803f69a5495ebd9163f649ac1385"
+    },
+    "D3-HBWP": {
+      "text": "Các phương pháp vật lý để ngăn chặn dữ liệu được ghi vào bộ lưu trữ máy tính.",
+      "source_sha256": "f11a547105892a5bc0d30b01a2d7d0ae120f1ffbdee292fe0f45465f6c7b69b3"
+    },
+    "D3-HCI": {
+      "text": "Kiểm kê thành phần phần cứng xác định và ghi lại các hạng mục phần cứng trong kiến ​​trúc của tổ chức.",
+      "source_sha256": "5facd6b073063c76b9f70b260923b6f2ed6ed14af29c9ccd6f5c47356dd700c0"
+    },
+    "D3-HD": {
+      "text": "So sánh các chuỗi bằng nhiều kỹ thuật khác nhau để xác định xem chuỗi lừa đảo hay độc hại có được hiển thị cho người dùng hay không.",
+      "source_sha256": "bdd3bcbaca186b36841899e63a48ae7659c977bd88d5b27e4154ca4d0ec3edab"
+    },
+    "D3-HDDL": {
+      "text": "Chặn việc phân giải bất kỳ tên miền phụ nào của một tên miền được chỉ định.",
+      "source_sha256": "7533987e437560164a507961626fc21f081193504d916f23a1cb18c9e3be0855"
+    },
+    "D3-HDL": {
+      "text": "Chặn các truy vấn DNS giống với tên miền hợp pháp.",
+      "source_sha256": "e9596aa7853f1eb84fedd39764b4ef13691fa3b478626097f07585695487f767"
+    },
+    "D3-HR": {
+      "text": "Bắt đầu trình tự khởi động lại của máy chủ để chấm dứt tất cả các tiến trình đang chạy.",
+      "source_sha256": "91c1e2b76a5f3cccbbbc3422f0cf07a6cc413e681c6751369e66e5ad24350d22"
+    },
+    "D3-HS": {
+      "text": "Bắt đầu trình tự tắt máy chủ để chấm dứt tất cả các tiến trình đang chạy.",
+      "source_sha256": "501a7bcd75d56b86f5f33baffbdba7db7aabb8040a16411cefbf3d5c30d9fec6"
+    },
+    "D3-IAA": {
+      "text": "Lấy các mã định danh độc hại đã biết và xác định xem chúng có hiện diện trong hệ thống hay không.",
+      "source_sha256": "953815f1613ed5e669f7a948e10b520ae4d1d98bc92f4a1394584e94d0e35b72"
+    },
+    "D3-IBCA": {
+      "text": "Phân tích bản ghi cuộc gọi chi nhánh cụ thể của nhà cung cấp để phát hiện các cuộc tấn công kiểu ROP.",
+      "source_sha256": "af49333f270d560a8622f61afaee865368aa0d04339466a577a0425c018229b0"
+    },
+    "D3-ID": {
+      "text": "Phân tích các định danh như địa chỉ IP, tên miền hoặc URL.",
+      "source_sha256": "b2d5f5107ee0e85166ccb7a2eca92db636bb478ed48687bb1585d89cc508867d"
+    },
+    "D3-IDA": {
+      "text": "Cơ chế cấp hệ điều hành để ngăn chặn việc khai thác lạm dụng thiết bị đầu vào.",
+      "source_sha256": "6de30bc3be7ded6e06cc71e5a7b8aa9a202939b42041e682f52395e9f073b040"
+    },
+    "D3-IHN": {
+      "text": "Việc thực hành đặt mồi nhử trong môi trường sản xuất để lôi kéo sự tương tác từ những kẻ tấn công.",
+      "source_sha256": "45ff6c081050063871274b9cbb42866c8987d61e0a3cf7b1c2aea5d3a8f11dfb"
+    },
+    "D3-IOPR": {
+      "text": "Giới hạn quyền truy cập vào các cổng đầu vào/đầu ra (IO) của máy tính để hạn chế các thiết bị trái phép.",
+      "source_sha256": "dadb0cc7acca2160345da347f8e148367a2b5b1c65c1074580991bc2fdc6ae73"
+    },
+    "D3-IPCTA": {
+      "text": "Phân tích các giao thức giao tiếp giữa các quá trình (IPC) tiêu chuẩn để phát hiện những sai lệch so với hoạt động giao thức thông thường.",
+      "source_sha256": "6ae6d4a2847e2d3651b2ae431ae022d5ecc903fcc4ada90a6092b4afae62480d"
+    },
+    "D3-IPRA": {
+      "text": "Phân tích danh tiếng của một địa chỉ IP.",
+      "source_sha256": "55ab8a1f785115d646637726e4731951ab8132420a7a23c03d95c7e68805dbd0"
+    },
+    "D3-IRA": {
+      "text": "Phân tích danh tiếng của một định danh.",
+      "source_sha256": "9198a8603c155281fbcd233408c327e33b040580fc523f25015778d3931e6d54"
+    },
+    "D3-IRV": {
+      "text": "Đảm bảo rằng một số nguyên nằm trong phạm vi hợp lệ.",
+      "source_sha256": "bcdfb4f30a4e1b632832abc995db5cf7910e8224797b9b7cfe171144d76fac4b"
+    },
+    "D3-ISVA": {
+      "text": "Phân tích phiên mạng gửi đến hoặc khối lượng nỗ lực kết nối.",
+      "source_sha256": "796224b25772cf43625523388fce2d7ba38a9756799f3af3f81f95b705371725"
+    },
+    "D3-ITF": {
+      "text": "Hạn chế lưu lượng truy cập mạng bắt nguồn từ các mạng không đáng tin cậy hướng tới một máy chủ hoặc vùng đất riêng.",
+      "source_sha256": "fb8fb60d42db01423fbfb25156223bef99c8a846252d8535f8a6300132816542"
+    },
+    "D3-JFAPA": {
+      "text": "Phát hiện sự bất thường trong kiểu truy cập của người dùng bằng cách so sánh hoạt động truy cập của người dùng với hồ sơ hành vi phân loại người dùng theo vai trò như chức danh công việc, chức năng, bộ phận.",
+      "source_sha256": "498903a5f06ff52dc77087de331889d5f45f26cac06a3fe55dc67933ebfac8ef"
+    },
+    "D3-KBPI": {
+      "text": "Sử dụng các khả năng cấp hạt nhân để cô lập các tiến trình.",
+      "source_sha256": "53ea3673530ee92ead09e497b7e4655a229f326a9b6cde4885c5bedb7623452a"
+    },
+    "D3-LAM": {
+      "text": "Phân tích tài khoản người dùng cục bộ để phát hiện hoạt động trái phép.",
+      "source_sha256": "979abcae7b3ca51b2723a6ca69bd97eb5b9d8bf18575d82492baf6a00dcd976b"
+    },
+    "D3-LAMED": {
+      "text": "Kiểm soát truy cập mạng LAN bao gồm việc áp dụng các chính sách kiểm soát truy cập nghiêm ngặt, xác minh hệ thống các thiết bị và cơ chế xác thực để quản lý kết nối với Mạng cục bộ.",
+      "source_sha256": "20f41ae6ce92db3e8f33c33600229645042074d8926f6c5f028700abf0e4a1a9"
+    },
+    "D3-LFAM": {
+      "text": "Kiểm soát truy cập tệp cục bộ là quá trình hệ điều hành cấp hoặc từ chối yêu cầu truy cập cụ thể vào tệp cục bộ.",
+      "source_sha256": "47e0d640fec60f479a9140bd65edfa53ed382e8381c3085ccb65563f7001ea2b"
+    },
+    "D3-LFP": {
+      "text": "Quyền của tệp cục bộ là quy trình có hệ thống nhằm xác định, triển khai và quản lý các chính sách kiểm soát truy cập quy định quyền của người dùng để truy cập tệp trên hệ thống cục bộ thông qua cấu hình chức năng của hệ điều hành.",
+      "source_sha256": "1ac45914498dcf7bd56a81d97bc70ac6bd258e3ac6ee74f43c446feb584c7326"
+    },
+    "D3-LLM": {
+      "text": "Ánh xạ liên kết logic tạo ra một mô hình kết nối giữa các nút hiện có hoặc trước đó bằng cách sử dụng dữ liệu hoặc siêu dữ liệu của lớp mạng.",
+      "source_sha256": "e8ce0ab3cbc905bc3a179d03d4e5f9f2ba1c1f5952f5dd9306c3900eac0b6a48"
+    },
+    "D3-MA": {
+      "text": "Phân tích nội dung email hoặc tin nhắn tức thời để phát hiện hoạt động trái phép.",
+      "source_sha256": "d57c4a82a51548292c49bfd31bf85678266f8e14272b10075069d6c8f843e848"
+    },
+    "D3-MAN": {
+      "text": "Xác thực người gửi tin nhắn và đảm bảo tính toàn vẹn của tin nhắn.",
+      "source_sha256": "e5aebd8d0d60790949b32dbab2add7f9db52b3d69740c101036fead0705ad04b"
+    },
+    "D3-MBSV": {
+      "text": "Đảm bảo rằng con trỏ tham chiếu chính xác phần đầu của khối bộ nhớ được chỉ định.",
+      "source_sha256": "d2d28163fc5eb6bbafc73232e67d810fa6469cf626785350f39d51c424e64a65"
+    },
+    "D3-MBT": {
+      "text": "Phân tích ngăn xếp cuộc gọi để tìm các địa chỉ trả về trỏ đến các vị trí bộ nhớ không mong muốn.",
+      "source_sha256": "5bbb7d8fb01ddb6939af4cc85fe1daab855d717f8ac9c5f0bfb82cf4bb130bc8"
+    },
+    "D3-MENCR": {
+      "text": "Mã hóa nội dung thư bằng khóa mật mã.",
+      "source_sha256": "448e40612f8c286ea6df0d290c4d6bc2544add17988fe19b92954f90b402f41d"
+    },
+    "D3-MFA": {
+      "text": "Yêu cầu bằng chứng về hai hoặc nhiều bằng chứng để xác thực người dùng.",
+      "source_sha256": "b75706e8faad89f2a60c53e0e57680ecb68984100c37d49d02627d049cbb226c"
+    },
+    "D3-MH": {
+      "text": "Việc áp dụng các biện pháp kiểm soát bảo mật đối với hoạt động liên lạc giữa người dùng với người dùng và hệ thống với hệ thống để tin nhắn được giữ bí mật, không bị thay đổi và có thể xác minh được đồng thời chống lại việc chèn, phát lại và giả mạo.",
+      "source_sha256": "8d77018ab90a680262254b04ba5dcbc18df954e1c15d4c8b5f9362000f0218ac"
+    },
+    "D3-MSM": {
+      "text": "Giám sát các sự kiện từ máy dò chuyển động (ví dụ: IR thụ động, lò vi sóng, công nghệ kép) để phát hiện sự hiện diện hoặc chuyển động trong khu vực được bảo vệ.",
+      "source_sha256": "dd3385df26343af948723a872d438c05fcbad43e3bb4d803177d5f9c015d15fe"
+    },
+    "D3-NAM": {
+      "text": "Kiểm soát truy cập mạng là phương pháp kiểm soát để cấp quyền truy cập vào hệ thống bởi người dùng (hoặc một quá trình thay mặt người dùng) giao tiếp qua mạng, bao gồm mạng cục bộ, mạng diện rộng và Internet.",
+      "source_sha256": "8a721fdd9c9491503aec6ffeba4104d4d64ba41cc53a51bf26152b4ffba7c0f5"
+    },
+    "D3-NI": {
+      "text": "Các kỹ thuật Cách ly Mạng ngăn chặn các máy chủ mạng truy cập vào các tài nguyên mạng hệ thống không cần thiết.",
+      "source_sha256": "d5ba2d05dbe10c71915ac5ae8c0170d7fcecad00e0d0581729bf1f5935411827"
+    },
+    "D3-NM": {
+      "text": "Ánh xạ mạng bao gồm các kỹ thuật để xác định và mô hình hóa lớp vật lý, lớp mạng và các lớp trao đổi dữ liệu của mạng của tổ chức cũng như vị trí thực tế của chúng, đồng thời xác định các đường dẫn được phép đi qua mạng đó.",
+      "source_sha256": "bd5763755bea78712a3988a6b9d7372394ed10084e115df9626d923bcce41857"
+    },
+    "D3-NNI": {
+      "text": "Kiểm kê nút mạng xác định và ghi lại tất cả các nút mạng (máy chủ, bộ định tuyến, bộ chuyển mạch, tường lửa, v.v.) trong kiến ​​trúc của tổ chức.",
+      "source_sha256": "53fd2ad6a55fc04729920fea1b65e8873ad2d40df22e884f939cad33500813c3"
+    },
+    "D3-NPC": {
+      "text": "Kiểm tra xem con trỏ có phải là NULL hay không",
+      "source_sha256": "4f23ce5e3be909696f220b6db6341312fc400fe2f765f9ff73f5fa4c3cdbf8d0"
+    },
+    "D3-NRAM": {
+      "text": "Kiểm soát quyền truy cập vào hệ thống và dịch vụ của tổ chức bởi người dùng hoặc quy trình qua mạng.",
+      "source_sha256": "068c21abc5aef675342d4e139be892a01741e8f94193fc723d4a5de755f7cff4"
+    },
+    "D3-NTA": {
+      "text": "Phân tích lưu lượng truy cập mạng máy tính bị chặn hoặc tóm tắt để phát hiện hoạt động trái phép.",
+      "source_sha256": "5923eab80e12f45612d3de82ef6859fb5aa521dadbb9a015f3146c93d5030c40"
+    },
+    "D3-NTCD": {
+      "text": "Xác định các nhóm thiết bị mạng thường giao tiếp với nhau và phát hiện giao tiếp giữa các nhóm có sai lệch đáng kể so với thông thường.",
+      "source_sha256": "51a95a6676054c26a74c71fa58bda44ae252d3938fde63a017649a33975780e7"
+    },
+    "D3-NTF": {
+      "text": "Hạn chế lưu lượng mạng bắt nguồn từ bất kỳ vị trí nào.",
+      "source_sha256": "2414784e2a7c643ae7fcfbc44618614d7107fad3b84ada477bef9e7d84fbd12e"
+    },
+    "D3-NTPM": {
+      "text": "Ánh xạ chính sách lưu lượng mạng xác định và mô hình hóa các đường dẫn dữ liệu được phép ở cấp độ mạng, truyền tải và/hoặc ứng dụng.",
+      "source_sha256": "8bf236a425a369062204cf1ad9717877453179dbbb1c08084fa2da7de7d1cc12"
+    },
+    "D3-NTSA": {
+      "text": "Phân tích lưu lượng mạng và so sánh nó với các chữ ký đã biết",
+      "source_sha256": "975d99442fa6fe04cd6d344b144f9fd701993534a335847539c47651aa6685fd"
+    },
+    "D3-NVA": {
+      "text": "Đánh giá lỗ hổng mạng liên quan đến tất cả các lỗ hổng của các thành phần mạng trong bối cảnh cấu hình và sự phụ thuộc lẫn nhau của chúng và cũng có thể bao gồm việc đánh giá rủi ro phát sinh từ toàn bộ thiết kế của mạng chứ không chỉ tổng hợp các lỗ hổng nút mạng hoặc phân đoạn mạng riêng lẻ.",
+      "source_sha256": "114a3086acfdc984542585b7eb8d7fd2a48d46766ae6976ba1a1877a0db52377"
+    },
+    "D3-OAM": {
+      "text": "Sơ đồ hoạt động vận hành xác định các hoạt động của tổ chức và các tổ chức con, nhóm, vai trò và cá nhân của tổ chức thực hiện các hoạt động đó, sau đó thiết lập sự phụ thuộc của các hoạt động vào hệ thống và những người thực hiện các hoạt động đó.",
+      "source_sha256": "24bdd0c7d73977b76084158be0e4d5bbee8bff06a187050442196adb1c82931b"
+    },
+    "D3-ODM": {
+      "text": "Ánh xạ phụ thuộc hoạt động xác định và mô hình hóa sự phụ thuộc của các hoạt động của tổ chức với nhau và với những người thực hiện của tổ chức (con người, hệ thống và dịch vụ.) Điều này có thể bao gồm việc lập mô hình các hoạt động cấp cao hơn và cấp thấp hơn của một tổ chức hình thành nên hệ thống phân cấp hoặc phân lớp của các phụ thuộc trong hoạt động của tổ chức.",
+      "source_sha256": "c4b35f62ed4b784f57f7a119970720da640f9f2a782c79ec3b0d07d76afa9fee"
+    },
+    "D3-OE": {
+      "text": "Chấm dứt hoặc xóa một đối tượng khỏi máy chủ. Đây là loại rộng nhất để trục xuất đối tượng.",
+      "source_sha256": "8a4508a36d743cb5b549683534ecb86104067362868024d72d4f5e8cbb0c55d9"
+    },
+    "D3-OLV": {
+      "text": "Xác thực trạng thái biến trong bối cảnh logic điều khiển của ứng dụng vận hành.",
+      "source_sha256": "d9c4d69f768f8416017dcce77d0140f7813eee7a64a84de95cdead300de3b580"
+    },
+    "D3-OM": {
+      "text": "Sơ đồ tổ chức xác định và mô hình hóa con người, vai trò và các nhóm trong tổ chức cũng như mối quan hệ giữa họ.",
+      "source_sha256": "1f50fdaaaf5088bdf2a032d49f22db92693c90e5c9f7b4e61e3b7268724f059f"
+    },
+    "D3-OMM": {
+      "text": "Phát hiện các chế độ hoạt động như Chương trình, Chạy, Từ xa hoặc Dừng.",
+      "source_sha256": "684112d29353a3d25a7e1f39951cf39a79f562cfd704a773986f488929067601"
+    },
+    "D3-OPM": {
+      "text": "Giám sát các thông số vật lý và hành động của người vận hành liên quan đến môi trường vận hành.",
+      "source_sha256": "ced9b2f2d7065b125a2a6737835312a0777f5a67a4c7e81595178a05e4808b62"
+    },
+    "D3-OPR": {
+      "text": "Hạn chế các thay đổi trái phép đối với chế độ vận hành sẽ ngăn thiết bị chuyển sang trạng thái không phù hợp hoặc dễ bị tổn thương trong quá trình sử dụng bình thường.",
+      "source_sha256": "e1f9c4d8c5d72e2442aa992036b535268c247cab3101dd5c56e4d7685bd5d8b3"
+    },
+    "D3-ORA": {
+      "text": "Đánh giá rủi ro hoạt động xác định và mô hình hóa các điểm yếu và rủi ro đối với các hoạt động của tổ chức nói riêng và tổng thể.",
+      "source_sha256": "d10de417608d52b3b2b333566cd02fa9061a4446c1627056faa70d897f78cc14"
+    },
+    "D3-OSM": {
+      "text": "Phần mềm hệ điều hành, vì mục đích của D3FEND, bao gồm hạt nhân và các chức năng quản lý quy trình của nó, trình điều khiển phần cứng, khởi tạo hoặc logic khởi động. Nó cũng bao gồm các daemon hệ thống quan trọng khác và cấu hình của chúng. Việc giám sát hoặc phân tích các thành phần này để phát hiện hoạt động trái phép cấu thành **Giám sát hệ điều hành**.",
+      "source_sha256": "a02d73709ae22436650e53931e07c59cbaef34ce4f1392861ab63967cbd3af7e"
+    },
+    "D3-OTF": {
+      "text": "Hạn chế lưu lượng truy cập mạng bắt nguồn từ một máy chủ hoặc vùng riêng tư hướng tới các mạng không đáng tin cậy.",
+      "source_sha256": "a820b8f2c5885b43b4cbf45ee410931e92d5f203cf1e461da5b67ca50f171078"
+    },
+    "D3-OTP": {
+      "text": "Mật khẩu một lần chỉ có giá trị cho một lần xác thực người dùng.",
+      "source_sha256": "429eec6c34136a00a989b197ae75793e26bdf3c96974617f2f02deb4ea517a63"
+    },
+    "D3-OVAR": {
+      "text": "Chỉ định các điều khiển truy cập đọc/ghi trên các thanh ghi hoặc thẻ dữ liệu được chỉ định để ngăn chặn việc ghi trái phép.",
+      "source_sha256": "7e0eb869e3a69037d4f4e8275ef1c7fa575867db4561e677397a06a488f1ba6d"
+    },
+    "D3-PA": {
+      "text": "Phân tích quy trình bao gồm việc quan sát một quy trình ứng dụng đang chạy và phân tích nó để theo dõi các hành vi hoặc điều kiện nhất định có thể chỉ ra hoạt động của đối thủ. Việc phân tích có thể diễn ra bên trong quy trình hoặc thông qua ứng dụng giám sát của bên thứ ba. Các ví dụ bao gồm hệ thống giám sát và các cuộc gọi đặc quyền, chuỗi khởi tạo quy trình giám sát và phân bổ ranh giới bộ nhớ.",
+      "source_sha256": "8b1b21204c41e913b8d7b589ab8a1fcdea1641b01095f0109375c68bf522f9d0"
+    },
+    "D3-PAM": {
+      "text": "Kiểm soát truy cập vật lý là quá trình chấp nhận hoặc từ chối các yêu cầu cụ thể để vào các cơ sở vật chất cụ thể (ví dụ: các tòa nhà Liên bang, cơ sở quân sự, lối vào qua biên giới.)",
+      "source_sha256": "80ec285d5b931f4ca6481a9d488c30092733886ecffe8d2d416d73b9395d0724"
+    },
+    "D3-PAN": {
+      "text": "So sánh hàm băm mật mã hoặc đạo hàm của giá trị con trỏ với giá trị mong đợi.",
+      "source_sha256": "d48365a7daa8631931167fa2f76bd0fd451a9a42be179e4fccd8557cabb59b52"
+    },
+    "D3-PBWSAM": {
+      "text": "Kiểm soát truy cập máy chủ web dựa trên proxy tập trung vào quy định truy cập máy chủ web thông qua các máy chủ proxy trung gian.",
+      "source_sha256": "0a30a79718b5453aeb6ddcd8173af9c9c1e1ba1cd6606e9eeb9f559f844c2be6"
+    },
+    "D3-PCA": {
+      "text": "Thu thập chứng chỉ máy chủ từ lưu lượng truy cập mạng hoặc các nguồn thụ động khác như nhật ký minh bạch của chứng chỉ và phân tích chúng để tìm hoạt động trái phép.",
+      "source_sha256": "426e5bba3084c9791553bc8220b001100cfedc21a0e81570b7da052777755d2a"
+    },
+    "D3-PCSV": {
+      "text": "So sánh các đoạn bộ nhớ \"văn bản\" hoặc \"mã\" với nguồn sự thật.",
+      "source_sha256": "cc84894bbd51b40f7824b4dcc817693d0e912f70e99e6e4b4a9ffc8f52816909"
+    },
+    "D3-PE": {
+      "text": "Kỹ thuật loại bỏ quy trình chấm dứt hoặc loại bỏ quy trình đang chạy.",
+      "source_sha256": "09233a6ef6c98c60deeb1a7076ab8658e296262ed3f9ce818cbc7cd33fade423"
+    },
+    "D3-PEH": {
+      "text": "Những thay đổi vật lý đối với vỏ máy tính làm giảm khả năng tác nhân hoặc môi trường ảnh hưởng đến hệ thống máy tính chứa trong đó.",
+      "source_sha256": "13af4b47a1e6b2f772602c230d824d7be2e19cc16896b8b838b4d12baf04238a"
+    },
+    "D3-PFV": {
+      "text": "Xác minh tính toàn vẹn của firmware thiết bị ngoại vi bằng phương pháp mật mã.",
+      "source_sha256": "a5a40fae7e1d1036a7046297b2a66e546c4ea1b16ccc539f83c2dd4265d3f153"
+    },
+    "D3-PH": {
+      "text": "Tăng cường các thành phần của Nền tảng với mục đích làm cho chúng khó khai thác hơn.\n\nNền tảng bao gồm các thành phần như:\n* Hệ thống con BIOS UEFI\n* Các thiết bị bảo mật phần cứng như Mô-đun nền tảng đáng tin cậy\n* Logic hoặc mã quá trình khởi động\n* Thành phần phần mềm hạt nhân",
+      "source_sha256": "70e15eb280f550bebe2958ad8dcc1fe95650d23fe70bc437b043130755b9ec16"
+    },
+    "D3-PHAM": {
+      "text": "Giám sát quyền truy cập vật lý của một môi trường cụ thể thông qua việc phát hiện, ghi lại, xem xét và ghi lại ai/cái gì xâm nhập và tồn tại các khu vực.",
+      "source_sha256": "957b473c16358837ef340634326e428a9d3f5728d6e05f3919c8ab29881c52c3"
+    },
+    "D3-PHDURA": {
+      "text": "Phát hiện bất thường có thể cho thấy hoạt động độc hại bằng cách so sánh lượng dữ liệu tải xuống và tải lên của một thiết bị.",
+      "source_sha256": "351c41fdbd4f365f6158be50a3a2687fb3c5188d34bdb34568a06ae1f9461dd8"
+    },
+    "D3-PLA": {
+      "text": "Xác định các quy trình đáng ngờ đang thực thi trên thiết bị điểm cuối bằng cách kiểm tra tổ tiên và anh chị em của một quy trình cũng như siêu dữ liệu liên quan của từng nút trên cây, chẳng hạn như quá trình thực thi, thời lượng và thứ tự liên quan đến anh chị em và tổ tiên.",
+      "source_sha256": "c80f9ea8fee961b412c8bd9885c60e6b2052570e81758c264e0b15adb7332c09"
+    },
+    "D3-PLLM": {
+      "text": "Ánh xạ liên kết logic thụ động chỉ lắng nghe lưu lượng mạng như một phương tiện để ánh xạ toàn bộ lớp liên kết dữ liệu, trong đó các liên kết biểu thị các luồng dữ liệu logic thay vì kết nối vật lý.",
+      "source_sha256": "f2c9151af1a4294831203956fa26a0c0f2a20a73bc914b0333243b074efd4fe1"
+    },
+    "D3-PLM": {
+      "text": "Ánh xạ liên kết vật lý xác định và mô hình hóa khả năng kết nối liên kết của các thiết bị mạng trong mạng vật lý.",
+      "source_sha256": "b3cce54f990cd3a23c7cca4ea1f5fc10fee2d63e69d262c69fb16f5b0e16b91e"
+    },
+    "D3-PM": {
+      "text": "Giám sát các thành phần nền tảng như phần mềm hệ điều hành, thiết bị phần cứng hoặc chương trình cơ sở.",
+      "source_sha256": "d4c3b90ae1aa47bcef4ab02b47d87f9f41cd1a98be0e253701bc5a053033a9a6"
+    },
+    "D3-PMAD": {
+      "text": "Thu thập siêu dữ liệu giao thức truyền thông mạng và xác định các ngoại lệ thống kê.",
+      "source_sha256": "ac6441bf50065bc4c04fce68aa524b04f8dc3241b2075949a5f35734965990d7"
+    },
+    "D3-PR": {
+      "text": "Xoay vòng mật khẩu là một chính sách bảo mật bắt buộc thay đổi định kỳ mật khẩu tài khoản người dùng để giảm thiểu rủi ro truy cập trái phép do thông tin xác thực bị xâm phạm.",
+      "source_sha256": "35a337852af815588c1fc7c3beeb015456227a37506d4cd3581fea26d6f94b73"
+    },
+    "D3-PS": {
+      "text": "Đình chỉ một tiến trình đang chạy trên hệ thống máy tính.",
+      "source_sha256": "d1b527d00f507ae08c8aaa03ed0bd5bed4816bf7ce7e3f7fc4b49be9bfdf6f57"
+    },
+    "D3-PSA": {
+      "text": "Phân tích các đối số hoặc thuộc tính sinh ra của một quy trình để phát hiện các quy trình trái phép.",
+      "source_sha256": "278731afbef9f4046d9e14b703b40643c59961d9a952b7e49a6fd89656281e7c"
+    },
+    "D3-PSEP": {
+      "text": "Ngăn chặn việc thực thi bất kỳ địa chỉ nào trong vùng bộ nhớ ngoài đoạn mã.",
+      "source_sha256": "40c02e0beeca8d06e0af17542f4e34d1ef8a48f8dc04d7f66f7298e884dbda45"
+    },
+    "D3-PSM": {
+      "text": "Giám sát các sự kiện từ cảm biến tiệm cận cho biết nội dung thông tin xác thực hoặc được gắn thẻ nằm trong phạm vi đọc của cảm biến hoặc vùng xác định. Các công nghệ hỗ trợ phổ biến bao gồm RFID, Bluetooth Low Energy (BLE) và Ultra-Wideband (UWB).",
+      "source_sha256": "53109d945cf6860ef5f619f0b69c743014f2206c17a8ab8f5b0276c9ef45ffcf"
+    },
+    "D3-PSMD": {
+      "text": "Phát hiện các quy trình sửa đổi, thay đổi hoặc thay thế mã của chính chúng khi chạy.",
+      "source_sha256": "d683753b864498ad4eac6cef559caf2f4cfb641d40ad24fa9e438ba5950c4d57"
+    },
+    "D3-PT": {
+      "text": "Chấm dứt một tiến trình ứng dụng đang chạy trên hệ thống máy tính.",
+      "source_sha256": "95ea19bd07e8aa9c0d34b56fbbc821ae5ef7dca6a9c01ab7d448034b75e41150"
+    },
+    "D3-PUM": {
+      "text": "Theo dõi lượng thời gian kể từ lần cấp nguồn cuối cùng hoặc khởi động lại.",
+      "source_sha256": "7514b9a88fcf8abb88ce880083095c0891818db5cf497034451c5f04d88711c7"
+    },
+    "D3-PV": {
+      "text": "Đảm bảo rằng một biến con trỏ có các thuộc tính cần thiết để sử dụng.",
+      "source_sha256": "ac6a7a7bbc732329d0eeab830cd412df2539eb3edaa66a465876449088ff31ba"
+    },
+    "D3-PWA": {
+      "text": "Xác thực mật khẩu là một cơ chế bảo mật được sử dụng để xác minh danh tính của người dùng hoặc thực thể đang cố truy cập hệ thống hoặc tài nguyên bằng cách yêu cầu nhập chuỗi ký tự bí mật, được gọi là mật khẩu, được liên kết với người dùng hoặc thực thể.",
+      "source_sha256": "8b261e735369813005db2ed3c2541458d8fe9de6011aecdd23c92398b3156b59"
+    },
+    "D3-RA": {
+      "text": "Khôi phục quyền truy cập của một thực thể vào tài nguyên.",
+      "source_sha256": "c2aa5a5ee0dd9fbb03094374f4c1e2ce9334a54ee17f07e350f4c793a854985d"
+    },
+    "D3-RAM": {
+      "text": "Kiểm soát truy cập định tuyến là một phương pháp bảo mật mạng nhằm quản lý và kiểm soát quyền truy cập ở lớp mạng bằng cách sử dụng VPN, giao thức đường hầm, quy tắc tường lửa và kiểm tra lưu lượng để đảm bảo định tuyến dữ liệu an toàn và hiệu quả.",
+      "source_sha256": "273bf6748cfcd9eea2b56e38c3ec08a1e9c3503a32ff7995abeed8a78afee6e2"
+    },
+    "D3-RAPA": {
+      "text": "Phân tích các tài nguyên được người dùng truy cập để xác định hoạt động trái phép.",
+      "source_sha256": "03b8771d44f86ed18f1838e909499cd94fc5cb2b7d303c3fca8e4b9bfad2ca2e"
+    },
+    "D3-RC": {
+      "text": "Khôi phục cấu hình phần mềm.",
+      "source_sha256": "b6143adff5fb5cddcb9cdd8f150ed574234175d223c37120f32f76425d63c138"
+    },
+    "D3-RD": {
+      "text": "Khôi phục dữ liệu trong cơ sở dữ liệu.",
+      "source_sha256": "9df5226084e62e642cf15f9d3292dc2fa6877bec906914499c2dd70ec1b152b4"
+    },
+    "D3-RDI": {
+      "text": "Khôi phục ảnh đĩa đã chụp trước đó vào ổ cứng.",
+      "source_sha256": "592b9da9a26ef1522981dc439026d947f9618986e3119119b158ac706fc34824"
+    },
+    "D3-RE": {
+      "text": "Khôi phục email để một thực thể có thể truy cập.",
+      "source_sha256": "a69562b6cf362092ab0c34c6fbe01a3b72cbab36461846a253140ce3716969d9"
+    },
+    "D3-RF": {
+      "text": "Khôi phục một tập tin để một thực thể có thể truy cập.",
+      "source_sha256": "9a034019b1f4ab1373e7065e629f224639c8073c5010924b03ad14846dfd3908"
+    },
+    "D3-RFAM": {
+      "text": "Kiểm soát truy cập tệp từ xa là quá trình quản lý và bảo mật quyền truy cập vào hệ thống tệp qua mạng để đảm bảo rằng chỉ những người dùng hoặc quy trình được ủy quyền mới có thể tương tác với các tệp từ xa.",
+      "source_sha256": "54d33784a65ac4986f123ae9f8b8347493e6627dcaba7bea6fd7bf9c6670c565"
+    },
+    "D3-RFS": {
+      "text": "Thêm các rào cản vật lý vào nền tảng để ngăn chặn nhiễu sóng vô tuyến không mong muốn.",
+      "source_sha256": "74ddc9a2b81dcffa5a0b02c143ca9c40fb15174c6ef31ec827329bdb0d4c4245"
+    },
+    "D3-RFUM": {
+      "text": "Giám sát các lệnh cập nhật chương trình cơ sở từ xa để xác định cài đặt phần mềm trái phép.",
+      "source_sha256": "2a33502836a31d9a167b74ee5e762eb77070348387c2752ff7ddbb53c27fc568"
+    },
+    "D3-RH": {
+      "text": "Làm cứng bức xạ là quá trình làm cho các linh kiện và mạch điện tử có khả năng chống hư hỏng hoặc trục trặc do bức xạ ion hóa ở mức độ cao.",
+      "source_sha256": "3dd967b12caff4c1c0d50a17523d5d814b1ae9bc1fada665ccd9d67f2bbbbd63"
+    },
+    "D3-RIC": {
+      "text": "Cấp thông tin xác thực mới cho người dùng thay thế thông tin xác thực cũ của họ.",
+      "source_sha256": "f4bac214206dfbeaca20b50619127b660bd63d9582689ed15e275adb8c1cd9b7"
+    },
+    "D3-RKD": {
+      "text": "Xóa khoá đăng ký.",
+      "source_sha256": "9b7f40af2b94b6b271c8950aac2da21243511a9133327dee5ed6c7090ec7f4c9"
+    },
+    "D3-RN": {
+      "text": "Vô hiệu hóa tất cả các con trỏ tham chiếu đến một khối bộ nhớ cụ thể, đảm bảo rằng khối đó không thể được truy cập hoặc sửa đổi sau khi giải phóng.",
+      "source_sha256": "c4e569e4960869a6bfc73a4ca060865c6e6f8b6995117916765a5431d9a07193"
+    },
+    "D3-RNA": {
+      "text": "Khôi phục quyền truy cập của một thực thể vào mạng máy tính.",
+      "source_sha256": "c8e973dead04190b21f461685a9bb112c6764532fd3fe8a61fa4632cd51a4af3"
+    },
+    "D3-RO": {
+      "text": "Khôi phục một đối tượng để một thực thể có thể truy cập. Đây là lớp rộng nhất để phục hồi đối tượng.",
+      "source_sha256": "0e53408f37b347e07cf5724bd9fa1c10b67b257c5eb61097e39e0d61d9fc54c8"
+    },
+    "D3-RPA": {
+      "text": "Phát hiện thiết bị nội bộ chuyển tiếp lưu lượng giữa mạng nội bộ và mạng bên ngoài.",
+      "source_sha256": "d90b91a20a13b844efc16262eb40f8dda5a3523b55d9e61390def84588590b63"
+    },
+    "D3-RRID": {
+      "text": "Chặn tra cứu ngược dựa trên giá trị địa chỉ IP của truy vấn.",
+      "source_sha256": "fc7ed862517156c42b503491beab56a888cc2404baf7b8ca92d3f0616b0bd8be"
+    },
+    "D3-RS": {
+      "text": "Khôi phục phần mềm vào máy chủ.",
+      "source_sha256": "3bc8f46fc774112918d575ea5e4a97fd43617fd77a1d0954da2ef912aa2b8942"
+    },
+    "D3-RTA": {
+      "text": "Giám sát hoạt động của các cuộc gọi thủ tục từ xa trong lưu lượng liên lạc để thiết lập các hoạt động giao thức tiêu chuẩn và các hoạt động tấn công tiềm năng.",
+      "source_sha256": "36fa9da50ea93eb3bc3a106954e6dd685ee6a41e55f485d8b1856647d07c3b35"
+    },
+    "D3-RTSD": {
+      "text": "Phát hiện phiên bảng điều khiển thiết bị đầu cuối trực tiếp từ xa trái phép bằng cách kiểm tra lưu lượng mạng đến máy chủ mạng.",
+      "source_sha256": "6cb2e5c73ca529042d6ab00e0b0dd23354e31a979879546e86b17d34f80d814c"
+    },
+    "D3-RUAA": {
+      "text": "Khôi phục quyền truy cập của tài khoản người dùng vào tài nguyên.",
+      "source_sha256": "2755776cca4e2e6a33b9f18f5ff1f5eb65ecc8164dbebe8b73c2824e98b28326"
+    },
+    "D3-SAOR": {
+      "text": "Ngẫu nhiên hóa địa chỉ cơ sở (bắt đầu) của một hoặc nhiều phân đoạn bộ nhớ trong quá trình khởi tạo một quy trình.",
+      "source_sha256": "68f5b4aa567f9a74a2ea25d9e1cd8786e2fa8690ac4b0ff684b8c7c26bde8489"
+    },
+    "D3-SBV": {
+      "text": "Phân tích các thay đổi trong tệp nhị phân dịch vụ bằng cách so sánh với nguồn sự thật.",
+      "source_sha256": "a6953eb6274d20bb1f2065a05a8254fdc875b990037d8429ad5e5ed7453f15bd"
+    },
+    "D3-SCA": {
+      "text": "Phân tích các cuộc gọi hệ thống để xác định xem một quy trình có biểu hiện hành vi trái phép hay không.",
+      "source_sha256": "8136cf71c00bf397c9c1dd2eccc78a146eef4575ed6376b698c0f1b5b5ee32ee"
+    },
+    "D3-SCF": {
+      "text": "Kiểm soát quyền truy cập vào tài nguyên hệ thống máy tính cục bộ với khả năng cấp hạt nhân.",
+      "source_sha256": "8795734bcf88250a64c5f83e31072b988b1e4194cfb18dd146ce6007bc7cd678"
+    },
+    "D3-SCH": {
+      "text": "Làm cứng mã nguồn với mục đích làm cho việc khai thác trở nên khó khăn hơn và ít xảy ra lỗi hơn.",
+      "source_sha256": "46d05eebb72ffd9077787ee9e84c62ffa14cc80d045f333946b4e96d6ac8c0c0"
+    },
+    "D3-SCP": {
+      "text": "Hạn chế sửa đổi cấu hình hệ thống đối với một người dùng hoặc nhóm người dùng cụ thể.",
+      "source_sha256": "72e2fd3e1f7f60088ecd28deed8e6fafc796d7d0ef0a29fb81d12721b7ed3b3a"
+    },
+    "D3-SDA": {
+      "text": "Phân tích thời lượng phiên của người dùng để phát hiện hoạt động trái phép.",
+      "source_sha256": "1af17a16a2855c0bd82b23de7066460fe6283d01804e5c95a0c72b5c3b2bd069"
+    },
+    "D3-SDM": {
+      "text": "Theo dõi các thay đổi về trạng thái hoặc cấu hình của các quy trình cấp hệ thống quan trọng.",
+      "source_sha256": "50fe7439985e1340394542168f195005db457eda41765f1f6f1294a38ddfb652"
+    },
+    "D3-SEA": {
+      "text": "Phân tích việc thực thi tập lệnh để phát hiện hoạt động trái phép của người dùng.",
+      "source_sha256": "3009089d3f4b13064b08395a29d247310aa29c6743d9869c4b0b867fb362e82c"
+    },
+    "D3-SFA": {
+      "text": "Giám sát các tệp hệ thống như cơ sở dữ liệu xác thực, tệp cấu hình, nhật ký hệ thống và tệp thực thi hệ thống để sửa đổi hoặc giả mạo.",
+      "source_sha256": "5680e83fcb64a84f8c6b91fc471c9ff776d68346a6565d41caed633411e45ca7"
+    },
+    "D3-SFCV": {
+      "text": "So sánh một giá trị được lưu trữ trong khung ngăn xếp với một giá trị tốt đã biết để ngăn chặn hoặc phát hiện ghi đè phân đoạn bộ nhớ.",
+      "source_sha256": "7ddd1c1986a3afcde5604e4817cfd702c36c8075115cce0e7887c6c442c09bd4"
+    },
+    "D3-SFV": {
+      "text": "Xác minh tính toàn vẹn của firmware hệ thống đã cài đặt bằng phương pháp mật mã.",
+      "source_sha256": "9e97e89c2638274b7cd1dd8924e2a4f1d7a44a7aee4d3c08dc3ef9c8104308b4"
+    },
+    "D3-SHN": {
+      "text": "Một môi trường được tạo ra nhằm mục đích thu hút những kẻ tấn công và khơi gợi hành vi của chúng mà không kết nối với bất kỳ hệ thống doanh nghiệp sản xuất nào.",
+      "source_sha256": "523eb47356eca14df65f63822a15a220ff2676a13d6ba6907663b362f61ebdd3"
+    },
+    "D3-SICA": {
+      "text": "Phân tích bất kỳ cấu hình khởi động quy trình hệ thống nào.",
+      "source_sha256": "0170bd68b4fad7e47935b35da2bcb7859388517789951e2cb9cd3da5d384399c"
+    },
+    "D3-SJA": {
+      "text": "Phân tích các tệp nguồn, quy trình, tệp đích hoặc máy chủ đích được liên kết với công việc đã lên lịch để phát hiện việc sử dụng trái phép tính năng lập lịch công việc.",
+      "source_sha256": "186fd658c15911ac247cd64c474c0537a97fab6a8ea90bc55177a5a38553cb31"
+    },
+    "D3-SMRA": {
+      "text": "Đặc trưng cho uy tín của các đại lý chuyển thư (MTA) để xác định rủi ro bảo mật trong email.",
+      "source_sha256": "f4cac050271df6c08db89970494fed2e952432af06b79a4276319d697cdf6d9b"
+    },
+    "D3-SPP": {
+      "text": "Sửa đổi cấu hình hệ thống để tăng độ mạnh của mật khẩu.",
+      "source_sha256": "54621499426bda38c65a3fa268436d4d4923ef3736619208ae54e8ca3c82ab94"
+    },
+    "D3-SRA": {
+      "text": "Xác định danh tiếng của người gửi dựa trên thông tin liên quan đến tin nhắn (ví dụ: email/tin nhắn tức thời).",
+      "source_sha256": "37e8858e540d977ba54e2e39f62095bee481cae38984b51af056de94c0c8a2ae"
+    },
+    "D3-SSC": {
+      "text": "So sánh ngăn xếp cuộc gọi trong bộ nhớ hệ thống với ngăn xếp cuộc gọi ẩn được bộ xử lý duy trì để xác định hoạt động shellcode trái phép.",
+      "source_sha256": "5887c423b930ba1ee6176b508096b72beda2c03efb0fcf0076289072415e173a"
+    },
+    "D3-ST": {
+      "text": "Buộc kết thúc tất cả các phiên hoạt động được liên kết với tài khoản hoặc thiết bị bị xâm nhập.",
+      "source_sha256": "090b941b80965abf1256c8d3a663d64621ef9dc76ace0e91f96d11f8075c457d"
+    },
+    "D3-SU": {
+      "text": "Thay thế phần mềm cũ trên một thành phần hệ thống máy tính.",
+      "source_sha256": "5883a9bd0a2957df7e6a9aca492843c989610545170d9c87e59505ccf2fb7dce"
+    },
+    "D3-SVCDM": {
+      "text": "Ánh xạ phụ thuộc dịch vụ xác định các dịch vụ mà mỗi dịch vụ nhất định dựa vào.",
+      "source_sha256": "5f3f3315e5d7de64437b19d166e995a0610b47a11c1817c71e23cf38700c946e"
+    },
+    "D3-SWI": {
+      "text": "Kiểm kê phần mềm xác định và ghi lại các hạng mục phần mềm trong kiến ​​trúc của tổ chức.",
+      "source_sha256": "fadf08f2fb08b7499cde00a6f588d14271c4e02837f20e92044c1ec5402eeb48"
+    },
+    "D3-SYSDM": {
+      "text": "Ánh xạ phụ thuộc hệ thống xác định và mô hình hóa sự phụ thuộc của các thành phần hệ thống với nhau để thực hiện chức năng của chúng.",
+      "source_sha256": "f7c1147a143d166eb8676c1fb7536a2e85db346fea7758c8b143bc20bfc34dc6"
+    },
+    "D3-SYSM": {
+      "text": "Lập bản đồ hệ thống bao gồm các kỹ thuật để xác định các hệ thống của tổ chức, cách chúng được cấu hình và phân tách thành các hệ thống con và thành phần, cách chúng phụ thuộc lẫn nhau và vị trí thực tế của chúng.",
+      "source_sha256": "c8723638f3ccfabec65db83789a58a19d916f880f8490bc8800687c712848aed"
+    },
+    "D3-SYSVA": {
+      "text": "Đánh giá lỗ hổng hệ thống liên quan đến tất cả các lỗ hổng của các thành phần của hệ thống trong bối cảnh cấu hình và sự phụ thuộc bên trong của chúng, đồng thời cũng có thể bao gồm việc đánh giá rủi ro phát sinh từ toàn bộ thiết kế của hệ thống chứ không chỉ tổng hợp các lỗ hổng thành phần riêng lẻ.",
+      "source_sha256": "0be4c03f09cad21830be01dacf029c6c526f349c0b6632909af51ef22f0a6f42"
+    },
+    "D3-TAAN": {
+      "text": "Xác thực rằng các thành phần máy chủ của cơ sở hạ tầng nhắn tin được phép gửi một tin nhắn cụ thể.",
+      "source_sha256": "6cc23964c0fe966a8772291cff6b78c08ef69b8b0c8f0c70f0cbea813b0a2b72"
+    },
+    "D3-TB": {
+      "text": "Liên kết mã thông báo là một cơ chế bảo mật được sử dụng để tăng cường bảo vệ mã thông báo, chẳng hạn như cookie hoặc mã thông báo OAuth, bằng cách liên kết chúng với một kết nối cụ thể.",
+      "source_sha256": "31f00567a9e92ce84397d0c593bd56e5828abdab084bbdf177ec473a701360b8"
+    },
+    "D3-TBA": {
+      "text": "Xác thực dựa trên mã thông báo là một giao thức xác thực trong đó người dùng xác minh danh tính của họ để đổi lấy mã thông báo truy cập duy nhất. Sau đó, người dùng có thể truy cập trang web, ứng dụng hoặc tài nguyên trong suốt thời gian sử dụng mã thông báo mà không cần phải nhập lại thông tin xác thực của họ.",
+      "source_sha256": "f228d7206b7030dd3b1f3e5c2a37f33f6b031f1b51e7f41689da6dedc053b004"
+    },
+    "D3-TBI": {
+      "text": "Đảm bảo tính toàn vẹn của nền tảng bằng cách chứng minh rằng quá trình khởi động bắt đầu từ sự kết hợp đáng tin cậy giữa phần cứng và phần mềm và tiếp tục cho đến khi hệ điều hành khởi động hoàn toàn và các ứng dụng đang chạy.  Đôi khi được gọi là Đo lường gốc tin cậy tĩnh (STRM).",
+      "source_sha256": "59dbadce45441b5a687b47676cb424b6753055a61ba2d0b0a5b6360af381060c"
+    },
+    "D3-TL": {
+      "text": "Thư viện đáng tin cậy là tập hợp các mô-đun hoặc thành phần mã an toàn và được xác minh trước, được sử dụng trong các ứng dụng phần mềm để thực hiện các chức năng cụ thể. Các thư viện này được coi là đáng tin cậy và đã được kiểm tra các lỗ hổng bảo mật, đảm bảo chúng không gây rủi ro cho ứng dụng.",
+      "source_sha256": "f13a0f74df705bb63a30d743881b5dbbd6eaa374836f62f140033e631e2be94a"
+    },
+    "D3-UA": {
+      "text": "Xác định xem một URL là lành tính hay độc hại bằng cách phân tích URL hoặc các thành phần của nó.",
+      "source_sha256": "9af21301e71117e706ab405c033bcfa014e0ee216d5fd7869e8d396a458f45f8"
+    },
+    "D3-UAP": {
+      "text": "Hạn chế quyền truy cập của tài khoản người dùng vào tài nguyên.",
+      "source_sha256": "953ca7f869f5059205388d7dbb7cf8fe632b5916fae125ba1e075b4b98aea4f3"
+    },
+    "D3-UBA": {
+      "text": "Phân tích hành vi người dùng (\"UBA\") theo định nghĩa của Gartner, là một quy trình an ninh mạng nhằm phát hiện các mối đe dọa nội bộ, các cuộc tấn công có chủ đích và gian lận tài chính. Các giải pháp của UBA xem xét các mô hình hành vi của con người, sau đó áp dụng các thuật toán và phân tích thống kê để phát hiện những điểm bất thường có ý nghĩa từ các mô hình đó - những điểm bất thường cho thấy các mối đe dọa tiềm ẩn. Thay vì theo dõi thiết bị hoặc sự kiện bảo mật, UBA theo dõi người dùng hệ thống. Các nền tảng dữ liệu lớn đang tăng cường chức năng UBA bằng cách cho phép chúng phân tích khối lượng dữ liệu tính bằng petabyte để phát hiện các mối đe dọa nội bộ và các mối đe dọa thường trực nâng cao.",
+      "source_sha256": "e5f09dba9bf490137b61e7d6c01d9b00277c0660bee0a46afe800bb72d4e8f76"
+    },
+    "D3-UDTA": {
+      "text": "Phân tích lượng dữ liệu được truyền bởi người dùng.",
+      "source_sha256": "1709d9230391d0e422d12472af13967a50de433bb9f978f36c53b1e836a937b9"
+    },
+    "D3-UGLPA": {
+      "text": "Giám sát dữ liệu vị trí địa lý của các lần đăng nhập của người dùng và so sánh nó với hồ sơ hành vi người dùng cơ bản để xác định những điểm bất thường ở vị trí đăng nhập.",
+      "source_sha256": "8ce78ef19e62d4d4b54e0c337d0469960d4054927c3a0233bec6f1c3b9df9298"
+    },
+    "D3-UGPH": {
+      "text": "Kiểm soát truy cập trong đó quyền truy cập được xác định dựa trên các thuộc tính được liên kết với người dùng và đối tượng được truy cập.",
+      "source_sha256": "cc37570cb0ddf64f4bd3b0bc08bc2587705d2525608b950f0501dcfd2b7021ae"
+    },
+    "D3-ULA": {
+      "text": "Khôi phục quyền truy cập vào tài nguyên của tài khoản người dùng bằng cách mở khóa Tài khoản người dùng bị khóa.",
+      "source_sha256": "3a1d6d97a32863f2b71a13f6ae0ece563d917452db1895ea7d987b2fe8debe90"
+    },
+    "D3-URA": {
+      "text": "Phân tích danh tiếng của một URL.",
+      "source_sha256": "c92e19d6743451bdc329f56cccd0536c42d0e309e74a38355a680f56ca817a74"
+    },
+    "D3-USICA": {
+      "text": "Phân tích các sửa đổi đối với tệp cấu hình phiên người dùng như .bashrc hoặc .bash_profile.",
+      "source_sha256": "6cebaad1effdf9d24c999e67838442bd6c342d9d0717a1a9f2c23e692b473b64"
+    },
+    "D3-VI": {
+      "text": "Đặt biến thành giá trị đã biết trước khi sử dụng.",
+      "source_sha256": "9e5c32aa5273dc345a3bebccec571163f6d1dd93677a9986e16de634e959cd22"
+    },
+    "D3-VS": {
+      "text": "Giám sát các khu vực vật lý thông qua nguồn cấp dữ liệu video của camera để ngăn chặn, phát hiện và điều tra các hoạt động truy cập trái phép cũng như các sự kiện bảo mật liên quan.",
+      "source_sha256": "963fa278e7c85c0066d03c44af1fb08e1daf7b4dd682fabffdb5f66ac943338d"
+    },
+    "D3-VTV": {
+      "text": "Đảm bảo rằng một biến có loại chính xác.",
+      "source_sha256": "dcf089cd8be3f56a8d5f0554431663fa59e64e341904ead469eec5f7f4e56fdd"
+    },
+    "D3-WSAA": {
+      "text": "Giám sát các thay đổi trong hành vi phiên web của người dùng bằng cách so sánh hoạt động phiên web hiện tại với hồ sơ hành vi cơ bản hoặc danh mục hành vi độc hại được xác định trước.",
+      "source_sha256": "c8edef59106dc91d3c591681494fa6759f8951117d639116e0a6249507069535"
+    },
+    "D3-WSAM": {
+      "text": "Kiểm soát truy cập phiên web bảo vệ phiên của người dùng trong các ứng dụng web bằng cách sử dụng xác thực mạnh mẽ và xác thực tính toàn vẹn, cùng với các kỹ thuật giảm thiểu mối đe dọa thích ứng, để đảm bảo rằng quyền truy cập vào tài nguyên web được cấp phép và bảo vệ khỏi các cuộc tấn công liên quan đến phiên.",
+      "source_sha256": "acc04fe81f01438703571ce26f4a3b30fd6df6ccbb09bdc51ed09648f810c2a9"
+    }
+  }
+}

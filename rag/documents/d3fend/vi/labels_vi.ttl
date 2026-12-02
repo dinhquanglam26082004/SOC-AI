@@ -1,0 +1,372 @@
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AccessMediation> rdfs:label "Kiểm soát trung gian truy cập"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AccessModeling> rdfs:label "Mô hình hóa truy cập"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AccessPolicyAdministration> rdfs:label "Quản trị chính sách truy cập"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AccountLocking> rdfs:label "Khóa tài khoản"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ActiveLearning> rdfs:label "Học chủ động"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AgentAuthentication> rdfs:label "Xác thực agent"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationConfigurationHardening> rdfs:label "Tăng cường bảo mật cấu hình ứng dụng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationExceptionMonitoring> rdfs:label "Giám sát ngoại lệ ứng dụng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationHardening> rdfs:label "Tăng cường bảo mật ứng dụng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationPerformanceMonitoring> rdfs:label "Giám sát hiệu năng ứng dụng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AssetInventory> rdfs:label "Kiểm kê tài sản"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AssetVulnerabilityEnumeration> rdfs:label "Liệt kê lỗ hổng của tài sản"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AuthenticationCacheInvalidation> rdfs:label "Vô hiệu hóa bộ nhớ đệm xác thực"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AuthenticationEventThresholding> rdfs:label "Áp dụng ngưỡng sự kiện xác thực"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#AuthorizationEventThresholding> rdfs:label "Áp dụng ngưỡng sự kiện cấp quyền"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#BiometricAuthentication> rdfs:label "Xác thực sinh trắc học"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Certificate-basedAuthentication> rdfs:label "Xác thực dựa trên chứng chỉ"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#CertificateAnalysis> rdfs:label "Phân tích chứng chỉ"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#CertificatePinning> rdfs:label "Ghim chứng chỉ"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#CertificateRotation> rdfs:label "Luân chuyển chứng chỉ"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ChangeDefaultPassword> rdfs:label "Đổi mật khẩu mặc định"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Classification> rdfs:label "Phân loại"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ClusterAnalysis> rdfs:label "Phân tích phân cụm"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ConfigurationInventory> rdfs:label "Kiểm kê cấu hình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ConnectionAttemptAnalysis> rdfs:label "Phân tích nỗ lực kết nối"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ContentFiltering> rdfs:label "Lọc nội dung"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ContentFormatConversion> rdfs:label "Chuyển đổi định dạng nội dung"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ContentModification> rdfs:label "Sửa đổi nội dung"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ContentQuarantine> rdfs:label "Cách ly nội dung"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ContentRebuild> rdfs:label "Tái tạo nội dung"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ContentValidation> rdfs:label "Xác thực nội dung"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ConvolutionalNeuralNetwork> rdfs:label "Mạng nơ-ron tích chập"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Correlation> rdfs:label "Tương quan"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialCompromiseScopeAnalysis> rdfs:label "Phân tích phạm vi thông tin xác thực bị xâm phạm"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialHardening> rdfs:label "Tăng cường bảo mật thông tin xác thực"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialRevocation> rdfs:label "Thu hồi thông tin xác thực"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialRotation> rdfs:label "Luân chuyển thông tin xác thực"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DNSAllowlisting> rdfs:label "Danh sách cho phép DNS"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DNSCacheEviction> rdfs:label "Loại bỏ bộ nhớ đệm DNS"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DNSDenylisting> rdfs:label "Danh sách chặn DNS"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DNSTrafficAnalysis> rdfs:label "Phân tích lưu lượng DNS"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DataExchangeMapping> rdfs:label "Lập bản đồ trao đổi dữ liệu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DataInventory> rdfs:label "Kiểm kê dữ liệu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Deceive> rdfs:label "Đánh lừa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DecisionTree> rdfs:label "Cây quyết định"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyEnvironment> rdfs:label "Môi trường mồi nhử"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyFile> rdfs:label "Tệp mồi nhử"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyNetworkResource> rdfs:label "Tài nguyên mạng mồi nhử"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyUserCredential> rdfs:label "Thông tin xác thực người dùng mồi nhử"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Detect> rdfs:label "Phát hiện"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DisableRemoteAccess> rdfs:label "Vô hiệu hóa truy cập từ xa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DiskEncryption> rdfs:label "Mã hóa ổ đĩa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DiskErasure> rdfs:label "Xóa dữ liệu ổ đĩa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DiskFormatting> rdfs:label "Định dạng ổ đĩa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DiskPartitioning> rdfs:label "Phân vùng ổ đĩa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DomainAccountMonitoring> rdfs:label "Giám sát tài khoản miền"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DomainNameReputationAnalysis> rdfs:label "Phân tích uy tín tên miền"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#DynamicAnalysis> rdfs:label "Phân tích động"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#EmailFiltering> rdfs:label "Lọc email"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#EmailRemoval> rdfs:label "Loại bỏ email"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Evict> rdfs:label "Loại bỏ"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ExactMatching> rdfs:label "Đối sánh chính xác"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ExecutableAllowlisting> rdfs:label "Danh sách cho phép tệp thực thi"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ExecutableDenylisting> rdfs:label "Danh sách chặn tệp thực thi"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ExecutionIsolation> rdfs:label "Cô lập thực thi"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileAnalysis> rdfs:label "Phân tích tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileContentAnalysis> rdfs:label "Phân tích nội dung tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileCreationAnalysis> rdfs:label "Phân tích hoạt động tạo tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileEncryption> rdfs:label "Mã hóa tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileFormatVerification> rdfs:label "Xác minh định dạng tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileHashReputationAnalysis> rdfs:label "Phân tích uy tín giá trị băm của tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileHashing> rdfs:label "Băm tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FileIntegrityMonitoring> rdfs:label "Giám sát tính toàn vẹn tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#FirmwareVerification> rdfs:label "Xác minh firmware"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#GenerativeAdversarialNetwork> rdfs:label "Mạng đối sinh"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Harden> rdfs:label "Tăng cường bảo mật"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#InboundTrafficFiltering> rdfs:label "Lọc lưu lượng đi vào"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Isolate> rdfs:label "Cô lập"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#M1030> rdfs:label "Phân đoạn mạng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Model> rdfs:label "Mô hình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#NetworkIsolation> rdfs:label "Cô lập mạng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#NetworkTrafficAnalysis> rdfs:label "Phân tích lưu lượng mạng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#OperatingSystemMonitoring> rdfs:label "Giám sát hệ điều hành"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#OperationalRiskAssessment> rdfs:label "Đánh giá rủi ro vận hành"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#OutboundTrafficFiltering> rdfs:label "Lọc lưu lượng đi ra"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#PasswordAuthentication> rdfs:label "Xác thực bằng mật khẩu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#PasswordRotation> rdfs:label "Luân chuyển mật khẩu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#PatternMatching> rdfs:label "Đối sánh mẫu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#PlatformHardening> rdfs:label "Tăng cường bảo mật nền tảng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#PlatformMonitoring> rdfs:label "Giám sát nền tảng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessAnalysis> rdfs:label "Phân tích tiến trình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessLineageAnalysis> rdfs:label "Phân tích cây phả hệ tiến trình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessSelf-ModificationDetection> rdfs:label "Phát hiện tiến trình tự sửa đổi"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessSpawnAnalysis> rdfs:label "Phân tích hoạt động sinh tiến trình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessSuspension> rdfs:label "Tạm dừng tiến trình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessTermination> rdfs:label "Kết thúc tiến trình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ProtocolMetadataAnomalyDetection> rdfs:label "Phát hiện bất thường siêu dữ liệu giao thức"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RPCTrafficAnalysis> rdfs:label "Phân tích lưu lượng RPC"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RandomForest> rdfs:label "Rừng ngẫu nhiên"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RecurrentNeuralNetwork> rdfs:label "Mạng nơ-ron hồi quy"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RegexMatching> rdfs:label "Đối sánh biểu thức chính quy"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RegistryKeyDeletion> rdfs:label "Xóa khóa Registry"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RegressionAnalysis> rdfs:label "Phân tích hồi quy"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ReinforcementLearning> rdfs:label "Học tăng cường"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RemoteTerminalSessionDetection> rdfs:label "Phát hiện phiên thiết bị đầu cuối từ xa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Restore> rdfs:label "Khôi phục"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreAccess> rdfs:label "Khôi phục quyền truy cập"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreConfiguration> rdfs:label "Khôi phục cấu hình"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreDatabase> rdfs:label "Khôi phục cơ sở dữ liệu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreFile> rdfs:label "Khôi phục tệp"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreNetworkAccess> rdfs:label "Khôi phục truy cập mạng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreSoftware> rdfs:label "Khôi phục phần mềm"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ScheduledJobAnalysis> rdfs:label "Phân tích tác vụ định kỳ"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#ScriptExecutionAnalysis> rdfs:label "Phân tích thực thi script"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Semi-SupervisedLearning> rdfs:label "Học bán giám sát"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SenderReputationAnalysis> rdfs:label "Phân tích uy tín người gửi"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SessionDurationAnalysis> rdfs:label "Phân tích thời lượng phiên"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SessionTermination> rdfs:label "Kết thúc phiên"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SoftwareInventory> rdfs:label "Kiểm kê phần mềm"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SoftwareUpdate> rdfs:label "Cập nhật phần mềm"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#StandardDeviation> rdfs:label "Độ lệch chuẩn"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#StrongPasswordPolicy> rdfs:label "Chính sách mật khẩu mạnh"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SupervisedLearning> rdfs:label "Học có giám sát"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SystemCallAnalysis> rdfs:label "Phân tích lời gọi hệ thống"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SystemCallFiltering> rdfs:label "Lọc lời gọi hệ thống"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SystemFileAnalysis> rdfs:label "Phân tích tệp hệ thống"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SystemMapping> rdfs:label "Lập bản đồ hệ thống"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#SystemVulnerabilityAssessment> rdfs:label "Đánh giá lỗ hổng hệ thống"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1021> rdfs:label "Dịch vụ từ xa"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1021.001> rdfs:label "Giao thức máy tính từ xa (RDP)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1021.004> rdfs:label "SSH"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1041> rdfs:label "Đánh cắp dữ liệu qua kênh C2"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1055> rdfs:label "Tiêm mã vào tiến trình (Process Injection)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1059> rdfs:label "Trình thông dịch lệnh và script"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1059.001> rdfs:label "PowerShell"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1071> rdfs:label "Giao thức tầng ứng dụng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1071.001> rdfs:label "Giao thức web"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1071.004> rdfs:label "DNS"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1075> rdfs:label "Pass the Hash"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1076> rdfs:label "Giao thức máy tính từ xa (RDP)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1078> rdfs:label "Tài khoản hợp lệ"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1086> rdfs:label "PowerShell"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1097> rdfs:label "Pass the Ticket"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1100> rdfs:label "Web Shell"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1110> rdfs:label "Tấn công vét cạn (Brute Force)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.001> rdfs:label "Đoán mật khẩu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.002> rdfs:label "Bẻ khóa mật khẩu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.003> rdfs:label "Rải mật khẩu (Password Spraying)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.004> rdfs:label "Nhồi thông tin xác thực (Credential Stuffing)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1208> rdfs:label "Kerberoasting"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1486> rdfs:label "Mã hóa dữ liệu nhằm gây tác động"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1498> rdfs:label "Từ chối dịch vụ mạng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1499> rdfs:label "Từ chối dịch vụ điểm cuối"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1505.003> rdfs:label "Web Shell"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1550.002> rdfs:label "Pass the Hash"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1550.003> rdfs:label "Pass the Ticket"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1558.003> rdfs:label "Kerberoasting"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1566> rdfs:label "Lừa đảo (Phishing)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#T1590.002> rdfs:label "DNS"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0001> rdfs:label "Truy cập ban đầu"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0002> rdfs:label "Thực thi"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0003> rdfs:label "Duy trì hiện diện (Persistence)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0004> rdfs:label "Leo thang đặc quyền"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0006> rdfs:label "Truy cập thông tin xác thực"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0007> rdfs:label "Khám phá"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0008> rdfs:label "Di chuyển ngang (Lateral Movement)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0009> rdfs:label "Thu thập"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0010> rdfs:label "Đánh cắp dữ liệu ra ngoài (Exfiltration)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0011> rdfs:label "Chỉ huy và điều khiển (C2)"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0040> rdfs:label "Gây tác động"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0042> rdfs:label "Phát triển tài nguyên"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TA0043> rdfs:label "Trinh sát"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TimeSeriesAnalysis> rdfs:label "Phân tích chuỗi thời gian"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Token-basedAuthentication> rdfs:label "Xác thực dựa trên token"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#TransferLearning> rdfs:label "Học chuyển giao"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#URLAnalysis> rdfs:label "Phân tích URL"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#URLReputationAnalysis> rdfs:label "Phân tích uy tín URL"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#UnlockAccount> rdfs:label "Mở khóa tài khoản"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#UnsupervisedLearning> rdfs:label "Học không giám sát"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#UserAccountPermissions> rdfs:label "Quyền tài khoản người dùng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#UserBehaviorAnalysis> rdfs:label "Phân tích hành vi người dùng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#UserDataTransferAnalysis> rdfs:label "Phân tích truyền dữ liệu của người dùng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#UserGroupPermissions> rdfs:label "Quyền nhóm người dùng"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#Variance> rdfs:label "Phương sai"@vi .
+
+<http://d3fend.mitre.org/ontologies/d3fend.owl#WebSessionActivityAnalysis> rdfs:label "Phân tích hoạt động phiên web"@vi .
+

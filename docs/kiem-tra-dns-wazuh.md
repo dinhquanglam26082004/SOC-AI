@@ -56,7 +56,7 @@ $sample = '{"ts":"2026-11-18T03:00:00Z","uid":"C1","id.orig_h":"192.0.2.1","id.r
 $sample | docker compose -f docker-compose.yml -f data/local-runtime.compose.yml --profile app exec -T wazuh-manager /var/ossec/bin/wazuh-logtest -l /opt/zeek/logs/current/dns.log
 ```
 
-Đối với bộ rule trong repo tại thời điểm viết, mẫu này khớp `100154`, level 7,
+Đối với bộ rule trong repo tại thời điểm viết, mẫu này khớp `100154`, level 5,
 ở Phase 3. SOC-AI hiển thị rule này như cảnh báo ứng viên để chuyên viên xem xét,
 nhưng không tự đưa từng query cho AI; đây chưa phải cảnh báo tương quan. Một dòng
 duy nhất không kiểm tra được ngưỡng tần suất. `-l` đặt

@@ -1,0 +1,181 @@
+English	Vietnamese
+Account Locking	Khóa tài khoản
+Operating System Monitoring	Giám sát hệ điều hành
+DNS Traffic Analysis	Phân tích lưu lượng DNS
+DNS Allowlisting	Danh sách cho phép DNS
+DNS Denylisting	Danh sách chặn DNS
+DNS Cache Eviction	Loại bỏ bộ nhớ đệm DNS
+File Integrity Monitoring	Giám sát tính toàn vẹn tệp
+File Analysis	Phân tích tệp
+File Content Analysis	Phân tích nội dung tệp
+File Creation Analysis	Phân tích hoạt động tạo tệp
+File Hash Reputation Analysis	Phân tích uy tín giá trị băm của tệp
+File Hashing	Băm tệp
+File Encryption	Mã hóa tệp
+Process Analysis	Phân tích tiến trình
+Process Lineage Analysis	Phân tích cây phả hệ tiến trình
+Process Spawn Analysis	Phân tích hoạt động sinh tiến trình
+Process Termination	Kết thúc tiến trình
+Process Suspension	Tạm dừng tiến trình
+Process Self-Modification Detection	Phát hiện tiến trình tự sửa đổi
+User Behavior Analysis	Phân tích hành vi người dùng
+User Data Transfer Analysis	Phân tích truyền dữ liệu của người dùng
+Domain Account Monitoring	Giám sát tài khoản miền
+Domain Name Reputation Analysis	Phân tích uy tín tên miền
+Connection Attempt Analysis	Phân tích nỗ lực kết nối
+Outbound Traffic Filtering	Lọc lưu lượng đi ra
+Inbound Traffic Filtering	Lọc lưu lượng đi vào
+Network Traffic Analysis	Phân tích lưu lượng mạng
+Network Isolation	Cô lập mạng
+Network Segmentation	Phân đoạn mạng
+Protocol Metadata Anomaly Detection	Phát hiện bất thường siêu dữ liệu giao thức
+Remote Terminal Session Detection	Phát hiện phiên thiết bị đầu cuối từ xa
+Disable Remote Access	Vô hiệu hóa truy cập từ xa
+Credential Revocation	Thu hồi thông tin xác thực
+Credential Rotation	Luân chuyển thông tin xác thực
+Credential Compromise Scope Analysis	Phân tích phạm vi thông tin xác thực bị xâm phạm
+Credential Hardening	Tăng cường bảo mật thông tin xác thực
+Password Rotation	Luân chuyển mật khẩu
+Password Authentication	Xác thực bằng mật khẩu
+Strong Password Policy	Chính sách mật khẩu mạnh
+Change Default Password	Đổi mật khẩu mặc định
+Authentication Event Thresholding	Áp dụng ngưỡng sự kiện xác thực
+Authorization Event Thresholding	Áp dụng ngưỡng sự kiện cấp quyền
+Authentication Cache Invalidation	Vô hiệu hóa bộ nhớ đệm xác thực
+Agent Authentication	Xác thực agent
+Biometric Authentication	Xác thực sinh trắc học
+Certificate-based Authentication	Xác thực dựa trên chứng chỉ
+Token-based Authentication	Xác thực dựa trên token
+Certificate Analysis	Phân tích chứng chỉ
+Certificate Pinning	Ghim chứng chỉ
+Certificate Rotation	Luân chuyển chứng chỉ
+System Call Analysis	Phân tích lời gọi hệ thống
+System Call Filtering	Lọc lời gọi hệ thống
+System File Analysis	Phân tích tệp hệ thống
+Script Execution Analysis	Phân tích thực thi script
+Scheduled Job Analysis	Phân tích tác vụ định kỳ
+Application Hardening	Tăng cường bảo mật ứng dụng
+Application Configuration Hardening	Tăng cường bảo mật cấu hình ứng dụng
+Application Performance Monitoring	Giám sát hiệu năng ứng dụng
+Application Exception Monitoring	Giám sát ngoại lệ ứng dụng
+Asset Inventory	Kiểm kê tài sản
+Asset Vulnerability Enumeration	Liệt kê lỗ hổng của tài sản
+Software Inventory	Kiểm kê phần mềm
+Software Update	Cập nhật phần mềm
+Configuration Inventory	Kiểm kê cấu hình
+Data Inventory	Kiểm kê dữ liệu
+Data Exchange Mapping	Lập bản đồ trao đổi dữ liệu
+System Mapping	Lập bản đồ hệ thống
+System Vulnerability Assessment	Đánh giá lỗ hổng hệ thống
+Operational Risk Assessment	Đánh giá rủi ro vận hành
+Email Filtering	Lọc email
+Email Removal	Loại bỏ email
+URL Analysis	Phân tích URL
+URL Reputation Analysis	Phân tích uy tín URL
+Sender Reputation Analysis	Phân tích uy tín người gửi
+Content Filtering	Lọc nội dung
+Content Quarantine	Cách ly nội dung
+Content Validation	Xác thực nội dung
+Content Modification	Sửa đổi nội dung
+Content Format Conversion	Chuyển đổi định dạng nội dung
+Content Rebuild	Tái tạo nội dung
+Disk Encryption	Mã hóa ổ đĩa
+Disk Erasure	Xóa dữ liệu ổ đĩa
+Disk Formatting	Định dạng ổ đĩa
+Disk Partitioning	Phân vùng ổ đĩa
+Execution Isolation	Cô lập thực thi
+Executable Allowlisting	Danh sách cho phép tệp thực thi
+Executable Denylisting	Danh sách chặn tệp thực thi
+Dynamic Analysis	Phân tích động
+Static Analysis	Phân tích tĩnh
+Decoy File	Tệp mồi nhử
+Decoy Environment	Môi trường mồi nhử
+Decoy Network Resource	Tài nguyên mạng mồi nhử
+Decoy User Credential	Thông tin xác thực người dùng mồi nhử
+Session Termination	Kết thúc phiên
+Session Duration Analysis	Phân tích thời lượng phiên
+Restore Access	Khôi phục quyền truy cập
+Restore File	Khôi phục tệp
+Restore Database	Khôi phục cơ sở dữ liệu
+Restore Configuration	Khôi phục cấu hình
+Restore Network Access	Khôi phục truy cập mạng
+Restore Software	Khôi phục phần mềm
+Unlock Account	Mở khóa tài khoản
+User Account Permissions	Quyền tài khoản người dùng
+User Group Permissions	Quyền nhóm người dùng
+Web Session Activity Analysis	Phân tích hoạt động phiên web
+RPC Traffic Analysis	Phân tích lưu lượng RPC
+Registry Key Deletion	Xóa khóa Registry
+File Format Verification	Xác minh định dạng tệp
+Firmware Verification	Xác minh firmware
+Platform Monitoring	Giám sát nền tảng
+Platform Hardening	Tăng cường bảo mật nền tảng
+Access Policy Administration	Quản trị chính sách truy cập
+Access Modeling	Mô hình hóa truy cập
+Access Mediation	Kiểm soát trung gian truy cập
+Model	Mô hình
+Harden	Tăng cường bảo mật
+Detect	Phát hiện
+Isolate	Cô lập
+Deceive	Đánh lừa
+Evict	Loại bỏ
+Restore	Khôi phục
+Brute Force	Tấn công vét cạn (Brute Force)
+Phishing	Lừa đảo (Phishing)
+Command and Control	Chỉ huy và điều khiển (C2)
+Lateral Movement	Di chuyển ngang (Lateral Movement)
+Exfiltration	Đánh cắp dữ liệu ra ngoài (Exfiltration)
+Persistence	Duy trì hiện diện (Persistence)
+Privilege Escalation	Leo thang đặc quyền
+Defense Evasion	Né tránh phòng thủ
+Initial Access	Truy cập ban đầu
+Credential Access	Truy cập thông tin xác thực
+Discovery	Khám phá
+Collection	Thu thập
+Execution	Thực thi
+Impact	Gây tác động
+Reconnaissance	Trinh sát
+Resource Development	Phát triển tài nguyên
+Data Encrypted for Impact	Mã hóa dữ liệu nhằm gây tác động
+Application Layer Protocol	Giao thức tầng ứng dụng
+DNS	DNS
+Web Protocols	Giao thức web
+Remote Services	Dịch vụ từ xa
+Valid Accounts	Tài khoản hợp lệ
+Password Guessing	Đoán mật khẩu
+Password Spraying	Rải mật khẩu (Password Spraying)
+Credential Stuffing	Nhồi thông tin xác thực (Credential Stuffing)
+Password Cracking	Bẻ khóa mật khẩu
+Process Injection	Tiêm mã vào tiến trình (Process Injection)
+Web Shell	Web Shell
+Pass the Hash	Pass the Hash
+Pass the Ticket	Pass the Ticket
+Kerberoasting	Kerberoasting
+Network Denial of Service	Từ chối dịch vụ mạng
+Endpoint Denial of Service	Từ chối dịch vụ điểm cuối
+Exfiltration Over C2 Channel	Đánh cắp dữ liệu qua kênh C2
+Command and Scripting Interpreter	Trình thông dịch lệnh và script
+PowerShell	PowerShell
+SSH	SSH
+Remote Desktop Protocol	Giao thức máy tính từ xa (RDP)
+Supervised Learning	Học có giám sát
+Unsupervised Learning	Học không giám sát
+Semi-Supervised Learning	Học bán giám sát
+Reinforcement Learning	Học tăng cường
+Transfer Learning	Học chuyển giao
+Active Learning	Học chủ động
+Random Forest	Rừng ngẫu nhiên
+Decision Tree	Cây quyết định
+Classification	Phân loại
+Cluster Analysis	Phân tích phân cụm
+Time Series Analysis	Phân tích chuỗi thời gian
+Pattern Matching	Đối sánh mẫu
+Exact Matching	Đối sánh chính xác
+Regex Matching	Đối sánh biểu thức chính quy
+Correlation	Tương quan
+Regression Analysis	Phân tích hồi quy
+Convolutional Neural Network	Mạng nơ-ron tích chập
+Recurrent Neural Network	Mạng nơ-ron hồi quy
+Generative Adversarial Network	Mạng đối sinh
+Standard Deviation	Độ lệch chuẩn
+Variance	Phương sai

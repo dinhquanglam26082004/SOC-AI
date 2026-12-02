@@ -155,7 +155,7 @@ scope.alerts=[{id:'alert-1',rule:{description:'SSH brute force'},agent:{name:'ho
   playbook_proposal:{status:'matched',playbook_id:'PB-SSH-001',playbook_name:'SSH Brute Force Response',
     playbook_source:'ssh_bruteforce.txt',playbook_text:'PLAYBOOK ID: PB-SSH-001\n<script>untrusted</script>'}}];
 scope.responseHistory=[];scope.$=id=>elements[id];scope.goInvestigation=()=>{};
-vm.runInNewContext(responseSource+'\nthis.renderResponse=renderResponse;this.responsePlans=responsePlans;this.planHTML=planHTML;this.loadPlan=loadPlan;',scope);
+vm.runInNewContext(responseSource+'\nthis.renderResponse=renderResponse;this.responsePlans=responsePlans;this.planHTML=planHTML;this.loadPlan=loadPlan;this.selection=selection;this.setPlanChoice=setPlanChoice;this.restoreRemovedChoices=restoreRemovedChoices;this.wirePlans=wirePlans;',scope);
 scope.renderResponse([{action:'block_domain',status:'simulated',timestamp:1,name:'<script>x</script>',
   guidance_ids:['G1'],knowledge_guidance:{playbook_id:'PB-DNS'}}]);
 assert.match(elements['response-history'].innerHTML,/Chặn domain/);
@@ -165,11 +165,9 @@ const responsePanelSource=html.slice(html.indexOf('    function responsePanel(')
 vm.runInNewContext(responsePanelSource+'\nthis.responsePanel=responsePanel;',scope);
 const responseCard=scope.responsePanel({status:'completed',report:scope.alerts[0].investigation_report},scope.alerts[0]);
 assert.match(responseCard,/Kế hoạch phản ứng/);
-assert.match(responseCard,/PB-SSH-001|SSH Brute Force Response/);
-assert.match(responseCard,/&lt;script&gt;untrusted&lt;\/script&gt;/);
-assert.match(responseCard,/ssh_bruteforce\.txt/);
+assert.doesNotMatch(responseCard,/Playbook tham chiếu/);
 assert.match(responseCard,/AI lập kế hoạch phản ứng/);
-assert.match(responseCard,/chỉ thực thi mô phỏng/);
+assert.doesNotMatch(responseCard,/Duyệt từng đề xuất; hệ thống chỉ ghi nhận mô phỏng/);
 assert.doesNotMatch(responseCard,/Gợi ý có sẵn từ điều tra/);
 scope.responsePlans['alert-1']={status:'proposed',actions:[],knowledge_guidance:{}};
 assert.doesNotMatch(scope.planHTML('alert-1'),/Gợi ý có sẵn từ điều tra/);
@@ -226,19 +224,131 @@ const localScope=scope.activity({kind:'tool',name:'search_privilege_events',stat
 assert.match(localScope,/Phạm vi:.*không có trường IP/);
 console.log('Investigation timestamps use local display; stored evidence JSON remains UTC.');
 scope.responsePlans['alert-1']={id:'RP-1',status:'proposed',verdict:'malicious',verdict_source:'model_report',summary:'Plan <b>x</b>',note:'n',
-  knowledge_guidance:{playbook_id:'PB-DNS',title:'DNS response',source:'dns.txt',sha256:'abc',passages:[{id:'G1',section:'RESPONSE',text:'Filter the domain <script>x</script>'}]},
+  knowledge_guidance:{playbook_id:'PB-DNS',title:'DNS response',source:'dns.txt',sha256:'abc',passages:[{id:'G1',section:'RESPONSE',text:'Filter the domain <script>x</script>'}],d3fend_references:[{id:'D3-DNSTA',title:'DNS Traffic Analysis',tactic:'Detect',text:'DNS <script>untrusted</script>'}]},
   actions:[{id:'A1',action:'block_domain',target:'tunnel.lab.local',reason:'r',evidence_ids:['EV-1'],guidance_ids:['G1'],phase:'containment',impact:'low',reversible:true,mitigation:'M1037',command:'c',rollback:'rb',status:'proposed',policy_reasons:[]},
            {id:'A2',action:'kill_process',target:'<img src=x>',reason:'r',evidence_ids:[],guidance_ids:['G1'],phase:'eradication',impact:'high',reversible:false,mitigation:null,command:'c',rollback:'rb',status:'rejected',policy_reasons:['Mục tiêu không xuất hiện']}]};
 const planOut=scope.planHTML('alert-1');
+assert.doesNotMatch(planOut,/Đề xuất phản ứng|Chờ analyst duyệt|Plan &lt;b&gt;x&lt;\/b&gt;/);
+assert.doesNotMatch(planOut,/Chờ duyệt/);
 assert.match(planOut,/Chặn domain/);assert.match(planOut,/tunnel\.lab\.local/);
 assert.match(planOut,/&lt;img src=x&gt;/);assert.doesNotMatch(planOut,/<img src=x>/);
-assert.match(planOut,/data-plan-action="A2" +disabled/);assert.match(planOut,/Cổng chính sách: Mục tiêu không xuất hiện/);
-assert.match(planOut,/PB-DNS/);assert.match(planOut,/G1 · RESPONSE/);assert.match(planOut,/&lt;script&gt;x&lt;\/script&gt;/);
-assert.match(planOut,/Thực thi hành động đã duyệt \(mô phỏng\)/);
+assert.match(planOut,/data-plan-confirm="A2"[^>]*disabled/);assert.match(planOut,/data-plan-remove="A2"(?![^>]*disabled)/);assert.match(planOut,/Mục tiêu không xuất hiện/);
+assert.match(planOut,/<b>G1<\/b>/);assert.match(planOut,/&lt;script&gt;x&lt;\/script&gt;/);
+assert.match(planOut,/Xem tài liệu MITRE tham khảo/);assert.match(planOut,/D3-DNSTA<\/span> · DNS Traffic Analysis/);
+assert.match(planOut,/Chưa có định nghĩa tiếng Việt/);assert.doesNotMatch(planOut,/DNS <script>untrusted<\/script>/);
+assert.match(html,/<option value="d3fend">MITRE D3FEND<\/option>/);
+assert.match(planOut,/data-plan-save="alert-1" +disabled/);assert.doesNotMatch(planOut,/data-plan-exec/);
+const d3Text='MITRE D3FEND D3-DNSDL: DNS Denylisting\n\nTactic: Isolate\n\nDefinition: Blocking DNS traffic.\n\nSource: https://d3fend.mitre.org/technique/d3f:DNSDenylisting/\n\nMITRE knowledge-base article:\n## How it works\nFilter queries.\n- Domain name\n- DNS record type\n\n## Considerations\nAvoid over-blocking.\n\nMITRE inferred relationships (not evidence or proof of effectiveness):\n- MITRE ATT&CK Enterprise T1071.004 DNS | defense blocks DNS Network Traffic';
+scope.responsePlans['alert-1'].knowledge_guidance.d3fend_references=[{id:'D3-DNSDL',title:'DNS Denylisting',tactic:'Isolate',text:d3Text,source_url:'https://d3fend.mitre.org/technique/d3f:DNSDenylisting/'}];
+const readable=scope.planHTML('alert-1');
+assert.match(readable,/Chưa có định nghĩa tiếng Việt/);
+assert.doesNotMatch(readable,/Blocking DNS traffic|Xem chi tiết trích đoạn|Định nghĩa gốc \(tiếng Anh\)/);
+assert.match(readable,/<span class="d3-reference-tactic">Cô lập<\/span>/);
+assert.doesNotMatch(readable,/Cô lập · Isolate/);
+assert.match(readable,/href="https:\/\/d3fend\.mitre\.org\/technique\/d3f:DNSDenylisting\/"/);
+assert.doesNotMatch(readable,/MITRE D3FEND D3-DNSDL: DNS Denylisting/);
+const translatedD3Text=d3Text.replace('Definition: Blocking DNS traffic.',
+  'Định nghĩa tiếng Việt (dịch tự động): Chặn lưu lượng DNS.\n\n* Dòng bổ sung <script>x</script>\n\nDefinition: Blocking DNS traffic.');
+scope.responsePlans['alert-1'].knowledge_guidance.d3fend_references=[{id:'D3-DNSDL',title:'Danh sách chặn DNS (DNS Denylisting)',tactic:'Isolate',text:translatedD3Text,source_url:'https://d3fend.mitre.org/technique/d3f:DNSDenylisting/'}];
+const translated=scope.planHTML('alert-1');
+assert.match(translated,/<p class="d3-reference-definition">Chặn lưu lượng DNS/);
+assert.doesNotMatch(translated,/ĐỊNH NGHĨA · DỊCH TỰ ĐỘNG/);
+assert.match(translated,/Dòng bổ sung &lt;script&gt;x&lt;\/script&gt;/);
+assert.match(translated,/Danh sách chặn DNS<\/div>/);
+assert.doesNotMatch(translated,/Danh sách chặn DNS \(DNS Denylisting\)|Định nghĩa gốc \(tiếng Anh\)|Xem chi tiết trích đoạn|Blocking DNS traffic/);
+assert.doesNotMatch(translated,/<script>x<\/script>/);
+scope.responsePlans['alert-1'].knowledge_guidance.d3fend_references=[{id:'D3-ID',title:'Identifier Analysis',
+  display_title_vi:'Phân tích định danh',display_definition_vi:'Phân tích định danh an toàn.',text:'Definition: old',
+  tactic:'Detect',source_url:'https://d3fend.mitre.org/technique/d3f:IdentifierAnalysis/'}];
+const oldPlanTranslated=scope.planHTML('alert-1');
+assert.match(oldPlanTranslated,/D3-ID<\/span> · Phân tích định danh/);
+assert.match(oldPlanTranslated,/Phân tích định danh an toàn/);
+assert.doesNotMatch(oldPlanTranslated,/Identifier Analysis|Definition: old/);
+scope.responsePlans['alert-1'].knowledge_guidance.d3fend_references=[{id:'D3-X',title:'<script>x</script>',tactic:'Isolate',text:'Definition: '+('x'.repeat(920))+'\nMITRE inferred relationships (not evidence or proof of effectiveness):\n- T1',source_url:'javascript:alert(1)'}];
+const clippedReference=scope.planHTML('alert-1');
+assert.match(clippedReference,/Chưa có định nghĩa tiếng Việt/);
+assert.match(clippedReference,/&lt;script&gt;x&lt;\/script&gt;/);assert.doesNotMatch(clippedReference,/href="javascript:/);
+const d3Source={kind:'d3fend',source:'MITRE D3FEND',title:'MITRE D3FEND',sha256:'a'.repeat(64),
+  passages:[{id:'D3-DNSDL',section:'MITRE D3FEND',title:'DNS Denylisting',text:d3Text,source_url:'https://d3fend.mitre.org/technique/d3f:DNSDenylisting/'}],
+  d3fend_references:[{id:'D3-DNSDL',title:'DNS Denylisting',tactic:'Isolate',text:d3Text,source_url:'https://d3fend.mitre.org/technique/d3f:DNSDenylisting/'}]};
+scope.responsePlans['alert-1'].knowledge_guidance=d3Source;
+scope.responsePlans['alert-1'].actions=[{id:'A1',action:'block_domain',target:'tunnel.lab.local',reason:'r',guidance_ids:['D3-DNSDL'],phase:'containment',impact:'low',reversible:true,status:'proposed',policy_reasons:[]}];
+const d3Plan=scope.planHTML('alert-1');
+assert.doesNotMatch(d3Plan,/Nguồn: MITRE D3FEND|Chuyên viên đối chiếu trước khi duyệt/);
+assert.match(d3Plan,/Xem tài liệu MITRE tham khảo/);assert.match(d3Plan,/D3-DNSDL · DNS Denylisting/);
+assert.match(d3Plan,/data-plan-confirm="A1"(?![^>]*disabled)/);assert.match(d3Plan,/data-plan-remove="A1"(?![^>]*disabled)/);
+assert.match(d3Plan,/data-plan-save="alert-1" +disabled/);assert.doesNotMatch(d3Plan,/data-plan-exec/);
+scope.responsePlans['alert-1'].schema_version=2;
+scope.responsePlans['alert-1'].actions=[{id:'A1',action:'Rà soát chính sách DNS',target:'tunnel.lab.local',
+  reason:'Đối chiếu với domain được ghi nhận.',guidance_ids:['D3-DNSDL'],evidence_ids:['EV-1'],status:'proposed',source_review_reason:'Nguồn mô tả lọc DNS.'}];
+scope.responsePlans['alert-1'].source_review='model_reviewed';
+scope.responsePlans['alert-1'].source_review_excluded=[{action:'Đề xuất <x>',guidance_ids:['D3-X'],reason:'Nguồn không phù hợp.'}];
+const freeformPlan=scope.planHTML('alert-1');
+assert.match(freeformPlan,/Rà soát chính sách DNS/);assert.match(freeformPlan,/Đối chiếu với domain được ghi nhận/);
+assert.match(freeformPlan,/Nguồn và bằng chứng/);assert.match(freeformPlan,/>Ghi nhận<\/button>/);
+assert.match(freeformPlan,/AI đối chiếu: Nguồn mô tả lọc DNS/);
+assert.doesNotMatch(freeformPlan,/Nguồn AI thấy chưa phù hợp|Đề xuất &lt;x&gt;|Nguồn không phù hợp\./);
+assert.doesNotMatch(freeformPlan,/Lệnh mô phỏng|ảnh hưởng low|M1037/);
+scope.responsePlans['alert-1'].evidence_context={adjusted_for_model:true,
+  factual_evidence_items_in_context:3,factual_evidence_items_available:4};
+assert.match(scope.planHTML('alert-1'),/Bằng chứng gửi cho AI đã được rút gọn \(3\/4\)/);
+scope.responsePlans['alert-1'].evidence_context={mode:'investigation_report_only',raw_evidence_sent:false};
+scope.responsePlans['alert-1'].report_context={truncated:true};
+assert.match(scope.planHTML('alert-1'),/Báo cáo điều tra đã được rút gọn cho AI/);
+assert.doesNotMatch(scope.planHTML('alert-1'),/Bằng chứng gửi cho AI đã được rút gọn/);
+scope.responsePlans['alert-1'].actions.push({id:'A2',action:'Kiểm tra thêm',target:'001',reason:'Xem lại nguồn.',
+  guidance_ids:['D3-DNSDL'],evidence_ids:['EV-1'],status:'proposed',source_review_status:'unconfirmed',
+  source_review_reason:'Cần chuyên viên kiểm tra.'});
+const unconfirmedPlan=scope.planHTML('alert-1');
+assert.doesNotMatch(unconfirmedPlan,/Đề xuất cần chuyên viên xác minh/);
+assert.equal((unconfirmedPlan.match(/<ol class="plan-actions">/g)||[]).length,1);
+assert.match(unconfirmedPlan,/Rà soát chính sách DNS/);
+assert.doesNotMatch(unconfirmedPlan,/Nguồn MITRE cần xác minh/);
+assert.match(unconfirmedPlan,/Kiểm tra thêm/);assert.match(unconfirmedPlan,/Cần chuyên viên kiểm tra/);
+assert.match(unconfirmedPlan,/data-plan-confirm="A2"(?![^>]*disabled)/);
+assert.doesNotMatch(unconfirmedPlan,/Chờ duyệt/);
+assert.equal(scope.selection('alert-1').approve.length,0);
+assert.equal(scope.selection('alert-1').decline.length,0);
+scope.setPlanChoice('alert-1','A2',true);
+assert.ok(scope.selection('alert-1').approve.includes('A2'));
+assert.ok(!scope.selection('alert-1').decline.includes('A1'));
+assert.match(scope.planHTML('alert-1'),/data-plan-save="alert-1"(?![^>]*disabled)/);
+assert.match(scope.planHTML('alert-1'),/>Đã chọn<\/button>/);
+assert.doesNotMatch(scope.planHTML('alert-1'),/<span class="status">Đã chọn<\/span>/);
+scope.setPlanChoice('alert-1','A2',true);
+assert.equal(scope.selection('alert-1').approve.length,0);
+scope.setPlanChoice('alert-1','A2',false);
+assert.ok(scope.selection('alert-1').decline.includes('A2'));
+assert.doesNotMatch(scope.planHTML('alert-1'),/Kiểm tra thêm/);
+assert.match(scope.planHTML('alert-1'),/Đã chọn xóa 1 đề xuất/);
+scope.restoreRemovedChoices('alert-1');
+assert.equal(scope.selection('alert-1').decline.length,0);
+assert.match(scope.planHTML('alert-1'),/Kiểm tra thêm/);
+scope.responsePlans['alert-1'].actions[1].status='approved';
+assert.match(scope.planHTML('alert-1'),/<span class="status">Đã duyệt<\/span>/);
+assert.match(scope.planHTML('alert-1'),/Ghi nhận mô phỏng/);
+scope.setPlanChoice('alert-1','A2',false);
+assert.match(scope.planHTML('alert-1'),/data-plan-exec="alert-1" +disabled/);
+scope.restoreRemovedChoices('alert-1');
+assert.doesNotMatch(scope.planHTML('alert-1'),/Nguồn MITRE cần xác minh/);
+scope.responsePlans['alert-1'].actions[1].status='proposed';
+const savedPlan=scope.responsePlans['alert-1'];
+scope.responsePlans['alert-1']={...savedPlan,actions:[savedPlan.actions[1]]};
+const onlyUnconfirmed=scope.planHTML('alert-1');
+assert.match(onlyUnconfirmed,/Kiểm tra thêm/);
+assert.doesNotMatch(onlyUnconfirmed,/Nguồn MITRE cần xác minh/);
+assert.doesNotMatch(onlyUnconfirmed,/Không có đề xuất|Đề xuất cần chuyên viên xác minh/);
+scope.responsePlans['alert-1']={...savedPlan,actions:[],source_review:'unavailable'};
+const reviewUnavailable=scope.planHTML('alert-1');
+assert.match(reviewUnavailable,/Chưa đối chiếu được/);assert.match(reviewUnavailable,/Chưa thể xác minh nguồn/);
+assert.doesNotMatch(reviewUnavailable,/data-plan-exec/);
+scope.responsePlans['alert-1']=savedPlan;
+scope.renderResponse([{action:'block_domain',status:'simulated',knowledge_guidance:d3Source,guidance_ids:['D3-DNSDL']}]);
+assert.match(elements['response-history'].innerHTML,/Nguồn: MITRE D3FEND · D3-DNSDL/);
 scope.responsePlans['alert-1'].status='executed';
 assert.doesNotMatch(scope.planHTML('alert-1'),/data-plan-exec/);
 scope.responsePlans['legacy']={...scope.responsePlans['alert-1'],status:'proposed',knowledge_guidance:null};
-assert.match(scope.planHTML('legacy'),/Kế hoạch cũ chưa có nguồn hướng dẫn/);
+assert.match(scope.planHTML('legacy'),/Chưa có nguồn hợp lệ/);
 assert.doesNotMatch(scope.planHTML('legacy'),/data-plan-exec/);
 console.log('Response plan UI checks passed.');
 
@@ -254,7 +364,9 @@ console.log('Response plan UI checks passed.');
   assert.doesNotMatch(planBox.innerHTML,/data-plan-create/);
   finish({status:'proposed',actions:[],summary:'Kế hoạch đã lưu'});
   await pending;
-  assert.match(planBox.innerHTML,/Kế hoạch đã lưu/);
+  assert.equal(scope.responsePlans['alert-load'].summary,'Kế hoạch đã lưu');
+  assert.doesNotMatch(planBox.innerHTML,/Kế hoạch đã lưu/);
+  assert.match(planBox.innerHTML,/Lập lại kế hoạch \(AI\)/);
   scope.api=async()=>{const e=Error('Không kết nối được');e.status=503;throw e};
   await scope.loadPlan('alert-error');
   assert.match(planBox.innerHTML,/Không thể tải kế hoạch/);

@@ -170,20 +170,28 @@ def format_investigation_alert(record):
     grounded = record.get('grounded_response') or {}
     incident_id = report.get('incident_id') or (record.get('investigation') or {}).get('incident_id')
     kb = grounded.get('knowledge_guidance') or {}
+    from agents.response_store import has_guidance
     passages = {p.get('id'):p for p in (kb.get('passages') or []) if isinstance(p, dict) and p.get('id') and p.get('text')}
+    def notification_guidance(action):
+        if kb.get('kind') == 'd3fend':
+            return has_guidance(grounded, action)
+        refs = action.get('guidance_ids') or []
+        return bool(kb.get('playbook_id') and refs and all(ref in passages for ref in refs))
     actions = [a for a in (grounded.get('actions') or []) if isinstance(a, dict) and a.get('status') == 'proposed'
-               and a.get('guidance_ids') and all(ref in passages for ref in a['guidance_ids'])]
-    if grounded.get('status') == 'available' and incident_id and grounded.get('incident_id') == incident_id and kb.get('playbook_id') and actions:
+               and notification_guidance(a)]
+    if grounded.get('status') == 'available' and incident_id and grounded.get('incident_id') == incident_id and actions:
         lines += ['', '🧭 GỢI Ý PHẢN ỨNG CỦA AI']
         for action in actions[:2]:
-            label = _short(_ACTION_LABELS.get(action.get('action')) or action.get('action') or 'Hành động', 40)
+            label = _short((action.get('action') if grounded.get('schema_version') == 2 else
+                            _ACTION_LABELS.get(action.get('action')) or action.get('action')) or 'Hành động', 80)
             target = _short(action.get('target') or 'chưa rõ mục tiêu', 80)
             reason = _short(action.get('reason') or '', 160)
             refs = ', '.join(_short(ref, 15) for ref in action['guidance_ids'][:3])
             lines.append(f"• {label} · {target}" + (f": {reason}" if reason else '') + f" [{refs}]")
             first_ref = action['guidance_ids'][0]
             lines.append(f"  ↳ {_short(first_ref, 15)}: {_short(passages[first_ref]['text'], 110)}")
-        lines.append('📘 Nguồn: ' + _short(kb['playbook_id'], 80) + ' · ' + _short(kb.get('source') or 'không rõ tệp', 100))
+        source = 'MITRE D3FEND' if kb.get('kind') == 'd3fend' else _short(kb['playbook_id'], 80)
+        lines.append('📘 Nguồn: ' + source + ('' if kb.get('kind') == 'd3fend' else ' · ' + _short(kb.get('source') or 'không rõ tệp', 100)))
     elif grounded.get('status') not in ('not_applicable',):
         lines += ['', '🧭 Chưa có gợi ý phản ứng gắn nguồn; xem SOC để kiểm tra.']
     if report.get('needs_analyst') is True:

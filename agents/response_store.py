@@ -5,6 +5,7 @@ is refused. Every simulated action is appended to the runtime response history.
 """
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -20,10 +21,16 @@ class PlanConflict(ValueError):
 def has_guidance(plan, action):
     source = plan.get('knowledge_guidance') or {}
     passages = source.get('passages') or []
-    ids = {p.get('id') for p in passages if isinstance(p, dict) and p.get('text')}
+    by_id = {p.get('id'): p for p in passages if isinstance(p, dict) and p.get('text')}
     refs = action.get('guidance_ids') or []
+    if source.get('kind') == 'd3fend':
+        return bool(source.get('source') == 'MITRE D3FEND' and
+                    re.fullmatch(r'[a-f0-9]{64}', str(source.get('sha256') or '')) and refs and
+                    all(ref in by_id and re.fullmatch(r'D3-[A-Z0-9]+', str(ref)) and
+                        re.fullmatch(r'https://d3fend\.mitre\.org/technique/[A-Za-z0-9:%._~/-]+/?',
+                                     str(by_id[ref].get('source_url') or '')) for ref in refs))
     return bool(source.get('playbook_id') and source.get('source') and source.get('sha256')
-                and refs and all(ref in ids for ref in refs))
+                and refs and all(ref in by_id for ref in refs))
 
 
 class ResponseStore:
@@ -101,12 +108,13 @@ class ResponseStore:
                     raise PlanConflict('Không có hành động ' + action_id + ' trong kế hoạch.')
                 if action_id in approve and actions[action_id]['status'] == 'rejected':
                     raise PlanConflict(f'Hành động {action_id} đã bị cổng chính sách chặn; không thể duyệt.')
-                if action_id in approve and actions[action_id].get('action') == 'block_ip':
+                if action_id in approve and plan.get('schema_version') != 2 and actions[action_id].get('action') == 'block_ip':
                     reason = block_ip_reason(actions[action_id].get('target'), alert)
                     if reason:
                         raise PlanConflict(reason)
                 if action_id in approve and not has_guidance(plan, actions[action_id]):
-                    raise PlanConflict(f'Hành động {action_id} chưa có trích dẫn playbook hợp lệ; hãy lập lại kế hoạch.')
+                    source = 'D3FEND' if (plan.get('knowledge_guidance') or {}).get('kind') == 'd3fend' else 'playbook'
+                    raise PlanConflict(f'Hành động {action_id} chưa có trích dẫn {source} hợp lệ; hãy lập lại kế hoạch.')
             for action_id in approve:
                 actions[action_id]['status'] = 'approved'
             for action_id in decline:
@@ -133,12 +141,13 @@ class ResponseStore:
             if not approved:
                 raise PlanConflict('Chưa có hành động nào được analyst duyệt.')
             for action in approved:
-                if action.get('action') == 'block_ip':
+                if plan.get('schema_version') != 2 and action.get('action') == 'block_ip':
                     reason = block_ip_reason(action.get('target'), alert)
                     if reason:
                         raise PlanConflict(reason)
             if any(not has_guidance(plan, action) for action in approved):
-                raise PlanConflict('Kế hoạch có hành động chưa dẫn playbook hợp lệ; hãy lập lại kế hoạch.')
+                source = 'D3FEND' if (plan.get('knowledge_guidance') or {}).get('kind') == 'd3fend' else 'playbook'
+                raise PlanConflict(f'Kế hoạch có hành động chưa dẫn {source} hợp lệ; hãy lập lại kế hoạch.')
             now = time.time()
             records = []
             guidance = plan['knowledge_guidance']
@@ -146,14 +155,20 @@ class ResponseStore:
             for action in approved:
                 action['status'] = 'simulated'
                 action['executed_at'] = now
-                records.append({'id': 'RA-' + uuid.uuid4().hex, 'plan_id': plan_id, 'alert_id': plan['alert_id'],
+                record = {'id': 'RA-' + uuid.uuid4().hex, 'plan_id': plan_id, 'alert_id': plan['alert_id'],
                                 'incident_id': plan.get('incident_id'), 'action': action['action'],
                                 'target': action['target'], 'status': 'simulated', 'mode': 'simulate',
-                                'created_at': now, 'approved_by': actor, 'command': action['command'],
-                                'rollback': action['rollback'], 'phase': action['phase'], 'impact': action['impact'],
+                                'schema_version': plan.get('schema_version'),
+                                'created_at': now, 'approved_by': actor, 'reason': action.get('reason', ''),
                                 'evidence_ids': action['evidence_ids'], 'guidance_ids': action['guidance_ids'],
-                                'knowledge_guidance': {**{k:guidance.get(k) for k in ('playbook_id','title','source','sha256')},
-                                                       'passages':[passages[ref] for ref in action['guidance_ids']]}})
+                                'knowledge_guidance': {**{k:guidance.get(k) for k in ('kind','playbook_id','title','source','sha256')},
+                                                       'passages':[passages[ref] for ref in action['guidance_ids']]}}
+                # Preserve historical metadata if a pre-update plan has it;
+                # new model-written suggestions contain no preset commands or risk labels.
+                for key in ('command', 'rollback', 'phase', 'impact'):
+                    if key in action:
+                        record[key] = action[key]
+                records.append(record)
             self._save(db, plan, 'executed')
         state = history_store.load()
         state['responses'] = (state.get('responses') or []) + records

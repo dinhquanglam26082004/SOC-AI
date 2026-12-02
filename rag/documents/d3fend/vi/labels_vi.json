@@ -1,0 +1,748 @@
+{
+  "version": 1,
+  "description": "Nhãn do người dùng cung cấp; định nghĩa không có bản dịch.",
+  "source_archive": "D3FEND_tieng_Viet (1).zip",
+  "source_sha256": "b2c7e4efdc277e26550ed5a8fdbf6c6903db6baf66a9e20225d46809cd2048e8",
+  "labels": {
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AccessMediation": {
+      "en": "Access Mediation",
+      "vi": "Kiểm soát trung gian truy cập"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AccessModeling": {
+      "en": "Access Modeling",
+      "vi": "Mô hình hóa truy cập"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AccessPolicyAdministration": {
+      "en": "Access Policy Administration",
+      "vi": "Quản trị chính sách truy cập"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AccountLocking": {
+      "en": "Account Locking",
+      "vi": "Khóa tài khoản"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ActiveLearning": {
+      "en": "Active Learning",
+      "vi": "Học chủ động"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AgentAuthentication": {
+      "en": "Agent Authentication",
+      "vi": "Xác thực agent"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationConfigurationHardening": {
+      "en": "Application Configuration Hardening",
+      "vi": "Tăng cường bảo mật cấu hình ứng dụng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationExceptionMonitoring": {
+      "en": "Application Exception Monitoring",
+      "vi": "Giám sát ngoại lệ ứng dụng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationHardening": {
+      "en": "Application Hardening",
+      "vi": "Tăng cường bảo mật ứng dụng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ApplicationPerformanceMonitoring": {
+      "en": "Application Performance Monitoring",
+      "vi": "Giám sát hiệu năng ứng dụng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AssetInventory": {
+      "en": "Asset Inventory",
+      "vi": "Kiểm kê tài sản"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AssetVulnerabilityEnumeration": {
+      "en": "Asset Vulnerability Enumeration",
+      "vi": "Liệt kê lỗ hổng của tài sản"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AuthenticationCacheInvalidation": {
+      "en": "Authentication Cache Invalidation",
+      "vi": "Vô hiệu hóa bộ nhớ đệm xác thực"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AuthenticationEventThresholding": {
+      "en": "Authentication Event Thresholding",
+      "vi": "Áp dụng ngưỡng sự kiện xác thực"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#AuthorizationEventThresholding": {
+      "en": "Authorization Event Thresholding",
+      "vi": "Áp dụng ngưỡng sự kiện cấp quyền"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#BiometricAuthentication": {
+      "en": "Biometric Authentication",
+      "vi": "Xác thực sinh trắc học"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Certificate-basedAuthentication": {
+      "en": "Certificate-based Authentication",
+      "vi": "Xác thực dựa trên chứng chỉ"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#CertificateAnalysis": {
+      "en": "Certificate Analysis",
+      "vi": "Phân tích chứng chỉ"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#CertificatePinning": {
+      "en": "Certificate Pinning",
+      "vi": "Ghim chứng chỉ"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#CertificateRotation": {
+      "en": "Certificate Rotation",
+      "vi": "Luân chuyển chứng chỉ"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ChangeDefaultPassword": {
+      "en": "Change Default Password",
+      "vi": "Đổi mật khẩu mặc định"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Classification": {
+      "en": "Classification",
+      "vi": "Phân loại"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ClusterAnalysis": {
+      "en": "Cluster Analysis",
+      "vi": "Phân tích phân cụm"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ConfigurationInventory": {
+      "en": "Configuration Inventory",
+      "vi": "Kiểm kê cấu hình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ConnectionAttemptAnalysis": {
+      "en": "Connection Attempt Analysis",
+      "vi": "Phân tích nỗ lực kết nối"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ContentFiltering": {
+      "en": "Content Filtering",
+      "vi": "Lọc nội dung"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ContentFormatConversion": {
+      "en": "Content Format Conversion",
+      "vi": "Chuyển đổi định dạng nội dung"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ContentModification": {
+      "en": "Content Modification",
+      "vi": "Sửa đổi nội dung"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ContentQuarantine": {
+      "en": "Content Quarantine",
+      "vi": "Cách ly nội dung"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ContentRebuild": {
+      "en": "Content Rebuild",
+      "vi": "Tái tạo nội dung"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ContentValidation": {
+      "en": "Content Validation",
+      "vi": "Xác thực nội dung"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ConvolutionalNeuralNetwork": {
+      "en": "Convolutional Neural Network",
+      "vi": "Mạng nơ-ron tích chập"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Correlation": {
+      "en": "Correlation",
+      "vi": "Tương quan"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialCompromiseScopeAnalysis": {
+      "en": "Credential Compromise Scope Analysis",
+      "vi": "Phân tích phạm vi thông tin xác thực bị xâm phạm"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialHardening": {
+      "en": "Credential Hardening",
+      "vi": "Tăng cường bảo mật thông tin xác thực"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialRevocation": {
+      "en": "Credential Revocation",
+      "vi": "Thu hồi thông tin xác thực"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#CredentialRotation": {
+      "en": "Credential Rotation",
+      "vi": "Luân chuyển thông tin xác thực"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DNSAllowlisting": {
+      "en": "DNS Allowlisting",
+      "vi": "Danh sách cho phép DNS"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DNSCacheEviction": {
+      "en": "DNS Cache Eviction",
+      "vi": "Loại bỏ bộ nhớ đệm DNS"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DNSDenylisting": {
+      "en": "DNS Denylisting",
+      "vi": "Danh sách chặn DNS"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DNSTrafficAnalysis": {
+      "en": "DNS Traffic Analysis",
+      "vi": "Phân tích lưu lượng DNS"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DataExchangeMapping": {
+      "en": "Data Exchange Mapping",
+      "vi": "Lập bản đồ trao đổi dữ liệu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DataInventory": {
+      "en": "Data Inventory",
+      "vi": "Kiểm kê dữ liệu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Deceive": {
+      "en": "Deceive",
+      "vi": "Đánh lừa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DecisionTree": {
+      "en": "Decision Tree",
+      "vi": "Cây quyết định"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyEnvironment": {
+      "en": "Decoy Environment",
+      "vi": "Môi trường mồi nhử"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyFile": {
+      "en": "Decoy File",
+      "vi": "Tệp mồi nhử"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyNetworkResource": {
+      "en": "Decoy Network Resource",
+      "vi": "Tài nguyên mạng mồi nhử"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DecoyUserCredential": {
+      "en": "Decoy User Credential",
+      "vi": "Thông tin xác thực người dùng mồi nhử"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Detect": {
+      "en": "Detect",
+      "vi": "Phát hiện"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DisableRemoteAccess": {
+      "en": "Disable Remote Access",
+      "vi": "Vô hiệu hóa truy cập từ xa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DiskEncryption": {
+      "en": "Disk Encryption",
+      "vi": "Mã hóa ổ đĩa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DiskErasure": {
+      "en": "Disk Erasure",
+      "vi": "Xóa dữ liệu ổ đĩa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DiskFormatting": {
+      "en": "Disk Formatting",
+      "vi": "Định dạng ổ đĩa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DiskPartitioning": {
+      "en": "Disk Partitioning",
+      "vi": "Phân vùng ổ đĩa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DomainAccountMonitoring": {
+      "en": "Domain Account Monitoring",
+      "vi": "Giám sát tài khoản miền"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DomainNameReputationAnalysis": {
+      "en": "Domain Name Reputation Analysis",
+      "vi": "Phân tích uy tín tên miền"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#DynamicAnalysis": {
+      "en": "Dynamic Analysis",
+      "vi": "Phân tích động"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#EmailFiltering": {
+      "en": "Email Filtering",
+      "vi": "Lọc email"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#EmailRemoval": {
+      "en": "Email Removal",
+      "vi": "Loại bỏ email"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Evict": {
+      "en": "Evict",
+      "vi": "Loại bỏ"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ExactMatching": {
+      "en": "Exact Matching",
+      "vi": "Đối sánh chính xác"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ExecutableAllowlisting": {
+      "en": "Executable Allowlisting",
+      "vi": "Danh sách cho phép tệp thực thi"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ExecutableDenylisting": {
+      "en": "Executable Denylisting",
+      "vi": "Danh sách chặn tệp thực thi"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ExecutionIsolation": {
+      "en": "Execution Isolation",
+      "vi": "Cô lập thực thi"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileAnalysis": {
+      "en": "File Analysis",
+      "vi": "Phân tích tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileContentAnalysis": {
+      "en": "File Content Analysis",
+      "vi": "Phân tích nội dung tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileCreationAnalysis": {
+      "en": "File Creation Analysis",
+      "vi": "Phân tích hoạt động tạo tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileEncryption": {
+      "en": "File Encryption",
+      "vi": "Mã hóa tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileFormatVerification": {
+      "en": "File Format Verification",
+      "vi": "Xác minh định dạng tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileHashReputationAnalysis": {
+      "en": "File Hash Reputation Analysis",
+      "vi": "Phân tích uy tín giá trị băm của tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileHashing": {
+      "en": "File Hashing",
+      "vi": "Băm tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FileIntegrityMonitoring": {
+      "en": "File Integrity Monitoring",
+      "vi": "Giám sát tính toàn vẹn tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#FirmwareVerification": {
+      "en": "Firmware Verification",
+      "vi": "Xác minh firmware"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#GenerativeAdversarialNetwork": {
+      "en": "Generative Adversarial Network",
+      "vi": "Mạng đối sinh"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Harden": {
+      "en": "Harden",
+      "vi": "Tăng cường bảo mật"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#InboundTrafficFiltering": {
+      "en": "Inbound Traffic Filtering",
+      "vi": "Lọc lưu lượng đi vào"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Isolate": {
+      "en": "Isolate",
+      "vi": "Cô lập"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#M1030": {
+      "en": "Network Segmentation",
+      "vi": "Phân đoạn mạng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Model": {
+      "en": "Model",
+      "vi": "Mô hình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#NetworkIsolation": {
+      "en": "Network Isolation",
+      "vi": "Cô lập mạng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#NetworkTrafficAnalysis": {
+      "en": "Network Traffic Analysis",
+      "vi": "Phân tích lưu lượng mạng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#OperatingSystemMonitoring": {
+      "en": "Operating System Monitoring",
+      "vi": "Giám sát hệ điều hành"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#OperationalRiskAssessment": {
+      "en": "Operational Risk Assessment",
+      "vi": "Đánh giá rủi ro vận hành"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#OutboundTrafficFiltering": {
+      "en": "Outbound Traffic Filtering",
+      "vi": "Lọc lưu lượng đi ra"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#PasswordAuthentication": {
+      "en": "Password Authentication",
+      "vi": "Xác thực bằng mật khẩu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#PasswordRotation": {
+      "en": "Password Rotation",
+      "vi": "Luân chuyển mật khẩu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#PatternMatching": {
+      "en": "Pattern Matching",
+      "vi": "Đối sánh mẫu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#PlatformHardening": {
+      "en": "Platform Hardening",
+      "vi": "Tăng cường bảo mật nền tảng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#PlatformMonitoring": {
+      "en": "Platform Monitoring",
+      "vi": "Giám sát nền tảng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessAnalysis": {
+      "en": "Process Analysis",
+      "vi": "Phân tích tiến trình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessLineageAnalysis": {
+      "en": "Process Lineage Analysis",
+      "vi": "Phân tích cây phả hệ tiến trình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessSelf-ModificationDetection": {
+      "en": "Process Self-Modification Detection",
+      "vi": "Phát hiện tiến trình tự sửa đổi"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessSpawnAnalysis": {
+      "en": "Process Spawn Analysis",
+      "vi": "Phân tích hoạt động sinh tiến trình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessSuspension": {
+      "en": "Process Suspension",
+      "vi": "Tạm dừng tiến trình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ProcessTermination": {
+      "en": "Process Termination",
+      "vi": "Kết thúc tiến trình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ProtocolMetadataAnomalyDetection": {
+      "en": "Protocol Metadata Anomaly Detection",
+      "vi": "Phát hiện bất thường siêu dữ liệu giao thức"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RPCTrafficAnalysis": {
+      "en": "RPC Traffic Analysis",
+      "vi": "Phân tích lưu lượng RPC"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RandomForest": {
+      "en": "Random Forest",
+      "vi": "Rừng ngẫu nhiên"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RecurrentNeuralNetwork": {
+      "en": "Recurrent Neural Network",
+      "vi": "Mạng nơ-ron hồi quy"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RegexMatching": {
+      "en": "Regex Matching",
+      "vi": "Đối sánh biểu thức chính quy"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RegistryKeyDeletion": {
+      "en": "Registry Key Deletion",
+      "vi": "Xóa khóa Registry"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RegressionAnalysis": {
+      "en": "Regression Analysis",
+      "vi": "Phân tích hồi quy"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ReinforcementLearning": {
+      "en": "Reinforcement Learning",
+      "vi": "Học tăng cường"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RemoteTerminalSessionDetection": {
+      "en": "Remote Terminal Session Detection",
+      "vi": "Phát hiện phiên thiết bị đầu cuối từ xa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Restore": {
+      "en": "Restore",
+      "vi": "Khôi phục"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreAccess": {
+      "en": "Restore Access",
+      "vi": "Khôi phục quyền truy cập"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreConfiguration": {
+      "en": "Restore Configuration",
+      "vi": "Khôi phục cấu hình"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreDatabase": {
+      "en": "Restore Database",
+      "vi": "Khôi phục cơ sở dữ liệu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreFile": {
+      "en": "Restore File",
+      "vi": "Khôi phục tệp"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreNetworkAccess": {
+      "en": "Restore Network Access",
+      "vi": "Khôi phục truy cập mạng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#RestoreSoftware": {
+      "en": "Restore Software",
+      "vi": "Khôi phục phần mềm"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ScheduledJobAnalysis": {
+      "en": "Scheduled Job Analysis",
+      "vi": "Phân tích tác vụ định kỳ"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#ScriptExecutionAnalysis": {
+      "en": "Script Execution Analysis",
+      "vi": "Phân tích thực thi script"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Semi-SupervisedLearning": {
+      "en": "Semi-Supervised Learning",
+      "vi": "Học bán giám sát"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SenderReputationAnalysis": {
+      "en": "Sender Reputation Analysis",
+      "vi": "Phân tích uy tín người gửi"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SessionDurationAnalysis": {
+      "en": "Session Duration Analysis",
+      "vi": "Phân tích thời lượng phiên"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SessionTermination": {
+      "en": "Session Termination",
+      "vi": "Kết thúc phiên"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SoftwareInventory": {
+      "en": "Software Inventory",
+      "vi": "Kiểm kê phần mềm"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SoftwareUpdate": {
+      "en": "Software Update",
+      "vi": "Cập nhật phần mềm"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#StandardDeviation": {
+      "en": "Standard Deviation",
+      "vi": "Độ lệch chuẩn"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#StrongPasswordPolicy": {
+      "en": "Strong Password Policy",
+      "vi": "Chính sách mật khẩu mạnh"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SupervisedLearning": {
+      "en": "Supervised Learning",
+      "vi": "Học có giám sát"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SystemCallAnalysis": {
+      "en": "System Call Analysis",
+      "vi": "Phân tích lời gọi hệ thống"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SystemCallFiltering": {
+      "en": "System Call Filtering",
+      "vi": "Lọc lời gọi hệ thống"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SystemFileAnalysis": {
+      "en": "System File Analysis",
+      "vi": "Phân tích tệp hệ thống"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SystemMapping": {
+      "en": "System Mapping",
+      "vi": "Lập bản đồ hệ thống"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#SystemVulnerabilityAssessment": {
+      "en": "System Vulnerability Assessment",
+      "vi": "Đánh giá lỗ hổng hệ thống"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1021": {
+      "en": "Remote Services",
+      "vi": "Dịch vụ từ xa"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1021.001": {
+      "en": "Remote Desktop Protocol",
+      "vi": "Giao thức máy tính từ xa (RDP)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1021.004": {
+      "en": "SSH",
+      "vi": "SSH"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1041": {
+      "en": "Exfiltration Over C2 Channel",
+      "vi": "Đánh cắp dữ liệu qua kênh C2"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1055": {
+      "en": "Process Injection",
+      "vi": "Tiêm mã vào tiến trình (Process Injection)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1059": {
+      "en": "Command and Scripting Interpreter",
+      "vi": "Trình thông dịch lệnh và script"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1059.001": {
+      "en": "PowerShell",
+      "vi": "PowerShell"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1071": {
+      "en": "Application Layer Protocol",
+      "vi": "Giao thức tầng ứng dụng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1071.001": {
+      "en": "Web Protocols",
+      "vi": "Giao thức web"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1071.004": {
+      "en": "DNS",
+      "vi": "DNS"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1075": {
+      "en": "Pass the Hash",
+      "vi": "Pass the Hash"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1076": {
+      "en": "Remote Desktop Protocol",
+      "vi": "Giao thức máy tính từ xa (RDP)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1078": {
+      "en": "Valid Accounts",
+      "vi": "Tài khoản hợp lệ"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1086": {
+      "en": "PowerShell",
+      "vi": "PowerShell"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1097": {
+      "en": "Pass the Ticket",
+      "vi": "Pass the Ticket"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1100": {
+      "en": "Web Shell",
+      "vi": "Web Shell"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1110": {
+      "en": "Brute Force",
+      "vi": "Tấn công vét cạn (Brute Force)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.001": {
+      "en": "Password Guessing",
+      "vi": "Đoán mật khẩu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.002": {
+      "en": "Password Cracking",
+      "vi": "Bẻ khóa mật khẩu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.003": {
+      "en": "Password Spraying",
+      "vi": "Rải mật khẩu (Password Spraying)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1110.004": {
+      "en": "Credential Stuffing",
+      "vi": "Nhồi thông tin xác thực (Credential Stuffing)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1208": {
+      "en": "Kerberoasting",
+      "vi": "Kerberoasting"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1486": {
+      "en": "Data Encrypted for Impact",
+      "vi": "Mã hóa dữ liệu nhằm gây tác động"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1498": {
+      "en": "Network Denial of Service",
+      "vi": "Từ chối dịch vụ mạng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1499": {
+      "en": "Endpoint Denial of Service",
+      "vi": "Từ chối dịch vụ điểm cuối"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1505.003": {
+      "en": "Web Shell",
+      "vi": "Web Shell"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1550.002": {
+      "en": "Pass the Hash",
+      "vi": "Pass the Hash"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1550.003": {
+      "en": "Pass the Ticket",
+      "vi": "Pass the Ticket"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1558.003": {
+      "en": "Kerberoasting",
+      "vi": "Kerberoasting"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1566": {
+      "en": "Phishing",
+      "vi": "Lừa đảo (Phishing)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#T1590.002": {
+      "en": "DNS",
+      "vi": "DNS"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0001": {
+      "en": "Initial Access",
+      "vi": "Truy cập ban đầu"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0002": {
+      "en": "Execution",
+      "vi": "Thực thi"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0003": {
+      "en": "Persistence",
+      "vi": "Duy trì hiện diện (Persistence)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0004": {
+      "en": "Privilege Escalation",
+      "vi": "Leo thang đặc quyền"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0006": {
+      "en": "Credential Access",
+      "vi": "Truy cập thông tin xác thực"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0007": {
+      "en": "Discovery",
+      "vi": "Khám phá"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0008": {
+      "en": "Lateral Movement",
+      "vi": "Di chuyển ngang (Lateral Movement)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0009": {
+      "en": "Collection",
+      "vi": "Thu thập"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0010": {
+      "en": "Exfiltration",
+      "vi": "Đánh cắp dữ liệu ra ngoài (Exfiltration)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0011": {
+      "en": "Command and Control",
+      "vi": "Chỉ huy và điều khiển (C2)"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0040": {
+      "en": "Impact",
+      "vi": "Gây tác động"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0042": {
+      "en": "Resource Development",
+      "vi": "Phát triển tài nguyên"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TA0043": {
+      "en": "Reconnaissance",
+      "vi": "Trinh sát"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TimeSeriesAnalysis": {
+      "en": "Time Series Analysis",
+      "vi": "Phân tích chuỗi thời gian"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Token-basedAuthentication": {
+      "en": "Token-based Authentication",
+      "vi": "Xác thực dựa trên token"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#TransferLearning": {
+      "en": "Transfer Learning",
+      "vi": "Học chuyển giao"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#URLAnalysis": {
+      "en": "URL Analysis",
+      "vi": "Phân tích URL"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#URLReputationAnalysis": {
+      "en": "URL Reputation Analysis",
+      "vi": "Phân tích uy tín URL"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#UnlockAccount": {
+      "en": "Unlock Account",
+      "vi": "Mở khóa tài khoản"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#UnsupervisedLearning": {
+      "en": "Unsupervised Learning",
+      "vi": "Học không giám sát"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#UserAccountPermissions": {
+      "en": "User Account Permissions",
+      "vi": "Quyền tài khoản người dùng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#UserBehaviorAnalysis": {
+      "en": "User Behavior Analysis",
+      "vi": "Phân tích hành vi người dùng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#UserDataTransferAnalysis": {
+      "en": "User Data Transfer Analysis",
+      "vi": "Phân tích truyền dữ liệu của người dùng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#UserGroupPermissions": {
+      "en": "User Group Permissions",
+      "vi": "Quyền nhóm người dùng"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#Variance": {
+      "en": "Variance",
+      "vi": "Phương sai"
+    },
+    "http://d3fend.mitre.org/ontologies/d3fend.owl#WebSessionActivityAnalysis": {
+      "en": "Web Session Activity Analysis",
+      "vi": "Phân tích hoạt động phiên web"
+    }
+  }
+}

@@ -1,104 +1,115 @@
-# Kế hoạch phản ứng do AI đề xuất (bước 7–9)
+# Kế hoạch phản ứng do AI đề xuất
 
 ## Luồng
 
 ```text
-Điều tra đã hoàn tất → analyst bấm "AI lập kế hoạch phản ứng"
-  → tra playbook phù hợp → AI đề xuất hành động, dẫn evidence_id và đoạn playbook
-  → cổng chính sách (code) chặn hành động thiếu căn cứ
-  → analyst duyệt / từ chối từng hành động
-  → thực thi CHẾ ĐỘ MÔ PHỎNG → ghi lịch sử phản ứng
+Cảnh báo + báo cáo điều tra đã lưu
+  → tra cứu nguồn tham khảo trong kho tri thức
+  → AI tự diễn đạt đề xuất, đối tượng, lý do và mã trích dẫn
+  → AI tự đối chiếu bản nháp với định nghĩa nguồn và báo cáo
+  → kiểm tra mã nguồn và mã bằng chứng có tồn tại
+  → chuyên viên đối chiếu nội dung, duyệt hoặc từ chối
+  → ghi nhận mô phỏng và lịch sử
 ```
 
-Không có hành động nào chạy tự động hoặc tác động lên máy thật.
+Khi `RESPONSE_GUIDANCE_MODE=d3fend`, nguồn tham khảo cho bước phản ứng là
+MITRE D3FEND; playbook không được tra trong bước này. Tra cứu playbook phục vụ
+điều tra là một chức năng riêng. Chế độ `playbook` có thể bật lại nếu cần.
 
-## Phân vai
+Với mọi loại cảnh báo, hệ thống lấy mã và tên kỹ thuật ATT&CK nếu rule hoặc
+báo cáo có cung cấp, tìm đồng thời theo ngữ nghĩa và theo các quan hệ suy diễn
+ATT&CK–D3FEND trong dữ liệu MITRE đã lập chỉ mục. Không có bảng ánh xạ viết
+riêng cho từng kiểu tấn công. Mã của rule và quan hệ suy diễn chỉ là gợi ý tìm
+kiếm: chúng không chứng minh kỹ thuật đã xảy ra hoặc biện pháp phù hợp. Nếu
+không có mã ATT&CK, hệ thống chỉ dùng truy vấn ngữ nghĩa từ nội dung sự kiện.
 
-| Việc | Ai làm |
-| --- | --- |
-| Chọn hành động, mục tiêu, lý do, bằng chứng dẫn | AI (`agents/response_planner.py`, một lượt gọi model + tối đa 1 lần sửa JSON hoặc trích dẫn) |
-| Chọn đoạn hướng dẫn cho từng hành động | AI chọn `guidance_ids` từ các đoạn RESPONSE/ESCALATION của playbook; code kiểm tra ID có tồn tại |
-| Mức ảnh hưởng, khả năng hoàn tác, mitigation MITRE, lệnh sẽ chạy, cách hoàn tác | Code (danh mục `CATALOG`) |
-| Kiểm tra mục tiêu có thật trong bằng chứng, chặn hành động gây gián đoạn khi verdict chưa malicious, chặn mục tiêu được bảo vệ | Code (`gate`) |
-| Duyệt từng hành động | Analyst |
-| Thực thi (mô phỏng) và ghi lịch sử | Code (`agents/response_store.py`) |
+Mỗi kế hoạch nhận tối đa 25 tài liệu D3FEND khác nhau; có thể đặt giới hạn thấp
+hơn bằng `RESPONSE_D3FEND_MAX_REFERENCES`. Hệ thống kết hợp thứ hạng tìm kiếm
+vector, từ khóa BM25 và quan hệ ATT&CK suy diễn, sau đó bỏ trùng và chọn những
+nguồn có thứ hạng cao nhất. Đây là phép ước lượng, có thể bỏ sót nguồn phù hợp
+hoặc đưa vào nguồn chưa phù hợp; điểm xếp hạng không phải xác suất hay bằng chứng.
+Kho tri thức không bị giới hạn ở 25 tài liệu. Bản đầy đủ của các nguồn được chọn
+được lưu trong kế hoạch; model nhận định nghĩa gốc theo nhiều nhóm vừa với cửa sổ
+ngữ cảnh. Nếu một định nghĩa quá dài, nội dung được tách tiếp. Bản tiếng Anh và
+tiếng Việt vẫn được lưu để đối chiếu.
 
-## Danh mục hành động
+Chỉ mục vector D3FEND dùng tên và định nghĩa rút gọn để tránh embedding bỏ qua
+những phần quan trọng khi tài liệu dài. Sau khi thay đổi cách lập chỉ mục, chạy
+`python -m rag.ingest --only d3fend` khi ứng dụng đang dừng để cập nhật riêng
+kho D3FEND; không xóa hoặc lập lại các loại tài liệu khác.
 
-| Hành động | Mục tiêu | Pha | Ảnh hưởng |
-| --- | --- | --- | --- |
-| `collect_forensics` | agent của cảnh báo | Bảo toàn chứng cứ | thấp |
-| `block_domain` | domain có trong bằng chứng | Ngăn chặn | thấp |
-| `block_ip` | IP có trong bằng chứng | Ngăn chặn | trung bình |
-| `isolate_host` | agent của cảnh báo | Ngăn chặn | cao |
-| `disable_account` | user có trong bằng chứng | Ngăn chặn | cao |
-| `kill_process` | tiến trình có trong bằng chứng | Loại bỏ | cao |
-| `disable_service` | đường dẫn persistence có trong bằng chứng | Loại bỏ | cao |
-| `increase_monitoring` | agent của cảnh báo | Phục hồi | thấp |
+Ở chế độ D3FEND, bước phản ứng dùng kết luận và những điểm chưa rõ trong báo cáo
+điều tra đã lưu. Không gọi lại công cụ điều tra, không đọc lại log hay gửi nội dung
+bằng chứng gốc cho model. Hệ thống chỉ đọc mã và loại bằng chứng để kiểm tra những
+mã mà báo cáo đã trích dẫn; bằng chứng đầy đủ vẫn ở hồ sơ để chuyên viên đối chiếu.
+Nếu báo cáo dài, phần đưa vào model được rút gọn và có thông báo trên kế hoạch.
+Model không xác minh lại tính đúng đắn của kết luận điều tra khi lập kế hoạch.
 
-Model không thể thêm hành động ngoài danh mục: schema JSON của Ollama và Pydantic đều giới hạn `action`.
+## Cách tạo đề xuất
 
-## Cổng chính sách
+Ở chế độ D3FEND, AI nhận cảnh báo tóm tắt, báo cáo điều tra và định nghĩa của các
+nguồn liên quan. AI tự viết tên hành động, đối tượng và lý do, kèm mã tài liệu
+và, nếu phù hợp, mã bằng chứng có trong báo cáo. Code
+không đưa danh mục hành động có mô tả mẫu cho AI, không tự gán mức ảnh hưởng,
+mã giảm thiểu, lệnh mô phỏng hay lệnh hoàn tác. Thứ tự đề xuất do AI trả về.
 
-Một hành động bị đánh dấu `rejected` (analyst không thể duyệt) khi:
+Code kiểm tra mã trích dẫn có thuộc dữ liệu của lượt điều tra và nguồn đã cấp
+hay không. Với nguồn D3FEND, model thực hiện thêm một lượt tự đối chiếu từng
+nguồn với từng đề xuất. Đề xuất chưa có nguồn được model xác nhận chuyển vào mục
+chuyên viên xác minh và không tự đưa vào gợi ý Telegram; chuyên viên vẫn có thể
+đối chiếu và duyệt mô phỏng. Đây là tự đánh giá của cùng model,
+không chứng minh đoạn MITRE phù hợp với hành động hoặc sự cố. Nếu lượt này lỗi,
+không hiển thị bản nháp như đề xuất có nguồn. Chuyên viên cần đối chiếu nguồn
+gốc và bằng chứng trước khi duyệt. Nếu không có tài liệu D3FEND hợp lệ, hệ thống không tự
+thay thế bằng playbook. Bản dịch tiếng Việt của định nghĩa được đánh dấu là dịch
+tự động; nội dung gốc vẫn được lưu để đối chiếu.
 
-- dẫn `evidence_id` không thuộc cuộc điều tra, hoặc chỉ dẫn tài liệu hướng dẫn;
-- không dẫn đoạn playbook hợp lệ hoặc dẫn một `guidance_id` không có trong nguồn đã cấp;
-- đoạn được dẫn không có từ ngữ thể hiện loại hành động theo kiểm tra đơn giản của hệ thống;
-- không dẫn bằng chứng nào (trừ `collect_forensics`, `increase_monitoring`);
-- mục tiêu không xuất hiện trong bằng chứng được dẫn hoặc cảnh báo gốc;
-- mục tiêu host không phải agent của cảnh báo;
-- mục tiêu nằm trong danh sách bảo vệ (`127.0.0.1`, tên manager, `RESPONSE_PROTECTED_TARGETS`);
-- hành động không phải loại ảnh hưởng thấp trong khi verdict chưa là `malicious`.
+Tên tiếng Việt được kết hợp từ bản dịch người dùng cung cấp và tệp bổ sung
+`rag/documents/d3fend/vi/titles_supplement_vi.json`. Tệp bổ sung giữ tên tiếng Anh
+để kiểm tra tương ứng với ontology trước khi lập chỉ mục; mỗi tài liệu được lập
+chỉ mục vẫn chứa cả tên và định nghĩa gốc tiếng Anh. Có thể tìm theo cả hai ngôn ngữ.
+Với kế hoạch cũ, API chỉ bổ sung bản dịch cho phần hiển thị, không sửa nội dung hay
+mã kiểm tra của nguồn đã lưu. Định nghĩa mới chỉ được dùng để hiển thị khi khớp
+với mã băm của định nghĩa tiếng Anh trong bản chụp cũ.
 
-Verdict lấy theo đánh giá của analyst nếu đã review, nếu chưa thì theo báo cáo của model. Verdict `benign` không lập kế hoạch.
+Kế hoạch mới lưu `schema_version: 2`; kế hoạch và lịch sử cũ vẫn giữ nguyên dữ
+liệu. Lập lại kế hoạch để có đề xuất theo cách mới. Với kế hoạch cũ, cơ chế bảo
+vệ mục tiêu chặn IP cũ vẫn được áp dụng khi duyệt hoặc mô phỏng.
 
-Kế hoạch lưu tên/ID playbook, tên tệp, SHA-256 nội dung và bản chụp các đoạn RESPONSE
-đã cấp cho model, bao gồm mục ESCALATION khi có. UI hiển thị đoạn model chọn cùng từng hành động. Kiểm tra chủ đề
-và ID trích dẫn không chứng minh nội dung đoạn thực sự phù hợp; analyst cần đọc
-nguồn và bằng chứng trước khi quyết định. Bộ kiểm tra từ ngữ có thể bỏ sót diễn đạt
-hợp lệ hoặc chấp nhận đoạn chưa phù hợp về ngữ cảnh; đó không phải kiểm định ngữ nghĩa.
-Tài liệu hướng dẫn không phải bằng chứng
-cho sự cố. Nếu kho không khả dụng, không tìm thấy playbook phù hợp, hoặc playbook
-thiếu mục RESPONSE, hệ thống báo lỗi và không tạo kế hoạch. Kế hoạch cũ chưa có
-trích dẫn không thể được duyệt hoặc thực thi mô phỏng; cần lập lại kế hoạch.
+## Duyệt và mô phỏng
 
-Sau khi điều tra, hệ thống tra playbook và gọi model thêm một lượt (có thể có một
-lượt sửa) để tạo gợi ý ngắn có trích dẫn. Các lượt này được ghi vào hoạt động AI
-và nằm ngoài số lượt của graph điều tra. UI và Telegram chỉ hiển thị các gợi ý
-vượt qua kiểm tra bằng chứng, trích dẫn và chính sách; chúng cùng dùng dữ liệu
-`grounded_response` gắn với đúng incident. Báo cáo gốc của model vẫn được lưu,
-nhưng các khuyến nghị cũ không được tự gán nguồn sau khi sinh. Nếu không có nguồn,
-model lỗi hoặc không có hành động đủ điều kiện, trạng thái được báo rõ và không
-thay thế bằng gợi ý không nguồn. Lập kế hoạch phản ứng chi tiết vẫn do analyst
-khởi tạo và chỉ hỗ trợ mô phỏng.
+Chuyên viên chọn từng đề xuất để duyệt hoặc từ chối. Mục mô phỏng chỉ ghi nhận
+đề xuất đã duyệt trong lịch sử; không thực hiện lệnh hoặc thay đổi máy. Các kế
+hoạch cũ có thể chứa lệnh mẫu đã lưu, nhưng giao diện mới không đưa chúng thành
+hướng dẫn phản ứng. Chưa có adapter thực thi thật: `RESPONSE_EXECUTION_MODE`
+khác `simulate` trả HTTP 501.
 
-Với thay đổi tài khoản Linux, rule 101201/101202 dùng playbook leo thang đặc quyền;
-rule 101200 và Wazuh 5901 dùng playbook quản lý tài khoản. Chọn nguồn này là
-deterministic, không phụ thuộc thứ hạng RAG. `no_actions` có nghĩa không có hành động
-nào đồng thời đủ bằng chứng, trích dẫn và điều kiện chính sách; không có nghĩa là
-không tìm thấy alert hoặc playbook. Không tự tạo hành động chỉ để tránh kết quả rỗng.
+Verdict benign hiện vẫn không tạo kế hoạch qua API; với điều tra adaptive v2
+có verdict inconclusive, gợi ý tự động mặc định được hoãn để chuyên viên chủ
+động yêu cầu. Các điều kiện này thuộc luồng điều tra hiện tại.
 
 ## API
 
 | Endpoint | Mục đích |
 | --- | --- |
-| `POST /api/alerts/{id}/response/plan` | AI lập kế hoạch (cảnh báo gộp dùng điều tra của cảnh báo đại diện) |
-| `GET /api/alerts/{id}/response/plan` | Kế hoạch mới nhất |
-| `POST /api/response/plans/{plan_id}/decision` | `{"approve": [...], "decline": [...], "notes": "..."}` |
-| `POST /api/response/execute` | `{"plan_id": "..."}` — thực thi mô phỏng các hành động đã duyệt, mỗi kế hoạch một lần |
-| `GET /api/response/history` | Lịch sử hành động đã thực thi (mô phỏng) |
+| `POST /api/alerts/{id}/response/plan` | Tạo kế hoạch cho cuộc điều tra đã hoàn tất. |
+| `GET /api/alerts/{id}/response/plan` | Xem kế hoạch mới nhất của lượt điều tra. |
+| `POST /api/response/plans/{plan_id}/decision` | Lưu các đề xuất được duyệt hoặc từ chối. |
+| `POST /api/response/execute` | Ghi nhận mô phỏng đề xuất đã duyệt. |
+| `GET /api/response/history` | Xem lịch sử ghi nhận mô phỏng. |
 
 ## Cấu hình
 
-| Biến | Mặc định |
-| --- | --- |
-| `RESPONSE_EXECUTION_MODE` | `simulate`; giá trị khác trả HTTP 501 vì chưa có adapter thực thi thật |
-| `RESPONSE_PROTECTED_TARGETS` | rỗng; danh sách IP/host/domain không bao giờ được đề xuất, phân cách bằng dấu phẩy |
-| `RESPONSE_CONTEXT_CHARS` | `3500`; ký tự bằng chứng đưa vào prompt lập kế hoạch |
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `RESPONSE_GUIDANCE_MODE` | `playbook` | Nguồn tham khảo phản ứng; dùng `d3fend` để tạm dừng playbook. |
+| `RESPONSE_D3FEND_MAX_REFERENCES` | `25` | Số nguồn D3FEND tối đa trong mỗi kế hoạch; đặt từ 1 đến 25. |
+| `OLLAMA_NUM_CTX` | `4096` | Cửa sổ ngữ cảnh của mỗi lượt gọi model. |
+| `OLLAMA_NUM_PREDICT` | `1024` | Số token đầu ra tối đa của mỗi lượt gọi model. |
+| `RESPONSE_CONTEXT_CHARS` | `3500` | Giới hạn tóm tắt bằng chứng trong chế độ playbook cũ; không áp dụng cho chế độ D3FEND. |
+| `RESPONSE_EXECUTION_MODE` | `simulate` | Chỉ ghi nhận mô phỏng. |
+| `RESPONSE_PROTECTED_TARGETS` | rỗng | Bảo vệ mục tiêu IP của kế hoạch theo định dạng cũ. |
 
-## Giới hạn
-
-- Thực thi chỉ là mô phỏng: lịch sử ghi lệnh sẽ chạy và cách hoàn tác, không có lệnh nào chạy trên host.
-- Mục tiêu chỉ được kiểm tra là *có xuất hiện* trong bằng chứng; điều đó không chứng minh hành động là đúng. Analyst vẫn là người quyết định.
-- Lập kế hoạch dùng chung một lượt model với điều tra (`AI_MAX_CONCURRENCY`), nên có thể phải chờ khi worker đang điều tra.
+Giới hạn tài liệu phụ thuộc cửa sổ ngữ cảnh của model và không bảo đảm tìm được
+mọi biện pháp MITRE liên quan. Bằng chứng quan sát có thể thiếu hoặc bị cắt;
+tài liệu hướng dẫn không chứng minh sự cố đã xảy ra.
