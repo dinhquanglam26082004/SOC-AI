@@ -32,8 +32,8 @@ class RecoveryPolicy(unittest.TestCase):
             self.assertTrue(check(batches=[batch('kernel',status)]))
     def test_knowledge_does_not_satisfy(self):
         self.assertTrue(check(batches=[batch('search_knowledge','ok')]))
-    def test_unrelated_empty_read_does_not_satisfy_candidate_source(self):
-        self.assertTrue(check(batches=[batch('dns','empty')]))
+    def test_prior_empty_read_is_coverage_not_a_planner_routing_gate(self):
+        self.assertEqual(check(batches=[batch('dns','empty')]), {})
     def test_no_tool_budget(self):
         self.assertEqual(check(remaining=0),{})
     def test_no_telemetry_grant(self):

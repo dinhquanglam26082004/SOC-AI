@@ -36,10 +36,9 @@ def effective_arguments(tool, arguments, alert):
     args = dict(arguments)
     if tool == 'search_rootkit_evidence':
         from agents.rootkit_evidence import extract_pid
-        target = extract_pid(alert)
-        if args.get('pid') is not None and args['pid'] != target:
-            raise ValueError('PID must match the triggering alert')
-        args['pid'] = target
+        # Explicit PID is retained. Only omitted PID resolves to the trigger default.
+        if args.get('pid') is None:
+            args['pid'] = extract_pid(alert)
         # Rootkit IP is scope checked but is not used as a result filter.
         args['ip'] = None
     return args

@@ -51,8 +51,7 @@ class QueryMemoryTests(unittest.TestCase):
         a = effective_arguments('search_rootkit_evidence',{'pid':None,'ip':None}, {})
         b = effective_arguments('search_rootkit_evidence',{'pid':6778,'ip':'10.0.0.1'}, {})
         self.assertEqual(a,b)
-        with self.assertRaises(ValueError):
-            effective_arguments('search_rootkit_evidence',{'pid':123}, {})
+        self.assertEqual(effective_arguments('search_rootkit_evidence',{'pid':123}, {})['pid'], 123)
         self.assertEqual(effective_arguments('search_auth_events',{'ip':'10.0.0.1'},{}),{'ip':'10.0.0.1'})
 
     def test_other_agent_and_outside_scope_do_not_invalidate(self):

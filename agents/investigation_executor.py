@@ -120,6 +120,8 @@ class TaskToolExecutor:
             return KnowledgeQuestion.model_validate(args).model_dump()
         canonical = self.tools.normalized_args(action.tool, args)
         validate_temporal_arguments(action.tool, canonical, self.tools.since, self.tools.until)
+        if action.tool == "summarize_zeek_flows":
+            self.tools.validate_flow_scope(canonical)
         if "agent_id" in canonical:
             self.tools.validate_event_scope(canonical)
         if action.tool == "get_alert" and canonical["alert_id"] != self.tools.alert["id"]:
@@ -235,7 +237,11 @@ class TaskToolExecutor:
                             self.tools.store.path, self.tools.agent, self.tools.since,
                             self.tools.until, rootkit=rootkit)
                     version = scoped_revisions[scope_key] or event_revision(self.tools.store.path) or self.batch_id
-                fingerprint = digest([action.tool, args, self.tools.agent, self.tools.since, self.tools.until, version])
+                # Changed tool semantics must not reuse pre-patch cached results.
+                identity = [action.tool, args, self.tools.agent, self.tools.since, self.tools.until, version]
+                if action.tool in {"search_rootkit_evidence", "summarize_zeek_flows", "get_event_details"}:
+                    identity.append("capability-v1")
+                fingerprint = digest(identity)
                 # Never expose the actual hash or local database path in audit UI.
                 basis = version[0] if isinstance(version,list) and version and version[0] in {"scoped-v2","knowledge-v1"} else ("batch_only" if version == self.batch_id else "global_fallback")
                 cache_bases[fingerprint] = basis

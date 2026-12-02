@@ -51,7 +51,7 @@ def add_adaptive_detail(audit, detail):
         item = _pick(m, ('task_id','plan_version'))
         if kind == 'task_batch' and row['state'] == 'completed':
             key = (v.get('plan_version', m.get('plan_version')), v.get('task_id', m.get('task_id')))
-            batch = {**_pick(v, ('batch_id','model_call_id','status','error','reason','decision_reused','metrics')),
+            batch = {**_pick(v, ('batch_id','model_call_id','status','error','reason','decision_reused','metrics','offered_tool_names','visible_evidence_ids')),
                      'batch_id': v.get('batch_id', row['id']), 'started': row['started'], 'finished': row['finished'],
                      'actions': [_pick(a, ('action_id','task_id','tool','hypothesis_ids','question','rationale',
                          'arguments','status','error','evidence_ids','guidance_ids','returned_count','observations',

@@ -11,12 +11,25 @@ import time
 from common.log_index import utc_stamp
 
 
-def summarize(path, agent, alert, args, lower, upper, timeout):
+def summarize(path, agent, alert, args, lower, upper, timeout, *, allowed_ips=None):
     try:
         src=str(ipaddress.ip_address(args['src_ip'])); dst=str(ipaddress.ip_address(args['dst_ip']))
         since=utc_stamp(args['since']); until=utc_stamp(args['until'])
-        if src != alert.get('src_ip') or dst != alert.get('dst_ip') or str(args['dst_port']) != str(alert.get('dst_port')):
-            raise ValueError('Source, destination and port must match the triggering alert')
+        # Production passes scoped_ips(): endpoints from trigger OR collected evidence.
+        # Direct callers without a grant retain the safe alert IP allowlist, not the old tuple/port match.
+        values = allowed_ips if allowed_ips is not None else (alert.get('src_ip'), alert.get('dst_ip'), (alert.get('agent') or {}).get('ip'))
+        approved = set()
+        for value in values:
+            if value is None:
+                continue
+            try:
+                approved.add(str(ipaddress.ip_address(value)))
+            except ValueError:
+                continue
+        if src not in approved or dst not in approved:
+            raise ValueError('Endpoint IP outside authorized incident observations')
+        if type(args['dst_port']) is not int or not 1 <= args['dst_port'] <= 65535:
+            raise ValueError('Invalid destination port')
         seconds=(datetime.fromisoformat(until.replace('Z','+00:00'))-datetime.fromisoformat(since.replace('Z','+00:00'))).total_seconds()
         if since<lower or until>upper or not 0<seconds<=1800:
             raise ValueError('Window must be within incident scope and have positive duration')

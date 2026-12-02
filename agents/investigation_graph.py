@@ -20,7 +20,7 @@ from agents.investigation_policy import hypotheses as normalize_hypotheses, asse
 from agents.investigation_store import encode
 from agents.investigation_tools import LocalTools, MODELS, definitions
 from agents.investigation_context import pack_evidence
-from agents.investigation_profiles import tools_for, context_hint, baseline_calls, listener_change
+from agents.investigation_profiles import listener_change
 from common.ollama_client import chat_messages
 
 
@@ -236,7 +236,6 @@ class InvestigationGraph:
             if scope.get(boundary):
                 scope[boundary+'_local']=datetime.fromisoformat(
                     scope[boundary].replace('Z','+00:00')).astimezone(local_zone).isoformat()
-        profile=context_hint(self.alert)
         listener=listener_change(self.alert)
         trigger=next((e for e in self.audit.evidence(self.id) if e['evidence_type']=='trigger'),None)
         source_change=(trigger.get('data') or {}).get('listener_changes') if trigger else None
@@ -251,7 +250,6 @@ class InvestigationGraph:
             if compared else None)
         return {'alert_id':self.alert['id'],'scope':scope,
                 'display_timezone':timezone_name,
-                **({'alert_profile':profile} if profile else {}),
                 'investigation_frame':{
                     'known': (['Wazuh ghi nhận thay đổi trạng thái cổng lắng nghe trên endpoint.',
                                'Đã đối chiếu các dòng listener trong full_log và previous_output; xem source_change.']
@@ -284,37 +282,7 @@ class InvestigationGraph:
                                   'agent_name':(self.alert.get('agent') or {}).get('name')})
         result=self.tool('get_alert',{'alert_id':self.alert['id']})
         observations=[{'tool':'get_alert','status':result['status']}]
-        # Rule 100142 uses a 10-second manager window. The retained event time
-        # may differ from Zeek packet time; summary explicitly reports its basis.
-        if str(self.alert.get('rule',{}).get('id'))=='100142':
-            from datetime import datetime,timedelta,timezone
-            anchor=datetime.fromisoformat(self.alert['timestamp'].replace('Z','+00:00'))
-            args={'src_ip':self.alert.get('src_ip'),'dst_ip':self.alert.get('dst_ip'),
-                  'dst_port':self.alert.get('dst_port'),
-                  'since':(anchor-timedelta(seconds=10)).astimezone(timezone.utc).isoformat(),
-                  'until':anchor.astimezone(timezone.utc).isoformat()}
-            try:
-                args['dst_port']=int(args['dst_port'])
-                aggregate=self.tool('summarize_zeek_flows',args)
-                observations.append({'tool':'summarize_zeek_flows','status':aggregate['status'],
-                    'error':aggregate.get('error'),'count':len(aggregate.get('items',[])),
-                    'flow_summary':aggregate.get('summary'),'aggregate_evidence_id':aggregate.get('aggregate_evidence_id')})
-            except (ValueError,TypeError,WorkflowError):
-                observations.append({'tool':'summarize_zeek_flows','status':'unavailable','error':'missing_scope_or_budget','count':0})
-
-        for name,args in baseline_calls(self.alert,self.tools.since,self.tools.until):
-            if self.allowed is not None and name not in self.allowed:
-                continue
-            result=self.tool(name,args,{'question':'Thu thập bằng chứng nền theo loại cảnh báo.',
-                                        'reason':'Quy trình tự động, không do model chọn.'})
-            entry={'tool':name,'status':result['status'],'error':result.get('error'),
-                   'count':len(result.get('items',[])),'truncated':result.get('truncated',False),'automatic':True}
-            if 'total_matched' in result:
-                entry['total_matched']=result['total_matched']
-            if result.get('summary'):
-                entry['dns_summary']=result['summary']
-                entry['aggregate_evidence_id']=result.get('aggregate_evidence_id')
-            observations.append(entry)
+        # Only get_alert is automatic. All further queries are model-selected.
 
         return {'round':0,'messages':[], 'pending':[], 'hypotheses':[],
                 'review':{},'review_checks':[],'requested_questions':[], 'stagnant_rounds':0,
@@ -653,7 +621,7 @@ class InvestigationGraph:
             self.run=previous if previous and previous['status']=='running' else self.audit.create(alert['id'],self.default_limits.model_dump())
             self.id,self.alert=self.run['id'],alert
             self.limits=Limits.model_validate(self.run['summary']['limits'])
-            self.allowed=tools_for(alert,list(MODELS))
+            self.allowed=[name for name in MODELS if name != 'get_alert']
             self.context_starved=False
             self.tools=LocalTools(self.store,self.audit,self.id,alert,self.limits.tool_seconds,self.retrieve,
                                   allowed_tools=set(self.allowed)|{'get_alert'})
