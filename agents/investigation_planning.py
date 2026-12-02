@@ -62,6 +62,11 @@ class InvestigationPlanning:
                         sources.get(registry[name]["source"]) in {"observed", "retained_alert"}}
         triage_prompt = TRIAGE_PROMPT + (" Detector claims are not independent observations. Identify the central claim and plausible alternatives. Ask only specific, testable questions about it. Return queries: []." if lean else "")
         plan_prompt = PLAN_PROMPT + (" Use 1-2 independent tasks, dependencies: []. First/high priority must directly verify the triggering observation using the most specific available source capability. Contextual activity is secondary and needs a concrete link. Criteria must permit confirmation OR disconfirmation; never require malicious evidence. Keep text short." if lean else "")
+        # Only the active Adaptive V2 (lean) path changes. Preserve legacy evaluation.
+        if lean:
+            self.inputs.prepare_mitre_context()
+            triage_prompt += " MITRE context is reference only; alert mappings may be wrong. Use analytics to form testable hypotheses, not as proof."
+            plan_prompt += " Use MITRE analytics to identify observable evidence; match it to candidate sources. Do not assume a technique occurred."
         deadline = started + limits.seconds
         max_calls = min(limits.model_calls, 4)
         attempts = 0

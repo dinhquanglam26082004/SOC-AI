@@ -97,6 +97,15 @@ class InvestigationInputs:
                 "observed_facts": deepcopy(facts), "entities": deepcopy(entities), "scope": tools.envelope("ok")["scope"],
                 "limits": self.limits.model_dump(), "remaining_calls": remaining}
 
+    def prepare_mitre_context(self):
+        """Resolve alert mappings once per incident planning run; no tool/model charge."""
+        from rag.mitre_context import lookup, audit_metadata
+        if not hasattr(self, "_mitre_planning_context"):
+            self._mitre_planning_context = lookup(self._tools.alert)
+            self._tools.audit.update(self._tools.incident_id, {
+                "mitre_retrieval": audit_metadata(self._mitre_planning_context)})
+        return self._mitre_planning_context
+
     def catalog(self):
         tools = self._tools
         return data_catalog(tools.store.path, tools.envelope("ok")["scope"], self.limits.tool_seconds)
@@ -286,6 +295,22 @@ class InvestigationInputs:
             elif contains_excerpt(summary):
                 packet["truncated"] = True
         add_fields("entities", context["entities"])
+        # Reserve the remaining context for MITRE before optional/redundant facts.
+        # The trigger, rule, and incident entities retain priority.
+        mitre = getattr(self, "_mitre_planning_context", None)
+        if role in {"triage", "planner"} and mitre and mitre["status"] != "no_ids":
+            from rag.mitre_context import pack_context
+            allowance = min(1200, budget - len(_encode(packet).encode("utf-8")) - 20)
+            packed = pack_context(mitre, allowance)
+            if packed is not None:
+                packet["mitre_context"] = packed
+                if not fits():
+                    del packet["mitre_context"]
+                    packet["truncated"] = True
+                elif (packed["omitted_ids"] or any(t["omitted_analytics"] for t in packed["techniques"])):
+                    packet["truncated"] = True
+            else:
+                packet["truncated"] = True
         add_fields("facts", {k: v for k, v in facts.items() if k not in ("timestamp", "rule")})
         raw = context["raw_alert"] or {}
         if raw.get("full_log"):
