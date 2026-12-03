@@ -12,14 +12,15 @@ from pydantic import Field
 from agents.investigation_context import compact_auth_summary, compact_dns_summary, compact_flow_summary
 from agents.investigation_inputs import KnowledgeQuestion, PRELIMINARY_READS
 from agents.investigation_query_memory import effective_arguments, scoped_revision
-from agents.investigation_plan_schema import HypothesisRefs, Label, Reference, StructuredOutput
+from agents.investigation_plan_schema import Explanation, HypothesisRefs, Label, Reference, StructuredOutput
 from agents.investigation_schema import WorkflowError
 from agents.investigation_store import encode
 
 
 READ_OK = {"ok", "empty", "truncated"}
 REFERENCE_TOOLS = {"search_runbook", "search_knowledge"}
-ActionText = Annotated[str, Field(min_length=1, max_length=320)]
+ACTION_TEXT_LIMIT = 600
+ActionText = Explanation(ACTION_TEXT_LIMIT)
 
 
 class TaskAction(StructuredOutput):
@@ -135,7 +136,11 @@ class TaskToolExecutor:
                 raise WorkflowError("dependency_evidence_missing", "The dependency returned no collected event")
             args["evidence_id"] = factual[0]
         if action.tool == "search_knowledge":
-            return KnowledgeQuestion.model_validate(args).model_dump()
+            canonical = KnowledgeQuestion.model_validate(args).model_dump()
+            offered = self.inputs.registry()['search_knowledge']['parameters']['properties']['corpus']['enum']
+            if canonical['corpus'] not in offered:
+                raise PermissionError('Knowledge corpus outside the current grant')
+            return canonical
         canonical = self.tools.normalized_args(action.tool, args)
         # Validate before any cache lookup, not just before the physical read.
         if action.tool in {'summarize_dns_activity', 'compare_dns_baseline', 'summarize_zeek_flows'}:
@@ -176,7 +181,9 @@ class TaskToolExecutor:
         if result.get("aggregate_evidence_id"):
             initial.append(result["aggregate_evidence_id"])
         observations = {key: result[key] for key in ("scope", "coverage", "truncated", "total_matched",
-                        "aggregate_evidence_id") if key in result}
+                        "aggregate_evidence_id", "count_unit", "detail", "interpretation", "target_pid",
+                        "snapshot_count", "positive_snapshot_count", "source_coverage", "consolidated_count",
+                        "candidate_limit_reached", "total_matched_is_lower_bound") if key in result}
         if "authentication_summary" in result:
             observations["authentication_summary"] = compact_auth_summary(result["authentication_summary"])
         if "summary" in result:

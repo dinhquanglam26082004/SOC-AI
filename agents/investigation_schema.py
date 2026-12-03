@@ -1,4 +1,5 @@
 """Validated graph outputs and explicit resource limits."""
+import os
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -55,6 +56,14 @@ class Limits(BaseModel):
     seconds: float = Field(default=900, ge=1, le=3600)
     tool_seconds: float = Field(default=15, ge=0.01, le=60)
     context_chars: int = Field(default=9000, ge=2000, le=16000)
+
+    @classmethod
+    def configured(cls):
+        return cls(progress_mode=os.getenv('AI_GRAPH_PROGRESS_MODE','true').lower() == 'true', **{key: os.environ[env] for key, env in {
+            'rounds':'AI_GRAPH_MAX_ROUNDS', 'model_calls':'AI_GRAPH_MAX_MODEL_CALLS',
+            'tool_calls':'AI_GRAPH_MAX_TOOL_CALLS', 'seconds':'AI_GRAPH_TIMEOUT',
+            'tool_seconds':'AI_TOOL_TIMEOUT', 'context_chars':'AI_GRAPH_CONTEXT_CHARS'}.items() if env in os.environ})
+
 
 class WorkflowError(RuntimeError):
     def __init__(self, code, detail):

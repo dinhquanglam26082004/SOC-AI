@@ -132,9 +132,9 @@ alert cuối; không suy ra Agent online/offline từ im lặng. Xác minh Agent
 | WAZUH_AI_MIN_LEVEL | 7; đây là chính sách điều tra, không phải nhãn tấn công |
 | WAZUH_AI_RULE_ALLOWLIST | Rule ID bổ sung đủ điều kiện AI |
 | WAZUH_AI_GROUP_ALLOWLIST | syscheck; FIM vẫn điều tra dù dưới ngưỡng |
-| SOC_AI_V2_TIMEOUT / SOC_AI_V2_MODEL_CALLS / SOC_AI_V2_TOOL_CALLS | 300 giây / 10 / 12; giới hạn Adaptive V2 |
-| SOC_AI_V2_TOOL_TIMEOUT / SOC_AI_V2_CONTEXT_CHARS | 15 giây / 9000 ký tự |
-| SOC_AI_V2_FINAL_RESERVE_SECONDS / SOC_AI_V2_BATCHES_PER_TASK / SOC_AI_V2_MAX_REPLANS | 45 / 3 / 2 |
+| SOC_AI_INVESTIGATION_ENGINE | adaptive_v3; legacy chỉ để tương thích V1 |
+| SOC_AI_V3_TIMEOUT / SOC_AI_V3_MODEL_CALLS / SOC_AI_V3_TOOL_CALLS | 300 giây / 10 / 12 |
+| SOC_AI_V3_ROUNDS / SOC_AI_V3_CONTEXT_CHARS / AI_TOOL_TIMEOUT | 3 vòng / 14000 byte context tối đa / 15 giây mỗi tool |
 | AI_QUEUE_LIMIT | 1000 queued/running; đầy trả 503 để forwarder giữ và retry |
 | TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID | Tùy chọn; gửi tóm tắt sau mỗi điều tra AI thành công |
 | WAZUH_MAX_PAYLOAD_BYTES | 262144; lớn hơn trả 413, forwarder đưa DLQ |
@@ -259,3 +259,15 @@ rule catalog, evidence requirements, deployment, and limitations.
 For suspected DoS detections, see [DoS policy and victim installation](docs/zeek-dos.md).
 Live aggregation requires installing the supplied Zeek policy on the victim;
 the Manager-only fallback counts failed TCP log records.
+
+## Luồng điều tra V3
+
+Một lần lập giả thuyết, câu hỏi và chọn tool; sau mỗi vòng thu thập, AI đánh giá chung mọi câu hỏi còn mở và mọi giả thuyết rồi chọn truy vấn mới hoặc kết luận. Context dùng bí danh E1, E2 cho evidence, còn API/database giữ nguyên EV-ID. Báo cáo được dựng từ assessment cuối, không gọi model viết lại.
+
+Các module thực thi V2 đã được loại bỏ. Hồ sơ và các bảng V2 cũ được giữ nguyên; API vẫn hiển thị lịch sử V2. Không tự chuyển checkpoint V2 đang chạy sang V3. MITRE vẫn có thể được tra cứu qua search_knowledge; không có ánh xạ Technique-to-tool cứng.
+
+Sau cập nhật cần build lại riêng app theo Compose và override runtime hiện có. Không cần ingest lại RAG, xóa volume hoặc chạy migration dữ liệu.
+
+### Temporary tool policy
+
+V3 does not grant `search_runbook` or the `playbooks` corpus to the investigator, and automatic post-investigation playbook retrieval is disabled for V3. Existing runbooks are retained; explicit analyst response-planning requests remain separate. MITRE/CVE lookup is reference-only. Both tool interfaces use the same parameter descriptions. Query results retain scope/coverage, truncation and snapshot counters; stored records are not automatically verified findings.

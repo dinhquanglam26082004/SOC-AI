@@ -1,4 +1,4 @@
-"""Adaptive V2 benchmark over isolated retained telemetry."""
+"""Phase 8: paired legacy/adaptive V3 benchmark over isolated retained telemetry."""
 import argparse
 import csv
 from copy import deepcopy
@@ -51,7 +51,7 @@ def prepare(case):
 
 
 def run_case(case, records, engine, repeat, limits, model, host, include_report=False):
-    from agents.investigation_workflow_v2 import AdaptiveWorkflow
+    from agents.investigation_graph import InvestigationGraph
     from agents.investigation_store import InvestigationStore
     from common.event_store import EventStore
     result={'case':case['id'],'scenario':case['scenario'],'dataset':case['dataset'],
@@ -72,8 +72,10 @@ def run_case(case, records, engine, repeat, limits, model, host, include_report=
         alert=store.get(alert_id)
         if alert is None:
             raise RuntimeError('Trigger was not retained by EventStore')
-        graph=AdaptiveWorkflow(store,audit,checkpoint_path=path/'checkpoints.sqlite3',model=model,limits=limits)
+        graph=InvestigationGraph(store,audit,checkpoint_path=path/'checkpoints.sqlite3',model=model,limits=limits)
         result['residency_before']=resident_model(host,model)
+        previous=os.environ.get('SOC_AI_INVESTIGATION_ENGINE')
+        os.environ['SOC_AI_INVESTIGATION_ENGINE']=engine
         started=time.monotonic()
         try:
             report=graph.run_alert(alert,force_new=True)
@@ -83,12 +85,17 @@ def run_case(case, records, engine, repeat, limits, model, host, include_report=
                 result['error']['detail']=str(exc)[:1000]
         finally:
             result['seconds']=round(time.monotonic()-started,3)
+            if previous is None:
+                os.environ.pop('SOC_AI_INVESTIGATION_ENGINE',None)
+            else:
+                os.environ['SOC_AI_INVESTIGATION_ENGINE']=previous
         result['residency_after']=resident_model(host,model)
         run=audit.current(alert_id)
         if run:
             result['dossier_status']=run['status']
             marker=(report or {}).get('investigation_engine') or run['summary'].get('investigation_engine')
-            actual=marker
+            # The legacy path in Phase 7 deliberately has no engine marker.
+            actual=marker or 'legacy'
             result['actual_engine']=actual
             if actual!=engine:
                 result['error']={'type':'EngineMismatch','code':'engine_marker_mismatch'}
@@ -141,7 +148,9 @@ def save_outputs(output, rows):
         if g['group'][0]!='engine': continue
         d=g['elapsed_all']
         lines.append(f"| {g['group'][1]} | {g['runs']} | {g['workflow_completed']} | {g['nonfallback_reports']} | {show(d['mean'])} | {show(d['median'])} | {show(d['p95'])} | {g['correct']} / {g['labeled_completed']} | {g['false_benign']} |")
-    lines+=['','Inspect case-level and residency-level results in summary.json.',
+    lines+=['','Paired V3−V1 mean elapsed delta (completed pairs): '+show(summary['paired_delta_seconds']['mean'])+' s.',
+            'Paired V3−V1 mean (both nonfallback): '+show(summary['paired_nonfallback_delta_seconds']['mean'])+' s.',
+            'Negative delta means V3 faster. Inspect case-level and residency-level results in summary.json.',
             '', 'Timing excludes fixture ingestion, queue wait, status probes and subsequent response/playbook generation.',
             'Model residency is observed via /api/ps, not a guaranteed controlled cold/warm condition.',
             'P95 is withheld for fewer than 20 samples. Reference validity is not semantic correctness.',
@@ -154,13 +163,15 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--manifest',type=Path,help='Use only user-supplied cases from a JSON manifest')
     p.add_argument('--case',action='append',help='Case ID; repeat to select more than one')
+    p.add_argument('--engine',choices=['both','legacy','adaptive_v3'],default='both')
     p.add_argument('--repeats',type=int,default=3)
     p.add_argument('--seconds',type=float,default=300)
     p.add_argument('--model-calls',type=int,default=10)
     p.add_argument('--tool-calls',type=int,default=12)
     p.add_argument('--tool-seconds',type=float,default=15)
+    p.add_argument('--rounds',type=int,default=3,help='Legacy round bound; V3 uses SOC_AI_V3_ROUNDS')
     p.add_argument('--context-chars',type=int,default=9000)
-    p.add_argument('--model',help='Override model for Adaptive V2')
+    p.add_argument('--model',help='Override model for both engines')
     p.add_argument('--output',type=Path,required=True,help='New directory; never overwrite prior measurements')
     p.add_argument('--live',action='store_true',help='Explicitly invoke the configured Ollama model')
     p.add_argument('--include-report',action='store_true',help='Retain report, evidence and plan history; may contain sensitive telemetry')
@@ -176,18 +187,18 @@ def main(argv=None):
         prepared=[(c,prepare(c)) for c in cases]
         from agents.investigation_schema import Limits
         from common.config import OLLAMA_MODEL, OLLAMA_HOST, resolve_model
-        limits=Limits(progress_mode=False,model_calls=args.model_calls,tool_calls=args.tool_calls,
+        limits=Limits(progress_mode=False,rounds=args.rounds,model_calls=args.model_calls,tool_calls=args.tool_calls,
                       seconds=args.seconds,tool_seconds=args.tool_seconds,context_chars=args.context_chars,repair_calls=1)
     except (ValueError,OSError,ImportError) as exc:
         p.error(str(exc))
     model=resolve_model(args.model) if args.model else OLLAMA_MODEL
-    engines=['adaptive_v2']
+    engines=['legacy','adaptive_v3'] if args.engine=='both' else [args.engine]
     metadata={'phase':8,'mode':'live' if args.live else 'validate_only','created_at':datetime.now(timezone.utc).isoformat(),
               'git_commit':git_revision(),'python':sys.version.split()[0],'platform':platform.platform(),
               'processor':platform.processor(),'logical_cpus':os.cpu_count(),'model':model,'engines':engines,
               'limits':limits.model_dump(),'repeats':args.repeats,'include_report':args.include_report,
               'ollama_settings':{k:os.getenv(k,default) for k,default in [('OLLAMA_NUM_CTX','4096'),('OLLAMA_NUM_PREDICT','1024'),
-                   ('OLLAMA_KEEP_ALIVE','server_default'),('SOC_AI_V2_FINAL_RESERVE_SECONDS','45'),('SOC_AI_V2_BATCHES_PER_TASK','3'),('SOC_AI_V2_MAX_REPLANS','2')]},
+                   ('OLLAMA_KEEP_ALIVE','server_default'),('SOC_AI_V3_ROUNDS','3')]},
               'cases':[{'id':c['id'],'scenario':c['scenario'],'dataset':c['dataset'],'sha256':fingerprint(c),
                          'event_count':len(records),'expected_verdict':c['expected_verdict'],'ground_truth_basis':c['ground_truth_basis']} for c,records in prepared],
               'planned_runs':len(cases)*len(engines)*args.repeats}
@@ -198,12 +209,13 @@ def main(argv=None):
         print('Validation only: no model calls and no benchmark results. Add --live with a new output directory.',flush=True)
         return
     rows=[]
-    # Runs are serial to keep model residency observable.
+    # Alternate which engine goes first across pairs to reduce order bias. Runs are serial.
     try:
         with (args.output/'runs.jsonl').open('x',encoding='utf-8') as stream:
             for repeat in range(1,args.repeats+1):
-                for case,records in prepared:
-                    for engine in engines:
+                for index,(case,records) in enumerate(prepared):
+                    order=engines if (index+repeat)%2 else list(reversed(engines))
+                    for engine in order:
                         print(f"START {case['id']} #{repeat} {engine}",flush=True)
                         item=run_case(case,records,engine,repeat,limits,model,OLLAMA_HOST,args.include_report)
                         stream.write(json.dumps(item,ensure_ascii=False)+'\n'); stream.flush()

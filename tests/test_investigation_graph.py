@@ -712,19 +712,25 @@ def test_connection_search_does_not_invent_scope_if_alert_has_no_ip(lab, monkeyp
 
 def test_graph_failure_never_silently_calls_legacy(lab):
     store,audit,trigger,_=lab
-    with patch('agents.investigation_graph.InvestigationGraph.run_alert',side_effect=WorkflowError('invalid_report','test')), \
-         patch('agents.investigation_agent.investigate') as legacy:
+    with patch('agents.investigation_workflow_v3.LoopWorkflow.run_alert',side_effect=WorkflowError('invalid_report','test')), \
+         patch('agents.investigation_graph.InvestigationGraph.run_alert') as legacy:
         with pytest.raises(WorkflowError,match='invalid_report'):
             analyze(trigger,store=store,audit=audit)
     assert not legacy.called
 
 
-def test_explicit_legacy_rollback_and_playbook_isolation(lab,monkeypatch):
+def test_api_uses_v3_without_automatic_runbook_retrieval(lab):
     store,audit,trigger,_=lab
-    monkeypatch.setenv('AI_WORKFLOW','legacy')
-    report={'incident_type':'Legacy test report'}
-    with patch('agents.investigation_agent.investigate',return_value=report), \
-         patch('agents.playbook_agent.propose_playbook',side_effect=RuntimeError('unavailable')):
+    incident=audit.create(trigger['id'],Limits().model_dump())['id']
+    result={'incident_type':'SSH','verdict':'inconclusive','investigation_engine':'adaptive_v3',
+            'incident_id':incident,'findings':[],'hypotheses':[],'reasoning':'Chưa đủ bằng chứng.',
+            'unknowns':[],'recommendations':[]}
+    audit.update(incident, {'investigation_engine':'adaptive_v3'}, status='completed', report=result)
+    with patch('agents.investigation_workflow_v3.LoopWorkflow.run_alert',return_value=result) as workflow, \
+         patch('agents.playbook_agent.propose_playbook',side_effect=RuntimeError('must not run')) as playbook:
         saved,proposal=analyze(trigger,store=store,audit=audit)
-    assert saved==report and trigger['investigation_report']==report
-    assert proposal['status']=='failed' and audit.current(trigger['id']) is None
+    assert workflow.call_count == 1
+    assert saved['investigation_engine']=='adaptive_v3'
+    assert trigger['investigation_report']==saved
+    assert proposal['status']=='not_requested'
+    playbook.assert_not_called()

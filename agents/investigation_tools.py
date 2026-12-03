@@ -105,30 +105,82 @@ class RunbookArgs(BaseModel):
 
 # Model, source, observable capability, execution/observation limits.
 TOOL_SPECS = {
-    'get_alert': (AlertArgs, 'event_store', 'Original alert (alert_id)', 'Current alert only; system reads it'),
-    'search_related_alerts': (SearchArgs, 'event_store', 'Retained alerts (ip, username)', 'May include trigger; proximity is not causality'),
-    'search_auth_events': (SearchArgs, 'auth', 'Auth results (username, ip=source); explicit attempt counts', 'Counts exclude PAM and aggregate alerts; not proof of compromise'),
-    'search_zeek_connections': (SearchArgs, 'zeek.conn', 'Historical flows (ip=either endpoint); no port filter', 'No live sockets; retained flows only'),
-    'search_zeek_http': (HttpArgs, 'zeek.http', 'HTTP host/method/status_code/uri_contains/uid', 'Exact fields except URI substring; encrypted content may be absent'),
-    'search_zeek_dns': (DnsArgs, 'zeek.dns', 'DNS query/domain_suffix/qtype_name/rcode_name/uid', 'Exact query or domain plus subdomains; retained records'),
-    'search_file_changes': (FileArgs, 'fim', 'FIM path changes (file_path)', 'Exact path; attribution requires who-data; not file reads or PID visibility'),
-    'search_file_access': (FileArgs, 'file_access', 'Audited reads (file_path)', 'Exact audit file name; collected audit_watch_read only'),
-    'search_process_events': (ScopeArgs, 'process', 'Historical audit commands; not live processes', 'Recorded audit_command only; no independent PID visibility or parentage'),
-    'search_privilege_events': (PrivilegeArgs, 'privilege', 'sudo/su (actor_user, target_user)', 'Request is not execution; agent IP may include IP-less local events'),
-    'search_account_events': (AccountArgs, 'account', 'Recorded account/group changes (account, group)', 'Historical alerts; not current account state'),
-    'summarize_zeek_flows': (FlowSummaryArgs, 'zeek.conn', 'TCP totals (src_ip,dst_ip,dst_port,since,until); not service impact', 'Observed scoped IPs; interval <=30 min; not peak rate or service impact'),
-    'summarize_dns_activity': (DnsSummaryArgs, 'zeek.dns', 'DNS counts (domain,since,until)', 'Domain plus subdomains; retained scoped interval; not proof of tunneling'),
-    'compare_dns_baseline': (DnsBaselineArgs, 'zeek.dns', 'DNS counts in equal earlier and incident windows', 'Same domain; equal non-overlapping scoped intervals'),
-    'search_rootkit_evidence': (RootkitArgs, 'rootcheck', 'Kernel modules/taint, visibility snapshots (pid optional); not live', 'Explicit PID or trigger default; no live scan; IP scope-check only; no PID confirmation without target'),
-    'get_event_details': (DetailArgs, 'event_store', 'Expand retained event (evidence_id)', 'Collected trigger/observed event only; original must remain in agent/time scope'),
-    'search_runbook': (RunbookArgs, 'playbooks', 'Playbook reference (query)', 'Guidance, not incident evidence'),
+    'get_alert': (AlertArgs, 'event_store', 'Original retained alert', 'Trigger report only, not independent verification'),
+    'search_related_alerts': (SearchArgs, 'event_store', 'Search retained alerts by event IP or username', 'Same host/time does not prove causal relevance; may include trigger'),
+    'search_auth_events': (SearchArgs, 'auth', 'Read authentication logs and count explicit login outcomes', 'Not network flows; PAM/session records are not additional login attempts'),
+    'search_zeek_connections': (SearchArgs, 'zeek.conn', 'Read retained Zeek connection records', 'Historical network endpoints, not live sockets or process ownership; no port filter'),
+    'search_zeek_http': (HttpArgs, 'zeek.http', 'Read retained decoded HTTP requests/responses', 'Not encrypted HTTPS content or complete web history'),
+    'search_zeek_dns': (DnsArgs, 'zeek.dns', 'Read retained DNS query/response records', 'Exact query or domain suffix; DNS activity alone does not establish tunneling'),
+    'search_file_changes': (FileArgs, 'fim', 'Read retained FIM file-change records', 'Exact file path, not recursive directory search, live file state or PID visibility'),
+    'search_file_access': (FileArgs, 'file_access', 'Read retained audit_watch_read file-access records', 'Exact audited path; not all file reads or current file contents'),
+    'search_process_events': (ScopeArgs, 'process', 'Read retained audit_command records', 'Not a process inventory, PID lookup, parent tree or hidden-process check; empty is not process absence'),
+    'search_privilege_events': (PrivilegeArgs, 'privilege', 'Read retained sudo/su records by actor and target user', 'May report requests or session events, not successful command execution'),
+    'search_account_events': (AccountArgs, 'account', 'Read retained account/group change alerts', 'Account/group text matching may be broad; not current account state'),
+    'summarize_zeek_flows': (FlowSummaryArgs, 'zeek.conn', 'Aggregate retained TCP flows for src IP, dst IP and dst port', 'Within incident scope, <=30 minutes; average counters, not SYN counts, peak rate or service impact'),
+    'summarize_dns_activity': (DnsSummaryArgs, 'zeek.dns', 'Count retained DNS records for a domain and its subdomains', 'Records may be duplicated; not unique requests, complete capture or tunneling proof'),
+    'compare_dns_baseline': (DnsBaselineArgs, 'zeek.dns', 'Compare DNS counts in equal earlier and incident windows', 'Both windows within incident scope; nonoverlapping; not proof the baseline is complete or normal'),
+    'search_rootkit_evidence': (RootkitArgs, 'rootcheck', 'Read retained rootcheck alerts, module/taint logs and applicable endpoint snapshots', 'No live scan; PID scopes snapshots, related alerts may mention other PIDs; alerts are not independent confirmation'),
+    'get_event_details': (DetailArgs, 'event_store', 'Read more original fields of an already shown event', 'Use its evidence ID; enriches the same event, not a second corroborating observation'),
+    'search_runbook': (RunbookArgs, 'playbooks', 'Retrieve reference playbook passages', 'Guidance only; never endpoint logs, update history or live system state'),
 }
 MODELS = {name: spec[0] for name, spec in TOOL_SPECS.items()}
 CAPABILITIES = {name: spec[1:] for name, spec in TOOL_SPECS.items()}
-CAPABILITIES['search_knowledge'] = ('mitre,cve,playbooks', 'Reference only (question,corpus,top_k); not evidence',
-                                    'One corpus: mitre/cve/playbooks; not incident evidence')
+CAPABILITIES['search_knowledge'] = ('mitre,cve,playbooks', 'Retrieve reference passages from a specified knowledge corpus',
+                                    'Not incident evidence, endpoint logs or live system state')
 DESCRIPTIONS = {name: f'{capability}. {limits}.'
                 for name, (_, capability, limits) in CAPABILITIES.items()}
+
+
+def tool_parameters(name, model=None):
+    """One parameter-description source for legacy definitions and V3 registry."""
+    schema=(model or MODELS[name]).model_json_schema()
+    properties=schema.get('properties',{})
+    common={
+        'agent_id':'Agent ID, not IP. Omit to use the authorized incident host.',
+        'since':'UTC ISO timestamp within incident scope. Omit optional fields to use the incident window.',
+        'until':'UTC ISO end timestamp within incident scope.',
+        'limit':'Maximum returned records (1-100), not the number of matching events.',
+        'username':'Exact normalized username on retained events; omit when not filtering by user.',
+        'uid':'Exact Zeek connection UID for correlation, not an operating-system user ID.',
+        'query':'Exact DNS name for DNS search; natural-language reference question for knowledge tools.',
+        'domain_suffix':'Domain and its subdomains; case-insensitive.',
+        'host':'Exact HTTP Host field, not endpoint hostname.',
+        'uri_contains':'Case-sensitive substring of the decoded HTTP URI.',
+        'method':'Exact HTTP method, case-insensitive.',
+        'status_code':'Exact HTTP response code.',
+        'qtype_name':'Exact DNS record type, case-insensitive.',
+        'rcode_name':'Exact DNS response code name, case-insensitive.',
+        'actor_user':'Exact recorded sudo/su source user.',
+        'target_user':'Exact recorded sudo/su destination user.',
+        'account':'Account name matched in normalized username or log text; inspect the returned record.',
+        'group':'Substring of recorded log text, not an exact current group-membership lookup.',
+        'pid':'Target PID for stored snapshots; omit to use trigger PID. Related alerts may contain other PIDs.',
+        'evidence_id':'ID of an event already shown in this investigation; not a PID, rule ID or source-record ID.',
+        'alert_id':'Current incident alert ID only.',
+        'domain':'Domain plus its subdomains in retained DNS records.',
+        'src_ip':'Exact observed source IP; direction matters.',
+        'dst_ip':'Exact observed destination IP; direction matters.',
+        'dst_port':'Exact TCP destination port (1-65535).',
+        'baseline_since':'Start of an equal-duration earlier window within incident scope.',
+        'baseline_until':'End of the baseline, no later than the incident window start.',
+        'corpus':'Reference corpus only; choose one of the offered values.',
+        'top_k':'Maximum reference passages, not incident events.',
+        'question':'Reference lookup question; does not execute a log search.',
+    }
+    for key,description in common.items():
+        if key in properties:properties[key]['description']=description
+    if 'ip' in properties:
+        properties['ip']['description']=(
+            'Log source IP only, not agent IP; omit for agent scope.' if name=='search_auth_events' else
+            'Scope check only; does not filter results, even by agent IP. Omit for agent scope.' if name=='search_rootkit_evidence' else
+            'Event source/destination IP; agent IP also includes IP-less local sudo/su. Omit for agent scope.' if name=='search_privilege_events' else
+            'Log source/destination IP, not agent IP; omit for agent scope.')
+    if name in {'search_file_changes','search_file_access'}:
+        properties['file_path']['description']=(
+            'Exact syscheck.path; not recursive. /proc/PID is not a visibility check.' if name=='search_file_changes' else
+            'Exact audit.file.name in retained audit_watch_read logs.')
+    if name=='search_runbook':properties['query']['description']='Search text for reference playbooks, never a query of endpoint activity.'
+    return schema
 
 
 def definitions(allowed_tools=None):
@@ -153,22 +205,8 @@ def definitions(allowed_tools=None):
     for name in names:
         if name not in MODELS:
             continue
-        schema=compact(MODELS[name].model_json_schema())
+        schema=compact(tool_parameters(name))
         properties=schema.setdefault('properties', {})
-        if 'ip' in properties:
-            properties['ip']['description'] = (
-                'Log source IP only, not agent IP; omit for agent scope.' if name=='search_auth_events' else
-                'Scope check only; does not filter results, even by agent IP. Omit for agent scope.'
-                if name=='search_rootkit_evidence' else
-                'Event source/destination IP; agent IP also includes IP-less local sudo/su. Omit for agent scope.'
-                if name=='search_privilege_events' else
-                'Log source/destination IP, not agent IP; omit for agent scope.')
-        if name=='search_file_changes':
-            properties['file_path']['description'] = 'Exact syscheck.path; /proc/PID is not a visibility check.'
-        elif name=='search_file_access':
-            properties['file_path']['description'] = 'Exact audit.file.name in retained audit_watch_read logs.'
-        elif name=='search_rootkit_evidence':
-            properties['pid']['description'] = 'Explicit PID; omit to use trigger PID if present.'
         properties.update({
             '_verification_question': {'type':'string', 'description':'Câu hỏi cần xác minh'},
             '_selection_reason': {'type':'string', 'description':'Lý do chọn'},

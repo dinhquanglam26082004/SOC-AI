@@ -94,31 +94,8 @@ def compact_auth_summary(summary):
             'interpretation': interpretation}
 
 
-def evidence_summary(e, local_timezone=None, *, preserve=False):
+def evidence_summary(e, local_timezone=None):
     data = e['data']
-    if preserve:
-        # Assessment pages shrink by record count, never by dictionary position.
-        # Keep normalized observations and detail payloads intact. Full raw records
-        # remain in Audit; omit only duplicate transport/compliance metadata.
-        fields = ('agent', 'log_type', 'event_role', 'rule', 'src_ip', 'dst_ip', 'src_port', 'dst_port',
-                  'username', 'auth_outcome', 'file_path', 'process', 'command',
-                  'http', 'dns', 'file_change', 'privilege', 'zeek_connection',
-                  'flow_summary', 'dns_summary', 'authentication_summary', 'audit',
-                  'listener_changes', 'kernel_module_activity', 'rootkit_snapshot',
-                  'rootkit_telemetry_summary', 'summary_truncated', 'details_truncated',
-                  'previous_output', 'full_log', 'event_details', 'raw_event', 'details_requested')
-        observation = {k: data[k] for k in fields if data.get(k) not in (None, {}, '', [])}
-        if isinstance(observation.get('rule'), dict):
-            observation['rule'] = {k:v for k,v in observation['rule'].items() if k in ('id','description','groups')}
-        # Unknown event families can carry behavior only in decoder data. Keep
-        # it whenever no normalized behavior object represents that payload.
-        if data.get('data') and not any(observation.get(k) for k in
-                ('process','command','privilege','audit','dns','http','file_change',
-                 'zeek_connection','kernel_module_activity','listener_changes','rootkit_snapshot')):
-            observation['decoder_data'] = data['data']
-        return {'evidence_id': e['evidence_id'], 'kind': e['evidence_type'],
-                'event_time': e.get('event_time'), 'source_record_id': e['source_record_id'],
-                'data': observation}
     fields = ('agent', 'src_ip', 'dst_ip', 'username', 'auth_outcome', 'file_path',
               'process', 'log_type', 'http', 'dns', 'file_change', 'privilege',
               'zeek_connection', 'flow_summary', 'dns_summary', 'authentication_summary', 'audit',
@@ -182,16 +159,13 @@ def evidence_summary(e, local_timezone=None, *, preserve=False):
             detail={**{k:detail[k] for k in ('full_log','data','syscheck','decoder','predecoder') if k in detail},**detail}
         compact['event_details'] = bounded(detail, text=400)
         compact['details_excerpted'] = compact['event_details'] != detail
-    # Rootcheck reports are detector alerts, not direct confirmation; module
-    # and taint records are separate observations. Avoid repeating the full
-    # agent metadata and generic rule description for every related record.
-    rid=str(rule.get('id') or '')
+    # Kernel/rootcheck records repeat across a rootkit investigation. Compact
+    # only repeated metadata. The source's own rule ID and description stay,
+    # and no role is assigned from the rule ID: the model interprets them.
     groups=set(rule.get('groups') or [])
-    if rid in {'521','5132','100200','100201','100205'} and (
-            data.get('rootkit_evidence_class') or groups.intersection({'rootcheck','kernel_monitoring','kernel_integrity','kernel_module_activity'})):
-        compact['event_role'] = ('detector_alert' if rid in {'521','5132'} else
-                                 'kernel_state_context' if rid=='100201' else 'kernel_module_observation')
-        compact['rule']={'id':rid}
+    if data.get('rootkit_evidence_class') or groups.intersection(
+            {'rootcheck','kernel_monitoring','kernel_integrity','kernel_module_activity'}):
+        compact['rule']={k:compact['rule'][k] for k in ('id','description') if k in compact['rule']}
         if isinstance(compact.get('agent'),dict):
             compact['agent']={k:compact['agent'][k] for k in ('id',) if k in compact['agent']}
         compact.pop('auth_outcome',None)

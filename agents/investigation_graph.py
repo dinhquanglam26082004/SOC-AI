@@ -16,7 +16,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langsmith import tracing_context
 from agents.investigation_schema import InvestigationReport, Limits, WorkflowError, ReviewDecision, ollama_report_schema
-from agents.investigation_policy import hypotheses as normalize_hypotheses, assess_verdict, ground_hypotheses, unsupported_attack_label, listener_attack_signal
+from agents.investigation_policy import hypotheses as normalize_hypotheses, assess_verdict, ground_hypotheses, unsupported_attack_label, listener_attack_signal, corroborating_ids
 from agents.investigation_store import encode
 from agents.investigation_tools import LocalTools, MODELS, definitions
 from agents.investigation_context import pack_evidence
@@ -552,7 +552,7 @@ class InvestigationGraph:
         report['model_verdict']=model_verdict
         report['hypotheses']=ground_hypotheses(normalize_hypotheses(report.get('hypotheses') or state.get('hypotheses',[]),
             {e['evidence_id']:e for e in evidence},state.get('hypotheses',[])),evidence)
-        observed={e['evidence_id'] for e in evidence if e['evidence_type']=='observed'}
+        observed=corroborating_ids(evidence)
         cited={r for f in report['findings'] for r in f['evidence_ids']}
         if listener_change(self.alert):
             process_empty=any(o.get('tool')=='search_process_events' and o.get('status')=='empty'
@@ -633,21 +633,23 @@ class InvestigationGraph:
         if not is_security_alert(alert):
             raise WorkflowError('not_security_alert','Ordinary logs cannot launch an investigation')
         # Retain the V1 entry point and protect existing running checkpoint layouts.
-        engine=os.getenv('SOC_AI_INVESTIGATION_ENGINE','legacy').strip().lower()
-        if engine not in {'legacy','adaptive_v2'}:
+        engine=os.getenv('SOC_AI_INVESTIGATION_ENGINE','adaptive_v3').strip().lower()
+        if engine not in {'legacy','adaptive_v3'}:
             raise ValueError('Unknown SOC_AI_INVESTIGATION_ENGINE')
         previous=self.audit.current(alert['id'])
+        if previous and previous['status']=='running' and previous['summary'].get('investigation_engine') == 'adaptive_v2':
+            raise WorkflowError('engine_mismatch', 'A V2 investigation is still running; finish it before starting V3')
         if previous and previous['status']=='running':
             engine=previous['summary'].get('investigation_engine','legacy')
-        if engine=='adaptive_v2':
-            from agents.investigation_workflow_v2 import AdaptiveWorkflow
-            return AdaptiveWorkflow(self.store,self.audit,checkpoint_path=self.checkpoint_path,
+        if engine=='adaptive_v3':
+            from agents.investigation_workflow_v3 import LoopWorkflow
+            return LoopWorkflow(self.store,self.audit,checkpoint_path=self.checkpoint_path,
                 model=self.model,limits=self.explicit_limits,client=self.client,retrieve=self.retrieve,
                 on_progress=self.on_progress).run_alert(alert,force_new=force_new)
         with self.audit.lease(alert['id'],315360000 if self.default_limits.progress_mode else self.default_limits.seconds):
             previous=self.audit.current(alert['id'])
-            if previous and previous['status']=='running' and previous['summary'].get('investigation_engine')=='adaptive_v2':
-                raise WorkflowError('engine_mismatch','An adaptive V2 investigation already owns this alert')
+            if previous and previous['status']=='running' and previous['summary'].get('investigation_engine') in {'adaptive_v2','adaptive_v3'}:
+                raise WorkflowError('engine_mismatch','An adaptive investigation already owns this alert')
             if previous and previous['status']=='completed' and not force_new:
                 return previous['report']
             self.run=previous if previous and previous['status']=='running' else self.audit.create(alert['id'],self.default_limits.model_dump())

@@ -5,7 +5,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from agents.investigation_tools import MODELS, CAPABILITIES
+from agents.investigation_tools import MODELS, CAPABILITIES, tool_parameters
 from wazuh_integration.collection_policy import WAZUH_LOG_TYPES, ZEEK_LOG_TYPES
 
 
@@ -53,7 +53,7 @@ def tool_registry(allowed_tools, knowledge_model):
         source, capability, limit = CAPABILITIES[name]
         model = knowledge_model if name == "search_knowledge" else MODELS[name]
         registry[name] = {"source": source, "capability": capability, "limits": limit,
-                          "parameters": model.model_json_schema()}
+                          "parameters": tool_parameters(name, model)}
     return registry
 
 

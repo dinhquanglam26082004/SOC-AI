@@ -9,6 +9,36 @@ _ATTACK_GROUPS = {'attack','web_attack','malware','intrusion','exploit','zeek_sc
                   'dhcp_attack','dhcp_spoofing','dhcp_starvation','privilege_escalation','rootkit'}
 
 
+def _has_counts(value):
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return value > 0
+    if isinstance(value, dict):
+        return any(_has_counts(v) for k, v in value.items() if k not in {'scope', 'limit'})
+    if isinstance(value, list):
+        return any(_has_counts(v) for v in value)
+    return False
+
+
+def corroborating_ids(evidence):
+    """Collected observations, plus tool-computed summaries that counted at least one record.
+
+    A summary over retained records (for example failures per source and user) is
+    derived from observations, so citing it corroborates the alert. An empty
+    summary does not.
+    """
+    ids = set()
+    for e in evidence:
+        if e['evidence_type'] == 'observed':
+            ids.add(e['evidence_id'])
+        elif e['evidence_type'] == 'aggregate':
+            data = e.get('data') or {}
+            if any(_has_counts(v) for k, v in data.items() if k.endswith('_summary')):
+                ids.add(e['evidence_id'])
+    return ids
+
+
 def listener_attack_signal(evidence, cited=None):
     """Require an independent, explicit endpoint attack signal; proximity is insufficient."""
     for item in evidence:
@@ -100,7 +130,7 @@ def hypotheses(items,evidence,previous=()):
 
 
 def assess_verdict(report,evidence,outcomes,context_omitted=False,suspected_dos=False):
-    observed={e['evidence_id'] for e in evidence if e['evidence_type']=='observed'}
+    observed=corroborating_ids(evidence)
     cited={ref for finding in report['findings'] for ref in finding['evidence_ids']}
     reasons=[]
     gaps=context_omitted or any(

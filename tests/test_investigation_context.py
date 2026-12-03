@@ -83,8 +83,10 @@ def test_rootcheck_and_module_events_fit_as_distinct_scoped_evidence():
     result=pack_evidence(evidence,4143,zone)
     assert len(result['evidence'])==7
     summaries={e['evidence_id']:e for e in result['evidence']}
-    assert summaries['pid0']['data']['event_role']=='detector_alert'
-    assert summaries['taint']['data']['event_role']=='kernel_state_context'
+    # No role is derived from the rule ID; the source's own rule fields remain for the model.
+    assert all('event_role' not in e['data'] for e in result['evidence'])
+    assert summaries['pid0']['data']['rule']=={'id':'521','description':'Endpoint event'}
+    assert summaries['taint']['data']['rule']=={'id':'100201','description':'Endpoint event'}
     assert summaries['load']['data']['kernel_module_activity']['module_name']=='example_module'
     assert summaries['unload']['data']['kernel_module_activity']['success']=='no'
     assert summaries['unload']['data']['kernel_module_activity']['exit']=='-1'

@@ -164,14 +164,14 @@ def analyze(record, on_progress=None, store=None, audit=None):
     if not is_security_alert(record):
         raise ValueError('AI investigation requires a security alert')
     record.pop('grounded_response', None)
-    from agents.investigation_workflow_v2 import AdaptiveWorkflow
+    from agents.investigation_workflow_v3 import LoopWorkflow
     def compact(summary):
         return {k:v for k,v in summary.items() if k not in {'hypotheses','verification'}}
     def progress(stage,step,summary):
         record['investigation']=compact(summary)
         if on_progress:
             on_progress(stage,step)
-    report=AdaptiveWorkflow(store,audit,model=AGENT_MODEL,on_progress=progress).run_alert(
+    report=LoopWorkflow(store,audit,model=AGENT_MODEL,on_progress=progress).run_alert(
         record,force_new=bool(record.get('ai_manual_request')))
     current=audit.current(record['id'])
     record['investigation']=compact(current['summary'])
@@ -182,7 +182,7 @@ def analyze(record, on_progress=None, store=None, audit=None):
     proposal={'status':'not_requested','actions':[],
               'notes':'Review investigation recommendations. No response action has been executed.'}
     record['investigation_report']=report
-    if os.getenv('AI_PLAYBOOK_ENABLED','true').lower()=='true':
+    if report.get('investigation_engine') != 'adaptive_v3' and os.getenv('AI_PLAYBOOK_ENABLED','true').lower()=='true':
         try:
             from agents.playbook_agent import propose_playbook
             proposal=propose_playbook(report,on_progress=on_progress,alert=record,allow_inconclusive=True)
@@ -194,8 +194,8 @@ def analyze(record, on_progress=None, store=None, audit=None):
         grounded['status']='not_applicable'
     elif report.get('generated_by')=='workflow_budget_stop':
         grounded['status']='investigation_incomplete'
-    elif (report.get('investigation_engine') == 'adaptive_v2' and report.get('verdict') == 'inconclusive'
-          and os.getenv('SOC_AI_V2_AUTO_RESPONSE_ON_INCONCLUSIVE', 'false').lower() != 'true'):
+    elif (report.get('investigation_engine') == 'adaptive_v3' and report.get('verdict') == 'inconclusive'
+          and os.getenv('SOC_AI_V3_AUTO_RESPONSE_ON_INCONCLUSIVE', 'false').lower() != 'true'):
         # Playbook lookup is retained; defer extra response-model calls to analyst request.
         grounded['status']='investigation_incomplete'
     elif proposal.get('status')=='matched':
@@ -548,7 +548,7 @@ def create_app(db_path=None, workers=True):
         item=app.state.investigation_store.detail(incident_id,section,limit,offset)
         if not item:
             raise HTTPException(404,'Investigation not found')
-        if section == 'activity' and item['summary'].get('investigation_engine') == 'adaptive_v2':
+        if section == 'activity' and item['summary'].get('investigation_engine') in {'adaptive_v2','adaptive_v3'}:
             from agents.investigation_dashboard import add_adaptive_detail
             item = add_adaptive_detail(app.state.investigation_store, item)
         # Raw prompts/model responses stay in the local audit DB, not the browser API.
