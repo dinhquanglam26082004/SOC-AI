@@ -17,7 +17,7 @@ def add_adaptive_detail(audit, detail):
         plans = db.execute('SELECT version,draft,triage FROM investigation_plans WHERE incident_id=? ORDER BY version DESC LIMIT 3', (incident,)).fetchall()
         states = db.execute('SELECT plan_version,task_id,status,reason,attempts FROM investigation_tasks WHERE incident_id=? ORDER BY plan_version,task_id', (incident,)).fetchall()
         rows = db.execute("""SELECT id,kind,name,state,args,result,started,finished FROM calls WHERE incident_id=?
-            AND kind IN ('task_batch','findings_assessment','review_gate','plan_patch','replan_attempt')
+            AND kind IN ('task_batch','findings_assessment','investigation_decision','review_gate','plan_patch','replan_attempt')
             ORDER BY started DESC,id DESC LIMIT 201""", (incident,)).fetchall()
         call_rows = db.execute("""SELECT id,kind,name,state,args,result,started,finished FROM calls
             WHERE incident_id=? AND kind IN ('model','tool')
@@ -51,12 +51,15 @@ def add_adaptive_detail(audit, detail):
         item = _pick(m, ('task_id','plan_version'))
         if kind == 'task_batch' and row['state'] == 'completed':
             key = (v.get('plan_version', m.get('plan_version')), v.get('task_id', m.get('task_id')))
-            batch = {**_pick(v, ('batch_id','model_call_id','status','error','reason','decision_reused','metrics')),
+            batch = {**_pick(v, ('batch_id','stage','model_call_id','status','error','reason','decision_reused','metrics')),
                      'batch_id': v.get('batch_id', row['id']), 'started': row['started'], 'finished': row['finished'],
                      'actions': [_pick(a, ('action_id','task_id','tool','hypothesis_ids','question','rationale',
                          'arguments','status','error','evidence_ids','guidance_ids','returned_count','observations',
                          'call_id','cache_hit','executed','query_seconds')) for a in v.get('actions', [])]}
             batches[key].append(batch)
+            accepted = v.get('assessment') if v.get('stage')=='assessment' and not v.get('error') else None
+            if accepted:
+                batch['result_analysis'] = accepted.get('result_analysis', [])
             for a in v.get('actions', []):
                 call = a.get('call_id')
                 if call and not a.get('cache_hit'):
@@ -67,7 +70,21 @@ def add_adaptive_detail(audit, detail):
             item.update(_pick(v, ('status','error','reason','metrics')))
         elif kind == 'findings_assessment' and row['state'] == 'completed':
             if v.get('plan_version') == latest_version:
-                assessment_by_task.setdefault(v['task_id'], _pick(v, ('findings','hypotheses','open_questions','proposed_outcome','outcome_reason')))
+                current = assessment_by_task.setdefault(v['task_id'], {})
+                # Fold partial page updates instead of displaying only the last
+                # (possibly empty) page as the entire accepted investigation.
+                for field, key in (('findings','statement'),('hypotheses','hypothesis_id'),('mitre_assessments','technique_id')):
+                    existing = {x[key] for x in current.get(field, [])}
+                    current.setdefault(field, []).extend(x for x in v.get(field, []) if x[key] not in existing)
+                for field in ('open_questions','resolved_questions','result_analysis','proposed_outcome','outcome_reason'):
+                    if field in v:
+                        current.setdefault(field, v[field])
+            item.update(_pick(v, ('proposed_outcome','outcome_reason')))
+        elif kind == 'investigation_decision' and row['state'] == 'completed':
+            if v.get('plan_version') == latest_version:
+                current = assessment_by_task.setdefault(v['task_id'], {})
+                for field in ('proposed_outcome','outcome_reason'):
+                    current.setdefault(field, v.get(field))
             item.update(_pick(v, ('proposed_outcome','outcome_reason')))
         elif kind == 'review_gate':
             item.update(_pick(v, ('route','reason','detail')))

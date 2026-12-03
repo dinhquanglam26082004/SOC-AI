@@ -52,8 +52,8 @@ class ReviewGate:
 
     def _replan(self, plan, reason, *, evidence_ids=(), task_id=None, detail=None, model_call_id=None):
         budget = self.budget()
-        # An extension must leave one selection, one analysis and one report call.
-        if self._stop(budget) or not budget["replans"] or (budget["model"] is not None and budget["model"] < 4):
+        # PlanPatch + Decision + Assessment + terminal Decision + Conclusion.
+        if self._stop(budget) or not budget["replans"] or (budget["model"] is not None and budget["model"] < 5):
             return None
         refs = list(dict.fromkeys(evidence_ids))[:12]
         key = "review-replan-" + sha256(encode([task_id, model_call_id, refs, detail]).encode()).hexdigest()
@@ -108,8 +108,8 @@ class ReviewGate:
         tasks = plan["tasks"]
         if any(t["status"] == "in_progress" for t in tasks):
             raise WorkflowError("plan_busy", "Use after_batch with the active checkpoint")
-        if self.board.pending_incident():
-            return self._decision(plan, "CONCLUDE", "pending_analysis", unresolved=True)
+        # Pending data of a terminal failed task remains visible in Conclusion;
+        # it must not prevent independent dependency-ready tasks from running.
         # Only an assessed, factual lead can request more tasks. Unresolved work
         # alone never calls Planner again; changing a query stays with Investigator.
         for task in tasks:
@@ -126,7 +126,7 @@ class ReviewGate:
         if not unresolved and not uncovered:
             return self._decision(plan, "CONCLUDE", "plan_completed", unresolved=False)
         budget = self.budget()
-        reason = self._stop(budget)
+        reason = self._stop(budget, need_tools=False)
         if reason:
             return self._decision(plan, "CONCLUDE", reason, unresolved=True)
         completed = {t["id"] for t in tasks if t["status"] == "completed"}
@@ -151,8 +151,22 @@ class ReviewGate:
         stop = self._stop(budget)
         if stop:
             return stop
-        if budget["model"] is not None and budget["model"] <= self.reserve_model_calls + 1:
+        if budget["model"] is not None and budget["model"] < self.reserve_model_calls + 3:
             return "model_reserved_for_result_analysis"
+        with self.audit.connect() as db:
+            samples = db.execute("""SELECT name,finished-started AS seconds FROM calls
+                WHERE incident_id=? AND kind='model' AND state='completed' AND finished IS NOT NULL
+                AND name IN ('evidence_assessment','investigation_decision') ORDER BY started DESC LIMIT 6""",
+                (self.incident_id,)).fetchall()
+        if samples:
+            observed = {name:max((r['seconds'] for r in samples if r['name']==name),default=max(r['seconds'] for r in samples))
+                        for name in ('evidence_assessment','investigation_decision')}
+            task=self.queue.resume(checkpoint)
+            # Lease already excludes the final report reserve. This forecast
+            # prevents a fresh read from consuming its own analysis time.
+            needed=observed['evidence_assessment']+2*observed['investigation_decision']
+            if task['lease_until']-time.time()<needed:
+                return 'time_reserved_for_result_analysis'
         batches = [b for b in self._batches(checkpoint) if b.get("actions")]
         if len(batches) >= self.max_batches:
             return "task_batch_limit"
@@ -198,6 +212,8 @@ class ReviewGate:
             raise WorkflowError("stale_task_batch", "Review must use the newest completed batch")
         self.board.ingest_batch(batch_id)
         pending = self.board.pending_results(checkpoint["plan_version"], task["id"])
+        if batch.get('stage') in {'assessment', 'decision'}:
+            return self._after_stage(checkpoint, batch, batches, pending)
         if pending:
             # Collection limits never discard the final result analysis.
             stop = self._stop(self.budget(), need_tools=False)
@@ -245,3 +261,36 @@ class ReviewGate:
         # Allow the next assessed round to interpret prior evidence even when tool slots are zero.
         # Phase 7 must enforce the global deadline and reserve conclusion resources before dispatch.
         return self._decision(plan, "RETRY_TASK", "assessment_or_more_evidence_needed", task_id=task["id"])
+
+    def _after_stage(self, checkpoint, batch, batches, pending):
+        plan = self.queue.snapshot(checkpoint['plan_version'])
+        stop = self._stop(self.budget(), need_tools=False)
+        if batch.get('error'):
+            # Only one repair of this stage. A valid assessment page resets the
+            # failure streak; collection count ignores all assessment pages.
+            failures = 0
+            for previous in reversed(batches):
+                if previous.get('stage') != batch['stage'] or not previous.get('error'):
+                    break
+                failures += 1
+            if stop or failures>=2 or batch['error'].endswith('_repair_exhausted'):
+                reason = ('pending_analysis:' if pending else '') + (stop or batch['error'])
+                self.queue.finish(checkpoint, 'inconclusive', reason=reason)
+                return self.idle()
+            return self._decision(plan, 'RETRY_TASK', 'pending_analysis' if pending else 'decision_repair', task_id=checkpoint['task_id'])
+        if pending:
+            if stop:
+                self.queue.finish(checkpoint, 'inconclusive', reason='pending_analysis:'+stop)
+                return self.idle()
+            return self._decision(plan, 'RETRY_TASK', 'pending_analysis', task_id=checkpoint['task_id'])
+        if batch['stage']=='decision':
+            decision = self.board.task_projection(checkpoint['plan_version'], checkpoint['task_id'])['latest_outcome']
+            if not decision or decision.get('execution_batch_id') != batch['batch_id'] or decision != batch.get('decision'):
+                raise WorkflowError('invalid_task_decision', 'Decision is not durably accepted')
+            if decision['proposed_outcome'] in TERMINAL:
+                self.queue.finish(checkpoint, decision['proposed_outcome'], reason=decision['outcome_reason'])
+                return self.idle()
+        if stop:
+            self.queue.finish(checkpoint, 'inconclusive', reason=stop)
+            return self.idle()
+        return self._decision(plan, 'RETRY_TASK', 'decision_needed', task_id=checkpoint['task_id'])

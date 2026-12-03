@@ -95,7 +95,7 @@ class AdaptiveWorkflow(InvestigationGraph):
         # A new non-final model request with almost no usable time is usually wasteful.
         # Use only observed completed Investigator calls, not a guessed hardware speed.
         with self.audit.connect() as db:
-            rows = db.execute("SELECT started,finished FROM calls WHERE incident_id=? AND kind='model' AND name='task_investigator' AND state='completed' AND finished IS NOT NULL ORDER BY started DESC LIMIT 2", (self.id,)).fetchall()
+            rows = db.execute("SELECT started,finished FROM calls WHERE incident_id=? AND kind='model' AND name IN ('task_investigator','evidence_assessment','investigation_decision') AND state='completed' AND finished IS NOT NULL ORDER BY started DESC LIMIT 2", (self.id,)).fetchall()
         if rows and not analysis:
             threshold = max(15., min(60., .75 * median(max(0., r['finished']-r['started']) for r in rows)))
             if self._left() - self.final_seconds < threshold:
@@ -309,9 +309,11 @@ class AdaptiveWorkflow(InvestigationGraph):
                 if 'summary' in result and row['name'] in {'summarize_zeek_flows', 'summarize_dns_activity'}:
                     outcome['flow_summary' if row['name'] == 'summarize_zeek_flows' else 'dns_summary'] = result['summary']
                 outcomes.append(outcome)
-            elif row['kind'] == 'findings_assessment' and row['state'] == 'completed':
-                meta = json.loads(row['args'])
-                latest[(meta.get('plan_version'), result.get('task_id'))] = result
+        # Fold all accepted updates, including unchanged hypotheses/techniques;
+        # the latest page alone may deliberately contain no updates.
+        if plan:
+            latest = {(plan['plan_version'], t['id']): self.board.task_projection(plan['plan_version'], t['id'])
+                      for t in plan['tasks']}
         task_status = []
         hypotheses = []
         if plan:
@@ -346,6 +348,14 @@ class AdaptiveWorkflow(InvestigationGraph):
             packet['mitre_state'] = mitre_state
             if mitre_state['omitted_techniques'] or any(t.get('evidence_omitted') for t in mitre_state['techniques']):
                 packet['context_truncated'] = True
+        # Unassessed results remain in the dossier but cannot substantiate a
+        # verified final claim. Seed trigger evidence is explicitly distinguished.
+        pending_ids = {ref for task in (plan or {}).get('tasks', [])
+                       for r in self.board.pending_results(plan['plan_version'], task['id']) for ref in r['evidence_ids']}
+        if pending_ids:
+            packet['unassessed_evidence_ids'] = sorted(pending_ids & shown)
+            packet['allowed_factual_evidence_ids'] = sorted(shown - pending_ids)
+            shown -= pending_ids
         # Findings are prior AI interpretations, only include those grounded in displayed facts.
         packet['prior_ai_findings'] = []
         packet['prior_ai_hypotheses'] = []
@@ -450,18 +460,30 @@ class AdaptiveWorkflow(InvestigationGraph):
 
     def _metrics(self):
         with self.audit.connect() as db:
-            rows = db.execute('SELECT kind,state,started,finished,result FROM calls WHERE incident_id=?', (self.id,)).fetchall()
+            rows = db.execute('SELECT kind,name,state,args,started,finished,result FROM calls WHERE incident_id=?', (self.id,)).fetchall()
             stages = db.execute('SELECT node,started,finished FROM workflow_steps WHERE incident_id=?', (self.id,)).fetchall()
         counts = self.audit.counts(self.id)
         model_seconds, tool_seconds, prompt_tokens, output_tokens, cache_hits, batch_count = 0., 0., 0, 0, 0, 0
         token_samples = 0
         load_seconds, prompt_eval_seconds, output_eval_seconds = 0., 0., 0.
         duration_samples = 0
+        phase_metrics = {name: {'calls':0, 'seconds':0., 'prompt_tokens':0, 'output_tokens':0, 'token_samples':0}
+                         for name in ('evidence_assessment','investigation_decision')}
+        analyzed_pages, recovery_attempts = 0, 0
         for r in rows:
             data = json.loads(r['result']) if r['result'] else {}
             elapsed = max(0, (r['finished'] or r['started']) - r['started'])
             if r['kind'] == 'model':
                 model_seconds += elapsed
+                if r['name'] in phase_metrics:
+                    metric = phase_metrics[r['name']]
+                    metric['calls'] += 1
+                    metric['seconds'] = round(metric['seconds']+elapsed, 3)
+                    recovery_attempts += int(json.loads(r['args']).get('attempt', 0)>0)
+                    if type(data.get('prompt_eval_count')) is int and type(data.get('eval_count')) is int:
+                        metric['prompt_tokens'] += data['prompt_eval_count']
+                        metric['output_tokens'] += data['eval_count']
+                        metric['token_samples'] += 1
                 if all(type(data.get(k)) is int for k in ('load_duration', 'prompt_eval_duration', 'eval_duration')):
                     load_seconds += data['load_duration'] / 1e9
                     prompt_eval_seconds += data['prompt_eval_duration'] / 1e9
@@ -472,7 +494,9 @@ class AdaptiveWorkflow(InvestigationGraph):
             elif r['kind'] == 'tool':
                 tool_seconds += elapsed
             elif r['kind'] == 'task_batch' and r['state'] == 'completed':
-                batch_count += 1; cache_hits += data.get('metrics', {}).get('cache_hits', 0)
+                batch_count += bool(data.get('actions')); cache_hits += data.get('metrics', {}).get('cache_hits', 0)
+            elif r['kind'] == 'findings_assessment' and r['state'] == 'completed':
+                analyzed_pages += len(data.get('result_analysis', []))
         node_seconds = {}
         now = time.time()
         for r in stages:
@@ -486,6 +510,8 @@ class AdaptiveWorkflow(InvestigationGraph):
                 'prompt_eval_seconds': round(prompt_eval_seconds, 3) if duration_samples else None,
                 'output_eval_seconds': round(output_eval_seconds, 3) if duration_samples else None,
                 'duration_samples': duration_samples,
+                'inference_stages': phase_metrics, 'analyzed_pages':analyzed_pages,
+                'recovery_attempts':recovery_attempts, 'pending_results':len(self.board.pending_incident()),
                 'node_seconds': {k: round(v, 3) for k, v in node_seconds.items()}}
 
     def _save(self, state):

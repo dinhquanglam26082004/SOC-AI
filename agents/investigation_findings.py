@@ -5,21 +5,23 @@ normalized batch and assessment records use the existing Audit call journal.
 """
 from hashlib import sha256
 import json
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
 from agents.investigation_context import evidence_summary
-from agents.investigation_executor import READ_OK
+from agents.investigation_executor import READ_OK, TaskDecision
+from agents.investigation_evidence_rank import compact_fact
 from agents.investigation_mitre import reference_ids
 from agents.investigation_plan_schema import Label, Reference, StructuredOutput, Text
 from agents.investigation_store import encode
 
 FACT_KINDS = {"trigger", "observed", "aggregate"}
+AnalysisText = Annotated[str, Field(min_length=1, max_length=360)]
 
 
 class FindingAssessment(StructuredOutput):
-    statement: Text
+    statement: AnalysisText
     hypothesis_ids: list[Label] = Field(min_length=1, max_length=4)
     evidence_ids: list[Reference] = Field(min_length=1, max_length=4)
 
@@ -29,7 +31,7 @@ class HypothesisAssessment(StructuredOutput):
     status: Literal["open", "supported", "refuted", "inconclusive"]
     supporting: list[Reference] = Field(max_length=4)
     refuting: list[Reference] = Field(max_length=4)
-    rationale: Text
+    rationale: AnalysisText
 
 
 class TechniqueAssessment(StructuredOutput):
@@ -39,35 +41,46 @@ class TechniqueAssessment(StructuredOutput):
     refuting: list[Reference] = Field(default_factory=list, max_length=4)
     rationale: str = Field(min_length=1, max_length=360)
     analytic_refs: list[Reference] = Field(default_factory=list, max_length=3)
-    missing_observables: list[Text] = Field(default_factory=list, max_length=3)
+    missing_observables: list[AnalysisText] = Field(default_factory=list, max_length=3)
 
 
 class ResultAnalysis(StructuredOutput):
     batch_id: Reference
     action_id: Label
-    interpretation: Text
+    interpretation: str = Field(min_length=1, max_length=600)
+    page_id: Reference | None = None  # None only for pre-split audit records.
     evidence_ids: list[Reference] = Field(default_factory=list, max_length=12)
     guidance_ids: list[Reference] = Field(default_factory=list, max_length=3)
-    limitations: list[Text] = Field(default_factory=list, max_length=2)
+    limitations: list[AnalysisText] = Field(default_factory=list, max_length=2)
 
 
 class TaskAssessment(StructuredOutput):
     task_id: Label
-    findings: list[FindingAssessment] = Field(max_length=3)
-    hypotheses: list[HypothesisAssessment] = Field(max_length=4)
-    open_questions: list[Text] = Field(max_length=3)
+    findings: list[FindingAssessment] = Field(default_factory=list, max_length=3)
+    hypotheses: list[HypothesisAssessment] = Field(default_factory=list, max_length=4)
+    open_questions: list[AnalysisText] = Field(default_factory=list, max_length=3)
+    mitre_assessments: list[TechniqueAssessment] = Field(default_factory=list, max_length=3)
+    result_analysis: list[ResultAnalysis] = Field(default_factory=list, max_length=3)
+    resolved_questions: list[AnalysisText] = Field(default_factory=list, max_length=3)
+
+
+class InvestigationDecision(TaskDecision):
+    task_id: Label
     proposed_outcome: Literal["continue", "completed", "inconclusive"] = "continue"
     outcome_reason: Text | None = None
     completion_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
     replan_reason: Text | None = None
     replan_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
-    mitre_assessments: list[TechniqueAssessment] = Field(default_factory=list, max_length=3)
-    result_analysis: list[ResultAnalysis] = Field(default_factory=list, max_length=3)
-    resolved_questions: list[Text] = Field(default_factory=list, max_length=3)
 
 
 def _key(*parts):
     return sha256(encode(parts).encode("utf-8")).hexdigest()
+
+
+def result_page_id(result, units):
+    """Bind an acknowledgement to the actual supplied content, not just EV IDs."""
+    return "page-" + _key(result['batch_id'], result['action_id'],
+                         {k: result.get(k) for k in ('tool', 'arguments', 'status', 'error', 'observations', 'returned_count')}, units)
 
 
 class FindingsBoard:
@@ -128,7 +141,7 @@ class FindingsBoard:
             self.ingest_batch(row[0])
         with self.audit.connect() as db:
             return db.execute(f"""SELECT kind,result FROM calls WHERE incident_id=? AND state='completed'
-                AND kind IN ('findings_batch','findings_assessment')
+                AND kind IN ('findings_batch','findings_assessment','investigation_decision')
                 AND json_extract(args,'$.plan_version') IN ({marks}) AND json_extract(args,'$.task_id')=?
                 ORDER BY started DESC,id DESC""", (self.incident_id, *versions, task_id)).fetchall()
 
@@ -140,9 +153,14 @@ class FindingsBoard:
         """
         rows = self._history(version, task_id)
         acknowledgements = {}
+        consumed_units = set()
         for row in rows:
             if row["kind"] == "findings_assessment":
-                for result in json.loads(row["result"]).get("result_analysis", []):
+                saved = json.loads(row["result"])
+                consumed_units.update(saved.get('analyzed_units', []))
+                for result in saved.get("result_analysis", []):
+                    if result.get('page_id'):
+                        continue
                     key = (result["batch_id"], result["action_id"])
                     facts, guides = acknowledgements.setdefault(key, (set(), set()))
                     facts.update(result["evidence_ids"])
@@ -153,14 +171,51 @@ class FindingsBoard:
                 continue
             batch = json.loads(row["result"])
             for action in batch["actions"]:
-                key = (batch["batch_id"], action["action_id"])
+                key = (batch['batch_id'], action['action_id'])
+                if 'result_units' in action:
+                    old_facts, old_guides = acknowledgements.get(key,(set(),set()))
+                    def legacy_acknowledged(unit):
+                        if 'evidence' in unit:
+                            return unit['evidence']['evidence_id'] in old_facts
+                        if 'guidance' in unit:
+                            return unit['guidance']['guidance_id'] in old_guides
+                        return key in acknowledgements
+                    units = [u for u in action['result_units'] if u['unit_id'] not in consumed_units and not legacy_acknowledged(u)]
+                    if units:
+                        pending.append({**action, 'batch_id': batch['batch_id'], 'result_units': units,
+                            'evidence_ids': [u['evidence']['evidence_id'] for u in units if 'evidence' in u],
+                            'guidance_ids': [u['guidance']['guidance_id'] for u in units if 'guidance' in u]})
+                    continue
                 facts, guides = acknowledgements.get(key, (set(), set()))
                 remaining = [r for r in action["evidence_ids"] if r not in facts]
                 reference = [r for r in action["guidance_ids"] if r not in guides]
                 if key not in acknowledgements or remaining or reference:
-                    pending.append({**action, "batch_id": batch["batch_id"],
-                                    "evidence_ids": remaining, "guidance_ids": reference})
+                    # Old batches have no immutable content units. Snapshot the
+                    # retained dossier once per supplied page for compatibility.
+                    items = self._evidence(remaining + reference)
+                    units = [u for u in self._result_units(batch['batch_id'], action, items, remaining, reference)
+                             if u['unit_id'] not in consumed_units]
+                    if not units:
+                        continue
+                    pending.append({**action, "batch_id": batch["batch_id"], 'result_units': units,
+                                    "evidence_ids": [u['evidence']['evidence_id'] for u in units if 'evidence' in u],
+                                    "guidance_ids": [u['guidance']['guidance_id'] for u in units if 'guidance' in u]})
         return pending
+
+    @staticmethod
+    def _result_units(batch_id, action, items, facts, guides):
+        units = []
+        for ref in facts:
+            # Aggregates replace their raw sample only when the tool explicitly
+            # returned a factual aggregate; do not fabricate a summary here.
+            units.append({'evidence': compact_fact(items[ref], preserve=True)})
+        for ref in guides:
+            units.append({'guidance': {'guidance_id': ref, 'text': items[ref]['data'].get('text', ''),
+                                      'use': 'reference only'}})
+        if not units:
+            units = [{'result_metadata': {k: action.get(k) for k in
+                      ('tool', 'arguments', 'status', 'error', 'returned_count', 'observations')}}]
+        return [{'unit_id': _key(batch_id, action['action_id'], u), **u} for u in units]
 
     def pending_incident(self):
         plan = self.queue.snapshot()
@@ -198,12 +253,21 @@ class FindingsBoard:
                 if items[ref]["evidence_type"] != "guidance":
                     raise ValueError("Invalid guidance reference")
                 guidance.add(ref)
+            result_refs = refs
+            observations = dict(action.get('observations') or {})
+            aggregate = observations.get('aggregate_evidence_id')
+            if aggregate in items and items[aggregate]['evidence_type']=='aggregate':
+                result_refs = [aggregate]
+                observations = {k:v for k,v in observations.items() if k not in {'summary','authentication_summary'}}
+                observations['assessment_basis'] = 'Returned aggregate; sample rows are not individually assessed.'
+                observations['sample_rows_in_result'] = len(refs)-1
             # Association records provenance only; it is not a support/refute judgment.
             actions.append({k: action.get(k) for k in (
                 "action_id", "tool", "hypothesis_ids", "question", "status", "error",
                 "observations", "returned_count", "call_id", "fingerprint", "cache_hit", "arguments", "rationale",
-            )} | {"evidence_ids": refs, "guidance_ids": guides,
-                   "read_usable": action["status"] in READ_OK})
+            )} | {"evidence_ids": result_refs, "guidance_ids": guides, 'observations': observations,
+                   "read_usable": action["status"] in READ_OK,
+                   'result_units': self._result_units(batch_id, action, items, result_refs, guides)})
         projection = {"plan_version": version, "task_id": task_id, "batch_id": batch_id,
                       "status": batch["status"], "error": batch.get("error"),
                       "actions": actions, "facts": list(facts.values()),
@@ -250,12 +314,27 @@ class FindingsBoard:
             return previous
         offered = {(r["batch_id"], r["action_id"]): r for r in packet.get("pending_results", [])}
         pending = {(r["batch_id"], r["action_id"]): r for r in self.pending_results(version, value.task_id)}
-        analyzed = set()
+        analyzed, analyzed_units = set(), []
         for result in value.result_analysis:
             key = (result.batch_id, result.action_id)
             if key not in offered or key not in pending or key in analyzed:
                 raise ValueError("Result analysis must identify a distinct pending result shown to AI")
             page, actual = offered[key], pending[key]
+            units = [u for u in actual['result_units'] if u['unit_id'] in page.get('unit_ids', [])]
+            if (not units or len(units) != len(set(page.get('unit_ids', [])))
+                    or result.page_id != page.get('page_id')
+                    or result.page_id != result_page_id(actual, units)):
+                raise ValueError('Assessment page does not match pending content')
+            shown_facts = {e['evidence_id']: e for e in packet.get('evidence', [])}
+            shown_guides = {g['guidance_id']: g for g in packet.get('guidance', [])}
+            for unit in units:
+                if 'evidence' in unit and shown_facts.get(unit['evidence']['evidence_id']) != unit['evidence']:
+                    raise ValueError('Material result content was not supplied intact')
+                if 'guidance' in unit and shown_guides.get(unit['guidance']['guidance_id']) != unit['guidance']:
+                    raise ValueError('Reference page content was not supplied intact')
+            if any(page.get(k) != actual.get(k) for k in
+                   ('tool', 'arguments', 'status', 'error', 'returned_count', 'observations')):
+                raise ValueError('Result metadata differs from pending query')
             if (set(result.evidence_ids) != set(page["evidence_ids"])
                     or set(result.guidance_ids) != set(page.get("guidance_ids", []))
                     or len(result.evidence_ids) != len(set(result.evidence_ids))
@@ -266,27 +345,11 @@ class FindingsBoard:
                     or set(result.guidance_ids) - set(actual["guidance_ids"])):
                 raise ValueError("Result analysis cites unseen or already consumed result data")
             analyzed.add(key)
+            analyzed_units.extend(u['unit_id'] for u in units)
         if analyzed != offered.keys():
             raise ValueError("Analyze each supplied tool result before deciding the next action")
-        remaining = any(key not in offered or set(r["evidence_ids"]) - set(offered[key]["evidence_ids"])
-                        or set(r["guidance_ids"]) - set(offered[key].get("guidance_ids", []))
-                        for key, r in pending.items())
-        if remaining and value.proposed_outcome != "continue":
-            raise ValueError("Pending result pages must be analyzed before a terminal task decision")
-        refs, hypotheses = set(value.completion_evidence_ids), set(task["hypotheses"])
-        if value.proposed_outcome != "continue" and not value.outcome_reason:
-            raise ValueError("A terminal proposal requires a reason")
-        if value.proposed_outcome == "completed" and (not refs or value.open_questions):
-            raise ValueError("Completion requires evidence and no unresolved task questions")
-        if value.proposed_outcome != "completed" and refs:
-            raise ValueError("Completion evidence belongs to a completion proposal only")
+        refs, hypotheses = set(), set(task["hypotheses"])
         refs.update(ref for result in value.result_analysis for ref in result.evidence_ids)
-        if value.replan_reason is not None:
-            if value.proposed_outcome == "continue" or not value.replan_evidence_ids:
-                raise ValueError("A strategic replan signal needs a terminal task proposal and factual references")
-            refs.update(value.replan_evidence_ids)
-        elif value.replan_evidence_ids:
-            raise ValueError("Replan references require a replan reason")
         for finding in value.findings:
             if set(finding.hypothesis_ids) - hypotheses:
                 raise ValueError("Finding hypothesis outside task")
@@ -305,8 +368,6 @@ class FindingsBoard:
         techniques = {t["id"] for t in packet.get("mitre_context", {}).get("techniques", [])}
         analytics = {t["id"]: {d["analytic"] for d in t.get("detections", [])}
                      for t in packet.get("mitre_context", {}).get("techniques", [])}
-        if any(analytics.values()) and not value.mitre_assessments:
-            raise ValueError("Record the comparison with a shown MITRE analytic, including inconclusive assessments")
         seen_techniques = set()
         for technique in value.mitre_assessments:
             if technique.technique_id not in techniques or technique.technique_id in seen_techniques:
@@ -314,9 +375,8 @@ class FindingsBoard:
             seen_techniques.add(technique.technique_id)
             allowed = analytics[technique.technique_id]
             if (set(technique.analytic_refs) - allowed
-                    or len(technique.analytic_refs) != len(set(technique.analytic_refs))
-                    or allowed and not technique.analytic_refs):
-                raise ValueError("Technique assessment must cite its shown Detection Analytic")
+                    or len(technique.analytic_refs) != len(set(technique.analytic_refs))):
+                raise ValueError("Technique assessment refers to a hidden Detection Analytic")
             if set(technique.supporting) & set(technique.refuting):
                 raise ValueError("Same MITRE evidence assigned conflicting roles")
             if (technique.status == "supported" and not technique.supporting or
@@ -333,9 +393,60 @@ class FindingsBoard:
             if decisive and not any(e["evidence_type"] in {"observed", "aggregate"}
                                     for e in self._evidence(decisive).values()):
                 raise ValueError("Technique resolution requires observations beyond the triggering mapping")
-        payload = {"plan_version": version, "model_call_id": model_call_id, **value.model_dump()}
+        payload = {"plan_version": version, "model_call_id": model_call_id, **value.model_dump(),
+                   'analyzed_units': analyzed_units}
         return self.audit.call(self.incident_id, record_id, "findings_assessment", "findings_board",
                                {"plan_version": version, "task_id": value.task_id}, None, lambda: payload)
+
+    def record_decision(self, version, decision, *, model_call_id, batch_id, claim_token):
+        """Persist orchestration separately. Never changes an accepted assessment."""
+        value = InvestigationDecision.model_validate(decision)
+        task = self._task(version, value.task_id)
+        record_id = 'investigation-decision-' + _key(version, value.task_id, model_call_id)
+        previous = self.audit.completed_call(self.incident_id, record_id)
+        if previous is not None:
+            return previous
+        metadata, model = self._record(model_call_id, 'model')
+        if (metadata.get('plan_version'), metadata.get('task_id')) != (version, value.task_id):
+            raise ValueError('Decision model belongs to another task')
+        packet, = [json.loads(m['content']) for m in metadata['messages'] if m['role'] == 'user']
+        if InvestigationDecision.model_validate_json(model['message']['content']) != value:
+            raise ValueError('Decision differs from audited output')
+        if self.pending_results(version, value.task_id):
+            raise ValueError('Pending assessment blocks Decision')
+        value.waves(task)
+        terminal = value.proposed_outcome != 'continue'
+        if terminal and (value.actions or not value.outcome_reason):
+            raise ValueError('Terminal decision requires a reason and no actions')
+        if not terminal and (not value.actions or not packet.get('collection_allowed')):
+            raise ValueError('Continue requires a feasible action and collection budget')
+        refs = set(value.completion_evidence_ids + value.replan_evidence_ids)
+        # Completion can mean a hypothesis was refuted. It is not an incident verdict.
+        if value.proposed_outcome == 'completed' and (not value.completion_evidence_ids
+                or packet.get('knowledge', {}).get('open_questions')):
+            raise ValueError('Completion needs factual references and resolved task questions')
+        if value.proposed_outcome != 'completed' and value.completion_evidence_ids:
+            raise ValueError('Completion references require completed')
+        if value.replan_reason and (not terminal or not value.replan_evidence_ids):
+            raise ValueError('Plan extension needs a terminal decision and factual lead')
+        if value.replan_evidence_ids and not value.replan_reason:
+            raise ValueError('Replan references require a reason')
+        shown = set(packet.get('allowed_factual_evidence_ids', []))
+        # Accepted knowledge has audited citations even when raw logs are omitted
+        # from Decision. These are marked prior interpretations, not new facts.
+        knowledge = packet.get('knowledge', {})
+        for f in knowledge.get('findings', []):
+            shown.update(f['evidence_ids'])
+        for h in knowledge.get('hypotheses', []):
+            shown.update(h['supporting'] + h['refuting'])
+        for t in knowledge.get('mitre_assessments', []):
+            shown.update(t['supporting'] + t['refuting'])
+        if refs - shown or any(e['evidence_type'] not in FACT_KINDS for e in self._evidence(refs).values()):
+            raise ValueError('Decision cites unavailable factual references')
+        payload = {'plan_version': version, 'model_call_id': model_call_id,
+                   'execution_batch_id': batch_id, 'claim_token': claim_token, **value.model_dump()}
+        return self.audit.call(self.incident_id, record_id, 'investigation_decision', 'findings_board',
+            {'plan_version': version, 'task_id': value.task_id}, None, lambda: payload)
 
     def task_projection(self, version, task_id, *, max_evidence=12):
         """Compact task view from normalized records; no raw logs or model call."""
@@ -348,6 +459,10 @@ class FindingsBoard:
         resolved_questions, analyses = [], []
         for row in rows:
             item = json.loads(row["result"])
+            if row['kind'] == 'investigation_decision':
+                if latest_outcome is None:
+                    latest_outcome = item
+                continue
             if row["kind"] == "findings_batch":
                 for fact in item["facts"]:
                     facts.setdefault(fact["evidence_id"], fact)
@@ -366,6 +481,7 @@ class FindingsBoard:
                     mitre.setdefault(technique["technique_id"], {**technique, "model_call_id": item["model_call_id"]})
                 if latest_questions is None:
                     latest_questions = item["open_questions"]
+                if latest_outcome is None and 'proposed_outcome' in item:
                     latest_outcome = {key: item.get(key) for key in
                                       ("proposed_outcome", "outcome_reason", "completion_evidence_ids", "replan_reason", "replan_evidence_ids", "model_call_id")}
         # Include initial factual origins, not just evidence collected by this task.
@@ -397,6 +513,7 @@ class FindingsBoard:
                 "resolved_questions": [q for q in dict.fromkeys(resolved_questions)
                                        if q.casefold().strip() not in {s.casefold().strip() for s in (latest_questions or [])}],
                 "result_analysis": analyses[:6],
+                "data_limits": list(dict.fromkeys(s for r in analyses for s in r.get('limitations', []))),
                 "pending_results": self.pending_results(version, task_id),
                 "latest_outcome": latest_outcome,
                 "recent_actions": actions[:12], "action_count": len(actions)}
@@ -457,6 +574,9 @@ class FindingsBoard:
             entry = {"technique_id": tid, "status": technique["status"] if visible else "inconclusive",
                      "supporting": supporting if visible else [], "refuting": refuting if visible else [],
                      "assessment_count": len(technique["assessments"])}
+            entry['analytic_refs'] = sorted({r for a in technique['assessments'] for r in a.get('analytic_refs', [])})
+            entry['missing_observables'] = list(dict.fromkeys(
+                r for a in technique['assessments'] for r in a.get('missing_observables', [])))
             if not visible:
                 entry["evidence_omitted"] = True
             elif technique["assessments"]:

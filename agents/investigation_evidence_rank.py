@@ -45,10 +45,12 @@ def rank_evidence(evidence, question='', preferred=()):
             seen.add(key); ordered.append(e)
     return ordered
 
-def compact_fact(e):
+def compact_fact(e, *, preserve=False):
+    if preserve:
+        return evidence_summary(e, preserve=True)
     full=evidence_summary(e); d=full['data']; raw=key_data(e); out={}
     # Field ordering is intentional: never drop structured commands in favor of PAM/session metadata.
-    for k in ('event_role','kernel_module_activity','rootkit_snapshot','rootkit_telemetry_summary','listener_changes','flow_summary','dns_summary','authentication_summary','privilege','process','file_path','file_change','src_ip','dst_ip','dns','http','zeek_connection','audit','rule','username','auth_outcome','log_excerpt'):
+    for k in ('agent','log_type','event_role','kernel_module_activity','rootkit_snapshot','rootkit_telemetry_summary','listener_changes','flow_summary','dns_summary','authentication_summary','privilege','process','file_path','file_change','src_ip','dst_ip','dns','http','zeek_connection','audit','rule','username','auth_outcome','log_excerpt'):
         v=d.get(k)
         if v in (None,{},'',[]): continue
         if k=='privilege' and isinstance(v,dict):
@@ -70,7 +72,8 @@ def compact_fact(e):
         out['event_details']=bounded(d['event_details'],text=120,width=5,depth=3)
     if raw.get('summary_truncated') or raw.get('details_truncated') or contains_excerpt(out):
         out['summary_excerpted']=True
-    return {'evidence_id':full['evidence_id'],'kind':full['kind'],'event_time':full.get('event_time'),'data':out}
+    return {'evidence_id':full['evidence_id'],'kind':full['kind'],'event_time':full.get('event_time'),
+            'source_record_id':full['source_record_id'],'data':out}
 
 def pack_ranked(evidence, allowance, *, question='', preferred=(), guidance_budget=500,
                 required=(), required_guidance=()):
@@ -89,9 +92,8 @@ def pack_ranked(evidence, allowance, *, question='', preferred=(), guidance_budg
     # their own explicit IDs and can never enter factual citations.
     for e in (ordered if required or required_guidance else []):
         item=compact_fact(e)
-        if e['evidence_id'] in set(required) and size(packet)+size(item)+64>allowance:
-            item['data']=bounded(item['data'],text=100,width=5,depth=3)
-            item['data']['summary_excerpted']=True
+        if e['evidence_id'] in set(required):
+            item=compact_fact(e, preserve=True)
         packet['evidence'].append(item);packet['allowed_factual_evidence_ids'].append(item['evidence_id'])
         if size(packet)+32>allowance:
             packet['evidence'].pop();packet['allowed_factual_evidence_ids'].pop()
@@ -105,7 +107,7 @@ def pack_ranked(evidence, allowance, *, question='', preferred=(), guidance_budg
     included=set(packet['allowed_factual_evidence_ids'])
     for e in ordered:
         if e['evidence_id'] in included: continue
-        item=compact_fact(e)
+        item=compact_fact(e, preserve=e['evidence_id'] in set(required))
         packet['evidence'].append(item);packet['allowed_factual_evidence_ids'].append(item['evidence_id'])
         if size(packet)+32>allowance:
             packet['evidence'].pop();packet['allowed_factual_evidence_ids'].pop()

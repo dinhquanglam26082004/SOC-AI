@@ -94,8 +94,31 @@ def compact_auth_summary(summary):
             'interpretation': interpretation}
 
 
-def evidence_summary(e, local_timezone=None):
+def evidence_summary(e, local_timezone=None, *, preserve=False):
     data = e['data']
+    if preserve:
+        # Assessment pages shrink by record count, never by dictionary position.
+        # Keep normalized observations and detail payloads intact. Full raw records
+        # remain in Audit; omit only duplicate transport/compliance metadata.
+        fields = ('agent', 'log_type', 'event_role', 'rule', 'src_ip', 'dst_ip', 'src_port', 'dst_port',
+                  'username', 'auth_outcome', 'file_path', 'process', 'command',
+                  'http', 'dns', 'file_change', 'privilege', 'zeek_connection',
+                  'flow_summary', 'dns_summary', 'authentication_summary', 'audit',
+                  'listener_changes', 'kernel_module_activity', 'rootkit_snapshot',
+                  'rootkit_telemetry_summary', 'summary_truncated', 'details_truncated',
+                  'previous_output', 'full_log', 'event_details', 'raw_event', 'details_requested')
+        observation = {k: data[k] for k in fields if data.get(k) not in (None, {}, '', [])}
+        if isinstance(observation.get('rule'), dict):
+            observation['rule'] = {k:v for k,v in observation['rule'].items() if k in ('id','description','groups')}
+        # Unknown event families can carry behavior only in decoder data. Keep
+        # it whenever no normalized behavior object represents that payload.
+        if data.get('data') and not any(observation.get(k) for k in
+                ('process','command','privilege','audit','dns','http','file_change',
+                 'zeek_connection','kernel_module_activity','listener_changes','rootkit_snapshot')):
+            observation['decoder_data'] = data['data']
+        return {'evidence_id': e['evidence_id'], 'kind': e['evidence_type'],
+                'event_time': e.get('event_time'), 'source_record_id': e['source_record_id'],
+                'data': observation}
     fields = ('agent', 'src_ip', 'dst_ip', 'username', 'auth_outcome', 'file_path',
               'process', 'log_type', 'http', 'dns', 'file_change', 'privilege',
               'zeek_connection', 'flow_summary', 'dns_summary', 'authentication_summary', 'audit',

@@ -60,12 +60,15 @@ class ConditionalReplanner:
         """Prefer cited factual evidence, preserve raw history in Audit across versions."""
         with self.audit.connect() as db:
             rows = db.execute("""SELECT kind,result FROM calls WHERE incident_id=? AND state='completed'
-                AND kind IN ('findings_assessment','findings_batch') ORDER BY started DESC,id DESC""",
+                AND kind IN ('findings_assessment','findings_batch','investigation_decision') ORDER BY started DESC,id DESC""",
                 (self.incident_id,)).fetchall()
         cited, facts = [], []
         for row in rows:
             value = json.loads(row["result"])
-            if row["kind"] == "findings_assessment":
+            if row['kind'] == 'investigation_decision':
+                cited.extend(value.get('replan_evidence_ids', []))
+                cited.extend(value.get('completion_evidence_ids', []))
+            elif row["kind"] == "findings_assessment":
                 cited.extend(value.get("replan_evidence_ids", []))
                 cited.extend(value.get("completion_evidence_ids", []))
                 for h in value["hypotheses"]:
