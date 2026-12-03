@@ -103,29 +103,32 @@ class RunbookArgs(BaseModel):
     query: str = Field(min_length=1, max_length=600)
 
 
-# Model, AI description, source, operational capability, execution limit.
+# Model, source, observable capability, execution/observation limits.
 TOOL_SPECS = {
-    'get_alert': (AlertArgs, 'System-called first for any rule: read the triggering alert, agent, time and fields. alert_id must equal the investigation alert.', 'event_store', 'Read the original trigger', 'Current alert ID only'),
-    'search_auth_events': (SearchArgs, 'For login failures or SSH brute force, e.g. rules 2502/100172: find retained auth successes and failures by user and source IP. Counts include only explicit sshd auth-result lines or Windows 4624/4625 events; PAM and aggregate alerts are listed as records, not extra attempts. The IP must be in incident scope; this does not prove compromise.', 'auth', 'Find authentication records and count attempts', 'Only explicit protocol results count as attempts'),
-    'search_related_alerts': (SearchArgs, 'For any rule, look for other retained security alerts on the same agent and time window; optionally filter by scoped IP or user. May include the trigger itself. Proximity alone does not prove a causal link.', 'event_store', 'Find retained alerts', 'Agent and time window'),
-    'search_zeek_connections': (SearchArgs, 'For scan, DoS or DNS activity, e.g. rules 100141/100142/100143/100145, inspect retained Zeek conn flows and bytes. Scoped IP matches either endpoint; the IP must come from the alert or collected evidence; omit it if unknown. There is no port filter. Rows are bounded historical observations, not live sockets.', 'zeek.conn', 'Read connection records', 'Historical flows, no port filter'),
-    'search_zeek_http': (HttpArgs, 'For web alerts 100130-100134, inspect retained HTTP method, host, URI and status. host/method/status/uid are exact; uri_contains is literal. HTTPS content can be missing; a response code does not prove exploitation.', 'zeek.http', 'Read HTTP request and response fields', 'Only retained decoded HTTP'),
-    'search_zeek_dns': (DnsArgs, 'For DNS anomaly/tunneling rules 100151/100153/100156/100157/100181, list retained queries, types and answers. Filter with domain_suffix (the domain and all its subdomains) and/or qtype_name, otherwise unrelated lookups (PTR, NTP) dominate. query matches one full name exactly; use summarize_dns_activity for counts.', 'zeek.dns', 'Read DNS questions and answers', 'Only retained DNS records'),
-    'search_file_changes': (FileArgs, 'Retained FIM syscheck path changes; file_path is exact. /proc/PID does not test process visibility. Attribution requires who-data; a change is not a read.', 'fim', 'Read recorded file changes', 'Attribution requires who-data'),
-    'search_privilege_events': (PrivilegeArgs, 'For suspicious sudo/su or escalation around any alert, inspect retained sudo/su records. actor_user matches srcuser and target_user matches dstuser; they are different identities. When IP is the alert agent IP, include its local sudo/su records without network IP fields. This does not prove that an IP was recorded in those events. A request or failure alone does not prove execution.', 'privilege', 'Read sudo and su events', 'Request alone cannot establish execution'),
-    'search_account_events': (AccountArgs, 'For Linux account or group changes, especially rules 5901/101200/101201/101202, find retained account creation and group membership alerts for this agent and time window. Filter by account/group text when known. This is historical alert evidence, not live account state.', 'account', 'Read recorded account and group changes', 'Historical alerts only'),
-    'summarize_zeek_flows': (FlowSummaryArgs, 'For single-source TCP bursts, e.g. rule 100142, aggregate retained flows, packets and IP bytes and their average rates. Source, destination and port must exactly match the trigger. It cannot total all sources in DDoS or prove impact.', 'zeek.conn', 'Aggregate TCP flow counters', 'Endpoint pair and port must match trigger'),
-    'summarize_dns_activity': (DnsSummaryArgs, 'For DNS tunneling or query bursts, e.g. 100153/100156/100157/100181, count retained queries for the supplied domain and subdomains: distinct names, types, response codes, lengths and counts per minute. Duplicates may exist; not proof of tunneling.', 'zeek.dns', 'Count queries for a domain and its subdomains', 'Explicit scoped interval'),
-    'compare_dns_baseline': (DnsBaselineArgs, 'For DNS anomaly/tunneling, compare the same domain in two equal-length windows: baseline first, no overlap, both within incident scope. Reports retained counts and distributions, not a historical multi-day baseline or proof of normality.', 'zeek.dns', 'Compare two DNS distributions', 'Equal non-overlapping scoped intervals'),
-    'search_process_events': (ScopeArgs, 'Retained Wazuh audit_command history for this agent/window; not live process enumeration or a /proc visibility check. Empty results do not prove absence.', 'process', 'Read historical audit commands; does not independently verify hidden processes', 'Historical audit_command records only'),
-    'search_file_access': (FileArgs, 'For suspected file reads or exfiltration, inspect retained audit_watch_read events; file_path is exact. Requires the relevant audit records to be collected. FIM changes do not prove a read, and no result does not prove no access.', 'file_access', 'Read audited file accesses', 'Requires audit_watch_read records'),
-    'get_event_details': (DetailArgs, 'When a collected event summary is insufficient, expand its evidence_id into a bounded original record. Only incident event evidence is accepted; guidance and aggregates are not raw event IDs. Details may be truncated or no longer retained.', 'evidence_store', 'Expand a collected event', 'Requires incident event evidence ID and scoped retained original'),
-    'search_runbook': (RunbookArgs, 'For any incident needing investigation or response steps, search local indexed playbooks by query. Retrieved guidance is not evidence and does not perform an action.', 'playbooks', 'Read local playbook guidance', 'Legacy retriever prioritizes exact identifiers'),
-    'search_rootkit_evidence': (RootkitArgs, 'Rule 521/5132 detections, 100200/100201/100205 kernel telemetry and valid 100206 snapshots on the same agent. Targeted snapshot PID and observation time must match the trigger/window; Rule 521 cannot cross-verify boot ID. No live scan; visible_process or repeated alerts are not proof.', 'rootcheck', 'Correlate hidden PID, Rootcheck, kernel modules/taint and endpoint snapshots', 'Executor enforces trigger eligibility and correlation windows'),
+    'get_alert': (AlertArgs, 'event_store', 'Original alert (alert_id)', 'Current alert only; system reads it'),
+    'search_related_alerts': (SearchArgs, 'event_store', 'Retained alerts (ip, username)', 'May include trigger; proximity is not causality'),
+    'search_auth_events': (SearchArgs, 'auth', 'Auth results (username, ip=source); explicit attempt counts', 'Counts exclude PAM and aggregate alerts; not proof of compromise'),
+    'search_zeek_connections': (SearchArgs, 'zeek.conn', 'Historical flows (ip=either endpoint); no port filter', 'No live sockets; retained flows only'),
+    'search_zeek_http': (HttpArgs, 'zeek.http', 'HTTP host/method/status_code/uri_contains/uid', 'Exact fields except URI substring; encrypted content may be absent'),
+    'search_zeek_dns': (DnsArgs, 'zeek.dns', 'DNS query/domain_suffix/qtype_name/rcode_name/uid', 'Exact query or domain plus subdomains; retained records'),
+    'search_file_changes': (FileArgs, 'fim', 'FIM path changes (file_path)', 'Exact path; attribution requires who-data; not file reads or PID visibility'),
+    'search_file_access': (FileArgs, 'file_access', 'Audited reads (file_path)', 'Exact audit file name; collected audit_watch_read only'),
+    'search_process_events': (ScopeArgs, 'process', 'Historical audit commands; not live processes', 'Recorded audit_command only; no independent PID visibility or parentage'),
+    'search_privilege_events': (PrivilegeArgs, 'privilege', 'sudo/su (actor_user, target_user)', 'Request is not execution; agent IP may include IP-less local events'),
+    'search_account_events': (AccountArgs, 'account', 'Recorded account/group changes (account, group)', 'Historical alerts; not current account state'),
+    'summarize_zeek_flows': (FlowSummaryArgs, 'zeek.conn', 'TCP totals (src_ip,dst_ip,dst_port,since,until); not service impact', 'Observed scoped IPs; interval <=30 min; not peak rate or service impact'),
+    'summarize_dns_activity': (DnsSummaryArgs, 'zeek.dns', 'DNS counts (domain,since,until)', 'Domain plus subdomains; retained scoped interval; not proof of tunneling'),
+    'compare_dns_baseline': (DnsBaselineArgs, 'zeek.dns', 'DNS counts in equal earlier and incident windows', 'Same domain; equal non-overlapping scoped intervals'),
+    'search_rootkit_evidence': (RootkitArgs, 'rootcheck', 'Kernel modules/taint, visibility snapshots (pid optional); not live', 'Explicit PID or trigger default; no live scan; IP scope-check only; no PID confirmation without target'),
+    'get_event_details': (DetailArgs, 'event_store', 'Expand retained event (evidence_id)', 'Collected trigger/observed event only; original must remain in agent/time scope'),
+    'search_runbook': (RunbookArgs, 'playbooks', 'Playbook reference (query)', 'Guidance, not incident evidence'),
 }
 MODELS = {name: spec[0] for name, spec in TOOL_SPECS.items()}
-DESCRIPTIONS = {name: spec[1] for name, spec in TOOL_SPECS.items()}
-CAPABILITIES = {name: spec[2:] for name, spec in TOOL_SPECS.items()}
+CAPABILITIES = {name: spec[1:] for name, spec in TOOL_SPECS.items()}
+CAPABILITIES['search_knowledge'] = ('mitre,cve,playbooks', 'Reference only (question,corpus,top_k); not evidence',
+                                    'One corpus: mitre/cve/playbooks; not incident evidence')
+DESCRIPTIONS = {name: f'{capability}. {limits}.'
+                for name, (_, capability, limits) in CAPABILITIES.items()}
 
 
 def definitions(allowed_tools=None):
@@ -165,7 +168,7 @@ def definitions(allowed_tools=None):
         elif name=='search_file_access':
             properties['file_path']['description'] = 'Exact audit.file.name in retained audit_watch_read logs.'
         elif name=='search_rootkit_evidence':
-            properties['pid']['description'] = 'Must match trigger PID; omit to extract from alert.'
+            properties['pid']['description'] = 'Explicit PID; omit to use trigger PID if present.'
         properties.update({
             '_verification_question': {'type':'string', 'description':'Câu hỏi cần xác minh'},
             '_selection_reason': {'type':'string', 'description':'Lý do chọn'},
@@ -659,16 +662,7 @@ class LocalTools:
     def rootkit_evidence(self, args, timeout):
         from agents.rootkit_evidence import search
 
-        rule = self.alert.get('rule') or {}
-        groups = set(rule.get('groups') or [])
-        description = str(rule.get('description') or '').lower()
-        is_rootkit = (str(rule.get('id')) in {'521', '5132'}
-                      or 'rootcheck' in groups and ('rootkit' in description or 'hidden' in description)
-                      or 'rootkit' in groups or 'kernel_monitoring' in groups)
-
-        if not is_rootkit:
-            return self.envelope('error', error='not_a_rootkit_alert')
-
+        # The grant and agent/time scope, not the alert category, authorize the read.
         query = search(
             db_path=self.store.path,
             agent_id=self.agent,
@@ -710,9 +704,22 @@ class LocalTools:
         eid=self.audit.add_evidence(self.incident_id,source_id,'aggregate',payload,name,args)
         return self.envelope('ok',items=samples['items'],summary=summary,aggregate_evidence_id=eid,query=args)
 
+    def validate_flow_scope(self, args):
+        approved = set()
+        for value in self.scoped_ips():
+            try:
+                approved.add(str(ipaddress.ip_address(value)))
+            except ValueError:
+                continue
+        for key in ('src_ip', 'dst_ip'):
+            if str(ipaddress.ip_address(args[key])) not in approved:
+                raise ValueError('Endpoint IP outside authorized incident observations')
+        return approved
+
     def summarize_flows(self,args,timeout):
         from agents.zeek_flow_summary import summarize
-        result=summarize(self.store.path,self.agent,self.alert,args,self.since,self.until,timeout)
+        result=summarize(self.store.path,self.agent,self.alert,args,self.since,self.until,timeout,
+                         allowed_ips=self.validate_flow_scope(args))
         if result['status']!='ok':
             return self.envelope(**result)
         samples=self.collect('summarize_zeek_flows',args,result.pop('samples'),False)

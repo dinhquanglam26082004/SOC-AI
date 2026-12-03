@@ -127,6 +127,9 @@ def assess_verdict(report,evidence,outcomes,context_omitted=False,suspected_dos=
     if report['verdict']!='inconclusive' and not observed&cited:
         reasons.append('No cited corroborating observation beyond the triggering alert.')
     if is_rootkit_case and report['verdict'] == 'malicious':
+        from agents.rootkit_evidence import extract_pid, snapshot_positive
+        trigger_pid = next((extract_pid(e.get('data') or {}) for e in evidence
+                            if e.get('evidence_type') == 'trigger'), None)
         positive = False
 
         for item in evidence:
@@ -141,23 +144,8 @@ def assess_verdict(report,evidence,outcomes,context_omitted=False,suspected_dos=
                 .get('rootkit_snapshot') or {}
             )
 
-            for suspect in (
-                snapshot.get('suspects') or []
-            ):
-                if not isinstance(suspect, dict):
-                    continue
-
-                if (
-                    suspect.get('finding')
-                    == 'stable_process_visibility_discrepancy'
-                    and suspect.get('recheck_kill0')
-                    == 'exists'
-                    and suspect.get('recheck_proc_visible')
-                    is False
-                    and suspect.get('recheck_ps_visible')
-                    is False
-                ):
-                    positive = True
+            if snapshot_positive(snapshot, trigger_pid):
+                positive = True
 
         if not positive:
             reasons.append(

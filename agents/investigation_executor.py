@@ -137,6 +137,22 @@ class TaskToolExecutor:
         if action.tool == "search_knowledge":
             return KnowledgeQuestion.model_validate(args).model_dump()
         canonical = self.tools.normalized_args(action.tool, args)
+        # Validate before any cache lookup, not just before the physical read.
+        if action.tool in {'summarize_dns_activity', 'compare_dns_baseline', 'summarize_zeek_flows'}:
+            from datetime import datetime
+            stamp = lambda v: datetime.fromisoformat(v.replace('Z', '+00:00'))
+            lo, hi = stamp(self.tools.since), stamp(self.tools.until)
+            start, end = stamp(canonical['since']), stamp(canonical['until'])
+            if not lo <= start < end <= hi:
+                raise ValueError('Interval outside incident scope')
+            if action.tool == 'compare_dns_baseline':
+                b0, b1 = stamp(canonical['baseline_since']), stamp(canonical['baseline_until'])
+                if not lo <= b0 < b1 <= start or b1-b0 != end-start:
+                    raise ValueError('Invalid baseline interval')
+            if action.tool == 'summarize_zeek_flows':
+                if (end-start).total_seconds() > 1800:
+                    raise ValueError('Flow interval exceeds 30 minutes')
+                self.tools.validate_flow_scope(canonical)
         if "agent_id" in canonical:
             self.tools.validate_event_scope(canonical)
         if action.tool == "get_alert" and canonical["alert_id"] != self.tools.alert["id"]:

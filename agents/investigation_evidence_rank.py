@@ -75,42 +75,115 @@ def compact_fact(e, *, preserve=False):
     return {'evidence_id':full['evidence_id'],'kind':full['kind'],'event_time':full.get('event_time'),
             'source_record_id':full['source_record_id'],'data':out}
 
+SUMMARY_KEYS = ('authentication_summary', 'flow_summary', 'dns_summary', 'rootkit_telemetry_summary')
+# Only shorten verbose explanatory fields; never remove zero, false, counts, scope,
+# identities or timestamps. A compact view is not a new evidence record.
+PROSE_KEYS = {'coverage', 'interpretation', 'timestamp_basis', 'rate_basis',
+              'sample_selection', 'observation_limit', 'count_unit'}
+
+
+def condensed_aggregate(e):
+    if e.get('evidence_type') != 'aggregate':
+        return None
+    raw = key_data(e)
+    def compact(value, key=None):
+        if isinstance(value, dict):
+            return {k: compact(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [compact(v) for v in value]
+        if key in PROSE_KEYS and isinstance(value, str):
+            return bounded(value, text=150)
+        return value
+    summaries = {k: compact(raw[k]) for k in SUMMARY_KEYS if isinstance(raw.get(k), dict)}
+    if not summaries:
+        return None
+    full = evidence_summary(e, preserve=True)
+    # Keep explicit completeness flags and outer scope when present.
+    summaries.update({k: raw[k] for k in ('scope', 'summary_truncated', 'details_truncated') if k in raw})
+    data = {**full['data'], **summaries}
+    view = {**full, 'data': data}
+    if data != full['data']:
+        view['summary_excerpted'] = True
+    return view
+
+
+def query_order(actions):
+    """Newest actions first, one fact per query per pass; aggregate before samples."""
+    lanes, seen = [], set()
+    for action in actions:
+        if action.get('status') not in {'ok', 'empty', 'truncated'}:
+            continue
+        refs = action.get('evidence_ids') or []
+        aggregate = (action.get('observations') or {}).get('aggregate_evidence_id')
+        lane = list(dict.fromkeys(([aggregate] if aggregate else []) + list(refs)))
+        key = tuple(lane)
+        if lane and key not in seen:
+            lanes.append(lane)
+            seen.add(key)
+    return list(dict.fromkeys(lane[depth] for depth in range(max(map(len, lanes), default=0))
+                              for lane in lanes if depth < len(lane)))
+
+
+def ordered_evidence(evidence, *, question='', preferred=(), required=(), first=()):
+    """Mandatory exact facts, trigger, query-balanced facts, then existing ranking."""
+    by_id = {e['evidence_id']: e for e in evidence if e.get('evidence_type') in FACTS}
+    ranked = rank_evidence(evidence, question, preferred)
+    ids = list(dict.fromkeys([*required,
+        *(e['evidence_id'] for e in ranked if e['evidence_type'] == 'trigger'),
+        *first, *(e['evidence_id'] for e in ranked)]))
+    return [by_id[ref] for ref in ids if ref in by_id]
+
+
+def fact_views(e, *, preserve=False):
+    if preserve:
+        yield compact_fact(e, preserve=True)
+        return
+    # Keep full numeric/boolean fields in the preferred aggregate view.
+    # If it still does not fit, leave the record out rather than erase counts.
+    condensed = condensed_aggregate(e)
+    yield condensed if condensed is not None else compact_fact(e)
+
+
 def pack_ranked(evidence, allowance, *, question='', preferred=(), guidance_budget=500,
-                required=(), required_guidance=()):
-    """Budget complete JSON, with explicit omissions. Guidance never enters factual IDs."""
-    mandatory = {e['evidence_id']: e for e in evidence if e.get('evidence_type') in FACTS}
-    first = [mandatory[r] for r in dict.fromkeys(required) if r in mandatory]
-    ordered=first + [e for e in rank_evidence(evidence,question,preferred)
-                     if e['evidence_id'] not in set(required)]
-    total=sum(e.get('evidence_type') in FACTS for e in evidence)
-    guides=[e for e in evidence if e.get('evidence_type')=='guidance']
-    guides.sort(key=lambda e: e['evidence_id'] not in set(required_guidance))
+                required=(), required_guidance=(), first=()):
+    """Bounded context projection; raw records and IDs are never mutated."""
+    ordered = ordered_evidence(evidence, question=question, preferred=preferred,
+                               required=required, first=first)
+    required, required_guidance = set(required), set(required_guidance)
+    guides = [e for e in evidence if e.get('evidence_type') == 'guidance']
+    guides.sort(key=lambda e: e['evidence_id'] not in required_guidance)
     if required_guidance:
-        guidance_budget=max(guidance_budget,min(700,allowance//2))
-    packet={'evidence':[],'guidance':[],'allowed_factual_evidence_ids':[], 'context_coverage':{'factual_evidence_items_available':total,'factual_evidence_items_in_context':0,'guidance_available':len(guides),'guidance_in_context':0,'duplicates_omitted':total-len(ordered)},'context_truncated':True}
-    # Current factual results precede historical guidance; reference results have
-    # their own explicit IDs and can never enter factual citations.
-    for e in (ordered if required or required_guidance else []):
-        item=compact_fact(e)
-        if e['evidence_id'] in set(required):
-            item=compact_fact(e, preserve=True)
-        packet['evidence'].append(item);packet['allowed_factual_evidence_ids'].append(item['evidence_id'])
-        if size(packet)+32>allowance:
-            packet['evidence'].pop();packet['allowed_factual_evidence_ids'].pop()
-        # Fit pending knowledge before optional historic evidence.
-        if required_guidance and len(packet['evidence']) >= len(first):
-            break
-    for e in guides[:max(2,len(required_guidance))]:
-        item={'guidance_id':e['evidence_id'],'text':bounded(key_data(e).get('text',''),text=120 if required_guidance else 240),'use':'reference only'}
-        if size(packet['guidance']+[item])<=guidance_budget and size(packet)+size(item)+8<=allowance:
-            packet['guidance'].append(item)
-    included=set(packet['allowed_factual_evidence_ids'])
+        guidance_budget = max(guidance_budget, min(700, allowance//2))
+    total = sum(e.get('evidence_type') in FACTS for e in evidence)
+    packet = {'evidence': [], 'guidance': [], 'allowed_factual_evidence_ids': [],
+              'context_coverage': {'factual_evidence_items_available': total,
+                  'factual_evidence_items_in_context': 0, 'guidance_available': len(guides),
+                  'guidance_in_context': 0, 'duplicates_omitted': total-len(ordered)},
+              'context_truncated': True}
+
+    def add_fact(e):
+        ref = e['evidence_id']
+        for item in fact_views(e, preserve=ref in required):
+            packet['evidence'].append(item)
+            packet['allowed_factual_evidence_ids'].append(ref)
+            if size(packet)+32 <= allowance:
+                return
+            packet['evidence'].pop()
+            packet['allowed_factual_evidence_ids'].pop()
+
     for e in ordered:
-        if e['evidence_id'] in included: continue
-        item=compact_fact(e, preserve=e['evidence_id'] in set(required))
-        packet['evidence'].append(item);packet['allowed_factual_evidence_ids'].append(item['evidence_id'])
-        if size(packet)+32>allowance:
-            packet['evidence'].pop();packet['allowed_factual_evidence_ids'].pop()
-    packet['context_coverage'].update(factual_evidence_items_in_context=len(packet['evidence']),guidance_in_context=len(packet['guidance']))
-    packet['context_truncated']=len(packet['evidence'])<total or len(packet['guidance'])<len(guides) or any(contains_excerpt(e) for e in packet['evidence'])
+        if e['evidence_id'] in required:
+            add_fact(e)
+    for e in guides[:max(2, len(required_guidance))]:
+        item = {'guidance_id': e['evidence_id'], 'text': bounded(key_data(e).get('text',''),
+                    text=120 if required_guidance else 240), 'use': 'reference only'}
+        if size(packet['guidance']+[item]) <= guidance_budget and size(packet)+size(item)+8 <= allowance:
+            packet['guidance'].append(item)
+    for e in ordered:
+        if e['evidence_id'] not in required:
+            add_fact(e)
+    packet['context_coverage'].update(factual_evidence_items_in_context=len(packet['evidence']),
+                                      guidance_in_context=len(packet['guidance']))
+    packet['context_truncated'] = (len(packet['evidence']) < total or len(packet['guidance']) < len(guides)
+        or any(e.get('summary_excerpted') or contains_excerpt(e) for e in packet['evidence']))
     return packet

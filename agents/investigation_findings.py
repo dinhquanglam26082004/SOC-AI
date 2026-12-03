@@ -11,7 +11,7 @@ from pydantic import Field
 
 from agents.investigation_context import evidence_summary
 from agents.investigation_executor import READ_OK, TaskDecision
-from agents.investigation_evidence_rank import compact_fact
+from agents.investigation_evidence_rank import compact_fact, condensed_aggregate
 from agents.investigation_mitre import reference_ids
 from agents.investigation_plan_schema import Label, Reference, StructuredOutput, Text
 from agents.investigation_store import encode
@@ -229,7 +229,8 @@ class FindingsBoard:
         for ref in facts:
             # Aggregates replace their raw sample only when the tool explicitly
             # returned a factual aggregate; do not fabricate a summary here.
-            units.append({'evidence': compact_fact(items[ref], preserve=True)})
+            item = items[ref]
+            units.append({'evidence': condensed_aggregate(item) or compact_fact(item, preserve=True)})
         for ref in guides:
             units.append({'guidance': {'guidance_id': ref, 'text': items[ref]['data'].get('text', ''),
                                       'use': 'reference only'}})

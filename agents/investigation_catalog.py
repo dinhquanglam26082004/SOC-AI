@@ -50,12 +50,8 @@ OBSERVATION_LIMITS = {
 def tool_registry(allowed_tools, knowledge_model):
     registry = {}
     for name in sorted(allowed_tools):
-        if name == "search_knowledge":
-            source, capability, limit = "mitre,cve,playbooks", "Retrieve reference excerpts by question", "One requested corpus per query"
-            model = knowledge_model
-        else:
-            source, capability, limit = CAPABILITIES[name]
-            model = MODELS[name]
+        source, capability, limit = CAPABILITIES[name]
+        model = knowledge_model if name == "search_knowledge" else MODELS[name]
         registry[name] = {"source": source, "capability": capability, "limits": limit,
                           "parameters": model.model_json_schema()}
     return registry

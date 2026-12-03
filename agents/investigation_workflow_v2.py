@@ -24,7 +24,7 @@ from agents.investigation_investigator import AdaptiveInvestigator
 from agents.investigation_review import ReviewGate
 from agents.investigation_replanning import ConditionalReplanner
 from agents.investigation_findings import FindingsBoard, FACT_KINDS
-from agents.investigation_evidence_rank import pack_ranked, size
+from agents.investigation_evidence_rank import pack_ranked, size, query_order
 from agents.investigation_schema import InvestigationReport, Limits, WorkflowError, ollama_report_schema
 from agents.investigation_store import encode
 from agents.investigation_tools import MODELS
@@ -326,7 +326,7 @@ class AdaptiveWorkflow:
         plan = self.queue.snapshot()
         with self.audit.connect() as db:
             rows = db.execute("SELECT kind,name,state,args,result FROM calls WHERE incident_id=? ORDER BY started,id", (self.id,)).fetchall()
-        outcomes, latest = [], {}
+        outcomes, latest, query_lanes = [], {}, []
         for row in rows:
             result = json.loads(row['result']) if row['result'] else {}
             if row['kind'] == 'tool':
@@ -338,6 +338,10 @@ class AdaptiveWorkflow:
                 if 'summary' in result and row['name'] in {'summarize_zeek_flows', 'summarize_dns_activity'}:
                     outcome['flow_summary' if row['name'] == 'summarize_zeek_flows' else 'dns_summary'] = result['summary']
                 outcomes.append(outcome)
+                query_lanes.append({'status': outcome['status'],
+                    'evidence_ids': [item['evidence_id'] for item in result.get('items', [])
+                                     if item.get('evidence_type') in FACT_KINDS and item.get('evidence_id')],
+                    'observations': {'aggregate_evidence_id': result.get('aggregate_evidence_id')}})
         # Fold all accepted updates, including unchanged hypotheses/techniques;
         # the latest page alone may deliberately contain no updates.
         if plan:
@@ -369,7 +373,8 @@ class AdaptiveWorkflow:
             raise WorkflowError('report_context_unavailable', 'Insufficient bounded report context')
         evidence = self.audit.evidence(self.id)
         mitre_reserve = 1000 if self.board.mitre_projection()['techniques'] else 500
-        packed = pack_ranked(evidence, max(0, allowance - size(base) - mitre_reserve), question=(plan or {}).get('objective',''))
+        packed = pack_ranked(evidence, max(0, allowance - size(base) - mitre_reserve), question=(plan or {}).get('objective',''),
+                             first=query_order(reversed(query_lanes)))
         packet = {**base, **packed}
         shown = set(packed['allowed_factual_evidence_ids'])
         mitre_state = self.board.mitre_context(shown, min(1000, max(0, allowance-size(packet)-100)))
