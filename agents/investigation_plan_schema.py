@@ -14,6 +14,7 @@ Text = Annotated[str, Field(min_length=1, max_length=180)]
 Reference = Annotated[str, Field(min_length=1, max_length=128)]
 Origins = Annotated[list[Reference], Field(min_length=1, max_length=4)]
 HypothesisRefs = Annotated[list[Label], Field(min_length=1, max_length=4)]
+MitreRefs = Annotated[list[Reference], Field(max_length=8)]
 
 
 class Observation(StructuredOutput):
@@ -26,6 +27,7 @@ class InitialHypothesis(StructuredOutput):
     explanation: Text
     kind: Literal["malicious", "benign", "uncertain"]
     origins: Origins
+    mitre_refs: MitreRefs = Field(default_factory=list)
 
 
 class KnowledgeGap(StructuredOutput):
@@ -53,6 +55,12 @@ class TriageResult(StructuredOutput):
     queries: list[KnowledgeLookup | LogRead] = Field(max_length=2)
 
 
+class InvestigationKnowledge(TriageResult):
+    """Accumulated plan knowledge; the initial TriageResult remains unchanged."""
+    hypotheses: list[InitialHypothesis] = Field(min_length=1, max_length=8)
+    gaps: list[KnowledgeGap] = Field(min_length=1, max_length=8)
+
+
 class InvestigationTask(StructuredOutput):
     id: Label
     objective: Text
@@ -66,6 +74,7 @@ class InvestigationTask(StructuredOutput):
     priority: Literal["high", "medium", "low"]
     dependencies: list[Label] = Field(max_length=4)
     completion_criteria: Text
+    mitre_refs: MitreRefs = Field(default_factory=list)
 
 
 class InvestigationPlan(StructuredOutput):

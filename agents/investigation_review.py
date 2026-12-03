@@ -50,13 +50,20 @@ class ReviewGate:
         return {"route": route, "reason": reason, "plan_version": plan["plan_version"] if plan else None,
                 "budget": self.budget(), **extra}
 
-    def _replan(self, plan, reason, *, evidence_ids=(), task_id=None, detail=None):
+    def _replan(self, plan, reason, *, evidence_ids=(), task_id=None, detail=None, model_call_id=None):
         budget = self.budget()
-        if self._stop(budget) or not budget["replans"]:
-            return self._decision(plan, "CONCLUDE", self._stop(budget) or "replan_budget", unresolved=True)
+        # An extension must leave one selection, one analysis and one report call.
+        if self._stop(budget) or not budget["replans"] or (budget["model"] is not None and budget["model"] < 4):
+            return None
         refs = list(dict.fromkeys(evidence_ids))[:12]
-        key = "review-replan-" + sha256(encode([plan["plan_version"], reason, task_id, refs, detail]).encode()).hexdigest()
-        result = self._decision(plan, "REPLAN", reason, gate_id=key, task_id=task_id, evidence_ids=refs, detail=detail)
+        key = "review-replan-" + sha256(encode([task_id, model_call_id, refs, detail]).encode()).hexdigest()
+        with self.audit.connect() as db:
+            attempted = db.execute("SELECT 1 FROM calls WHERE incident_id=? AND kind='replan_attempt' AND json_extract(args,'$.gate_id')=?",
+                                   (self.incident_id, key)).fetchone()
+        if attempted:
+            return None
+        result = self._decision(plan, "REPLAN", reason, gate_id=key, task_id=task_id, evidence_ids=refs,
+                                detail=detail, model_call_id=model_call_id)
         return self.audit.call(self.incident_id, key, "review_gate", "review_gate", {"plan_version": plan["plan_version"]},
                                None, lambda: result)
 
@@ -101,6 +108,20 @@ class ReviewGate:
         tasks = plan["tasks"]
         if any(t["status"] == "in_progress" for t in tasks):
             raise WorkflowError("plan_busy", "Use after_batch with the active checkpoint")
+        if self.board.pending_incident():
+            return self._decision(plan, "CONCLUDE", "pending_analysis", unresolved=True)
+        # Only an assessed, factual lead can request more tasks. Unresolved work
+        # alone never calls Planner again; changing a query stays with Investigator.
+        for task in tasks:
+            if task["status"] not in TERMINAL:
+                continue
+            assessment = self.board.task_projection(plan["plan_version"], task["id"])["latest_outcome"] or {}
+            if assessment.get("replan_reason") and assessment.get("replan_evidence_ids"):
+                extension = self._replan(plan, "assessed_investigation_lead", task_id=task["id"],
+                    evidence_ids=assessment["replan_evidence_ids"], detail=assessment["replan_reason"],
+                    model_call_id=assessment["model_call_id"])
+                if extension is not None:
+                    return extension
         unresolved, uncovered = self._unresolved(plan)
         if not unresolved and not uncovered:
             return self._decision(plan, "CONCLUDE", "plan_completed", unresolved=False)
@@ -111,19 +132,39 @@ class ReviewGate:
         completed = {t["id"] for t in tasks if t["status"] == "completed"}
         if any(t["status"] == "pending" and set(t["dependencies"]) <= completed for t in tasks):
             return self._decision(plan, "CONTINUE", "ready_task")
-        if unresolved:
-            return self._replan(plan, "unresolved_or_blocked_tasks")
-        if uncovered:
-            return self._replan(plan, "uncovered_knowledge_gaps")
+        if unresolved or uncovered:
+            return self._decision(plan, "CONCLUDE", "unresolved_without_new_lead", unresolved=True)
         # Completing all tasks is not an incident verdict; Conclude still needs evidence/policy checks.
         return self._decision(plan, "CONCLUDE", "plan_completed", unresolved=False)
 
     def _batches(self, checkpoint):
+        versions = self.queue.task_versions(checkpoint["plan_version"], checkpoint["task_id"])
+        marks = ",".join("?" for _ in versions)
         with self.audit.connect() as db:
-            rows = db.execute("""SELECT result FROM calls WHERE incident_id=? AND kind='task_batch' AND state='completed'
-                AND json_extract(args,'$.plan_version')=? AND json_extract(args,'$.task_id')=?
-                ORDER BY started,id""", (self.incident_id, checkpoint["plan_version"], checkpoint["task_id"])).fetchall()
+            rows = db.execute(f"""SELECT result FROM calls WHERE incident_id=? AND kind='task_batch' AND state='completed'
+                AND json_extract(args,'$.plan_version') IN ({marks}) AND json_extract(args,'$.task_id')=?
+                ORDER BY started,id""", (self.incident_id, *versions, checkpoint["task_id"])).fetchall()
         return [json.loads(row["result"]) for row in rows]
+
+    def collection_stop(self, checkpoint):
+        budget = self.budget()
+        stop = self._stop(budget)
+        if stop:
+            return stop
+        if budget["model"] is not None and budget["model"] <= self.reserve_model_calls + 1:
+            return "model_reserved_for_result_analysis"
+        batches = [b for b in self._batches(checkpoint) if b.get("actions")]
+        if len(batches) >= self.max_batches:
+            return "task_batch_limit"
+        if len(batches) > 1:
+            current = batches[-1]
+            earlier = batches[:-1]
+            prior_queries = {encode([a.get("tool"), a.get("arguments")]) for b in earlier for a in b["actions"]}
+            prior_refs = {ref for b in earlier for ref in b.get("evidence_ids", [])}
+            queries = {encode([a.get("tool"), a.get("arguments")]) for a in current["actions"]}
+            if queries <= prior_queries and not set(current.get("evidence_ids", [])) - prior_refs:
+                return "no_new_information"
+        return None
 
     @staticmethod
     def _progress(batches):
@@ -156,6 +197,20 @@ class ReviewGate:
         if not batches or batches[-1].get("batch_id") != batch_id:
             raise WorkflowError("stale_task_batch", "Review must use the newest completed batch")
         self.board.ingest_batch(batch_id)
+        pending = self.board.pending_results(checkpoint["plan_version"], task["id"])
+        if pending:
+            # Collection limits never discard the final result analysis.
+            stop = self._stop(self.budget(), need_tools=False)
+            failures = 0
+            for previous in reversed(batches):
+                if previous.get("actions") or not previous.get("error"):
+                    break
+                failures += 1
+            if stop or failures >= 2:
+                reason = "pending_analysis:" + (stop or "invalid_result_analysis")
+                self.queue.finish(checkpoint, "inconclusive", reason=reason)
+                return self._decision(plan, "CONCLUDE", reason, unresolved=True)
+            return self._decision(plan, "RETRY_TASK", "pending_analysis", task_id=task["id"])
         assessment = batch.get("assessment")
         if assessment and batch.get("status") == "ok":
             _, persisted = self.board._record("findings-assessment-" + sha256(encode([
@@ -168,9 +223,6 @@ class ReviewGate:
                 # Semantic sufficiency is proposed by AI, never inferred from query status.
                 self.queue.finish(checkpoint, outcome, reason=assessment["outcome_reason"])
                 plan = self.queue.snapshot()
-                if assessment.get("replan_reason"):
-                    return self._replan(plan, "ai_strategy_change", evidence_ids=assessment["replan_evidence_ids"], task_id=task["id"],
-                                        detail=assessment["replan_reason"])
                 return self.idle()
         budget = self.budget()
         stop = self._stop(budget, need_tools=False)
@@ -185,8 +237,9 @@ class ReviewGate:
             prior_refs = {ref for b in earlier for ref in b.get("evidence_ids", [])}
             current_queries = signatures(batch)
             repeated = bool(current_queries and current_queries <= prior_queries and not set(batch.get("evidence_ids", []))-prior_refs)
-        if stop or repeated or len(batches) >= self.max_batches or self._progress(batches) >= 2:
-            reason = stop or ("no_new_information" if repeated else "task_batch_limit" if len(batches) >= self.max_batches else "no_new_information")
+        collection_stop = self.collection_stop(checkpoint)
+        if stop or repeated or collection_stop or self._progress(batches) >= 2:
+            reason = stop or collection_stop or "no_new_information"
             self.queue.finish(checkpoint, "inconclusive", reason=reason)
             return self.idle()
         # Allow the next assessed round to interpret prior evidence even when tool slots are zero.

@@ -11,6 +11,7 @@ from pydantic import Field
 
 from agents.investigation_context import evidence_summary
 from agents.investigation_executor import READ_OK
+from agents.investigation_mitre import reference_ids
 from agents.investigation_plan_schema import Label, Reference, StructuredOutput, Text
 from agents.investigation_store import encode
 
@@ -31,6 +32,25 @@ class HypothesisAssessment(StructuredOutput):
     rationale: Text
 
 
+class TechniqueAssessment(StructuredOutput):
+    technique_id: Reference
+    status: Literal["candidate", "supported", "refuted", "inconclusive"]
+    supporting: list[Reference] = Field(default_factory=list, max_length=4)
+    refuting: list[Reference] = Field(default_factory=list, max_length=4)
+    rationale: str = Field(min_length=1, max_length=360)
+    analytic_refs: list[Reference] = Field(default_factory=list, max_length=3)
+    missing_observables: list[Text] = Field(default_factory=list, max_length=3)
+
+
+class ResultAnalysis(StructuredOutput):
+    batch_id: Reference
+    action_id: Label
+    interpretation: Text
+    evidence_ids: list[Reference] = Field(default_factory=list, max_length=12)
+    guidance_ids: list[Reference] = Field(default_factory=list, max_length=3)
+    limitations: list[Text] = Field(default_factory=list, max_length=2)
+
+
 class TaskAssessment(StructuredOutput):
     task_id: Label
     findings: list[FindingAssessment] = Field(max_length=3)
@@ -41,6 +61,9 @@ class TaskAssessment(StructuredOutput):
     completion_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
     replan_reason: Text | None = None
     replan_evidence_ids: list[Reference] = Field(default_factory=list, max_length=4)
+    mitre_assessments: list[TechniqueAssessment] = Field(default_factory=list, max_length=3)
+    result_analysis: list[ResultAnalysis] = Field(default_factory=list, max_length=3)
+    resolved_questions: list[Text] = Field(default_factory=list, max_length=3)
 
 
 def _key(*parts):
@@ -84,6 +107,68 @@ class FindingsBoard:
         if set(result) != set(refs):
             raise ValueError("Evidence references unavailable in incident")
         return result
+
+    def _history(self, version, task_id):
+        versions = self.queue.task_versions(version, task_id)
+        if not versions:
+            raise ValueError("Unknown task history")
+        marks = ",".join("?" for _ in versions)
+        # A crash may occur after task_batch is journaled but before ingest_batch.
+        # Recover that projection even after the old task lease has expired.
+        with self.audit.connect() as db:
+            missing = db.execute(f"""SELECT raw.id FROM calls raw WHERE raw.incident_id=?
+                AND raw.kind='task_batch' AND raw.state='completed'
+                AND json_extract(raw.args,'$.plan_version') IN ({marks})
+                AND json_extract(raw.args,'$.task_id')=? AND NOT EXISTS (
+                    SELECT 1 FROM calls normalized WHERE normalized.incident_id=raw.incident_id
+                    AND normalized.kind='findings_batch' AND normalized.state='completed'
+                    AND json_extract(normalized.args,'$.batch_id')=raw.id)
+                ORDER BY raw.started,raw.id""", (self.incident_id, *versions, task_id)).fetchall()
+        for row in missing:
+            self.ingest_batch(row[0])
+        with self.audit.connect() as db:
+            return db.execute(f"""SELECT kind,result FROM calls WHERE incident_id=? AND state='completed'
+                AND kind IN ('findings_batch','findings_assessment')
+                AND json_extract(args,'$.plan_version') IN ({marks}) AND json_extract(args,'$.task_id')=?
+                ORDER BY started DESC,id DESC""", (self.incident_id, *versions, task_id)).fetchall()
+
+    def pending_results(self, version, task_id):
+        """Derive the durable analysis ledger, including empty/error/reference results.
+
+        Each acknowledgement covers only the evidence page actually shown to AI.
+        Legacy assessments without result_analysis never acknowledge a batch.
+        """
+        rows = self._history(version, task_id)
+        acknowledgements = {}
+        for row in rows:
+            if row["kind"] == "findings_assessment":
+                for result in json.loads(row["result"]).get("result_analysis", []):
+                    key = (result["batch_id"], result["action_id"])
+                    facts, guides = acknowledgements.setdefault(key, (set(), set()))
+                    facts.update(result["evidence_ids"])
+                    guides.update(result.get("guidance_ids", []))
+        pending = []
+        for row in reversed(rows):
+            if row["kind"] != "findings_batch":
+                continue
+            batch = json.loads(row["result"])
+            for action in batch["actions"]:
+                key = (batch["batch_id"], action["action_id"])
+                facts, guides = acknowledgements.get(key, (set(), set()))
+                remaining = [r for r in action["evidence_ids"] if r not in facts]
+                reference = [r for r in action["guidance_ids"] if r not in guides]
+                if key not in acknowledgements or remaining or reference:
+                    pending.append({**action, "batch_id": batch["batch_id"],
+                                    "evidence_ids": remaining, "guidance_ids": reference})
+        return pending
+
+    def pending_incident(self):
+        plan = self.queue.snapshot()
+        return [{"task_id": task["id"], "batch_id": result["batch_id"], "action_id": result["action_id"],
+                 "remaining_evidence_count": len(result["evidence_ids"]),
+                 "remaining_guidance_count": len(result["guidance_ids"])}
+                for task in (plan or {}).get("tasks", [])
+                for result in self.pending_results(plan["plan_version"], task["id"])]
 
     def ingest_batch(self, batch_id):
         """Project one completed Phase 4 batch. Replay is idempotent."""
@@ -159,6 +244,35 @@ class FindingsBoard:
         visible = set(visible_evidence_ids)
         if visible != shown:
             raise ValueError("Visible evidence differs from audited input")
+        record_id = "findings-assessment-" + _key(version, value.task_id, model_call_id)
+        previous = self.audit.completed_call(self.incident_id, record_id)
+        if previous is not None:
+            return previous
+        offered = {(r["batch_id"], r["action_id"]): r for r in packet.get("pending_results", [])}
+        pending = {(r["batch_id"], r["action_id"]): r for r in self.pending_results(version, value.task_id)}
+        analyzed = set()
+        for result in value.result_analysis:
+            key = (result.batch_id, result.action_id)
+            if key not in offered or key not in pending or key in analyzed:
+                raise ValueError("Result analysis must identify a distinct pending result shown to AI")
+            page, actual = offered[key], pending[key]
+            if (set(result.evidence_ids) != set(page["evidence_ids"])
+                    or set(result.guidance_ids) != set(page.get("guidance_ids", []))
+                    or len(result.evidence_ids) != len(set(result.evidence_ids))
+                    or len(result.guidance_ids) != len(set(result.guidance_ids))):
+                raise ValueError("Result analysis must acknowledge the exact supplied evidence page")
+            if (set(result.evidence_ids) - visible or set(result.evidence_ids) - set(actual["evidence_ids"])
+                    or set(result.guidance_ids) - {g["guidance_id"] for g in packet.get("guidance", [])}
+                    or set(result.guidance_ids) - set(actual["guidance_ids"])):
+                raise ValueError("Result analysis cites unseen or already consumed result data")
+            analyzed.add(key)
+        if analyzed != offered.keys():
+            raise ValueError("Analyze each supplied tool result before deciding the next action")
+        remaining = any(key not in offered or set(r["evidence_ids"]) - set(offered[key]["evidence_ids"])
+                        or set(r["guidance_ids"]) - set(offered[key].get("guidance_ids", []))
+                        for key, r in pending.items())
+        if remaining and value.proposed_outcome != "continue":
+            raise ValueError("Pending result pages must be analyzed before a terminal task decision")
         refs, hypotheses = set(value.completion_evidence_ids), set(task["hypotheses"])
         if value.proposed_outcome != "continue" and not value.outcome_reason:
             raise ValueError("A terminal proposal requires a reason")
@@ -166,6 +280,7 @@ class FindingsBoard:
             raise ValueError("Completion requires evidence and no unresolved task questions")
         if value.proposed_outcome != "completed" and refs:
             raise ValueError("Completion evidence belongs to a completion proposal only")
+        refs.update(ref for result in value.result_analysis for ref in result.evidence_ids)
         if value.replan_reason is not None:
             if value.proposed_outcome == "continue" or not value.replan_evidence_ids:
                 raise ValueError("A strategic replan signal needs a terminal task proposal and factual references")
@@ -187,11 +302,37 @@ class FindingsBoard:
                     hyp.status == "refuted" and not hyp.refuting):
                 raise ValueError("Resolved hypothesis requires factual evidence")
             refs.update(hyp.supporting + hyp.refuting)
+        techniques = {t["id"] for t in packet.get("mitre_context", {}).get("techniques", [])}
+        analytics = {t["id"]: {d["analytic"] for d in t.get("detections", [])}
+                     for t in packet.get("mitre_context", {}).get("techniques", [])}
+        if any(analytics.values()) and not value.mitre_assessments:
+            raise ValueError("Record the comparison with a shown MITRE analytic, including inconclusive assessments")
+        seen_techniques = set()
+        for technique in value.mitre_assessments:
+            if technique.technique_id not in techniques or technique.technique_id in seen_techniques:
+                raise ValueError("Unknown, hidden or duplicate MITRE technique")
+            seen_techniques.add(technique.technique_id)
+            allowed = analytics[technique.technique_id]
+            if (set(technique.analytic_refs) - allowed
+                    or len(technique.analytic_refs) != len(set(technique.analytic_refs))
+                    or allowed and not technique.analytic_refs):
+                raise ValueError("Technique assessment must cite its shown Detection Analytic")
+            if set(technique.supporting) & set(technique.refuting):
+                raise ValueError("Same MITRE evidence assigned conflicting roles")
+            if (technique.status == "supported" and not technique.supporting or
+                    technique.status == "refuted" and not technique.refuting):
+                raise ValueError("Resolved technique requires factual evidence")
+            refs.update(technique.supporting + technique.refuting)
         if refs - visible:
             raise ValueError("Assessment cites evidence not visible to the model")
         if any(item["evidence_type"] not in FACT_KINDS for item in self._evidence(refs).values()):
             raise ValueError("Guidance cannot support factual findings or hypotheses")
-        record_id = "findings-assessment-" + _key(version, value.task_id, model_call_id)
+        for technique in value.mitre_assessments:
+            decisive = (technique.supporting if technique.status == "supported" else
+                        technique.refuting if technique.status == "refuted" else [])
+            if decisive and not any(e["evidence_type"] in {"observed", "aggregate"}
+                                    for e in self._evidence(decisive).values()):
+                raise ValueError("Technique resolution requires observations beyond the triggering mapping")
         payload = {"plan_version": version, "model_call_id": model_call_id, **value.model_dump()}
         return self.audit.call(self.incident_id, record_id, "findings_assessment", "findings_board",
                                {"plan_version": version, "task_id": value.task_id}, None, lambda: payload)
@@ -201,13 +342,10 @@ class FindingsBoard:
         if type(max_evidence) is not int or not 1 <= max_evidence <= 12:
             raise ValueError("max_evidence must be between 1 and 12")
         task = self._task(version, task_id)
-        with self.audit.connect() as db:
-            rows = db.execute("""SELECT kind,result FROM calls WHERE incident_id=? AND state='completed'
-                AND kind IN ('findings_batch','findings_assessment')
-                AND json_extract(args,'$.plan_version')=? AND json_extract(args,'$.task_id')=?
-                ORDER BY started DESC,id DESC""", (self.incident_id, version, task_id)).fetchall()
-        facts, actions, guidance, findings, hypotheses = {}, [], set(), {}, {}
+        rows = self._history(version, task_id)
+        facts, actions, guidance, findings, hypotheses, mitre = {}, [], set(), {}, {}, {}
         latest_questions, latest_outcome = None, None
+        resolved_questions, analyses = [], []
         for row in rows:
             item = json.loads(row["result"])
             if row["kind"] == "findings_batch":
@@ -216,12 +354,16 @@ class FindingsBoard:
                 guidance.update(item["guidance_ids"])
                 actions.extend({"batch_id": item["batch_id"], **a} for a in item["actions"])
             else:
+                resolved_questions.extend(item.get("resolved_questions", []))
+                analyses.extend(item.get("result_analysis", []))
                 for finding in item["findings"]:
                     key = _key(" ".join(finding["statement"].casefold().split()),
                                sorted(set(finding["hypothesis_ids"])), sorted(set(finding["evidence_ids"])))
                     findings.setdefault(key, {**finding, "model_call_id": item["model_call_id"]})
                 for hyp in item["hypotheses"]:
                     hypotheses.setdefault(hyp["hypothesis_id"], {**hyp, "model_call_id": item["model_call_id"]})
+                for technique in item.get("mitre_assessments", []):
+                    mitre.setdefault(technique["technique_id"], {**technique, "model_call_id": item["model_call_id"]})
                 if latest_questions is None:
                     latest_questions = item["open_questions"]
                     latest_outcome = {key: item.get(key) for key in
@@ -237,6 +379,7 @@ class FindingsBoard:
         # Prefer cited evidence in the bounded view; retain full data in Audit.
         cited = list(dict.fromkeys(ref for finding in findings.values() for ref in finding["evidence_ids"]))
         cited.extend(ref for h in hypotheses.values() for ref in h["supporting"] + h["refuting"])
+        cited.extend(ref for t in mitre.values() for ref in t["supporting"] + t["refuting"])
         if latest_outcome:
             cited.extend(latest_outcome.get("completion_evidence_ids") or [])
             cited.extend(latest_outcome.get("replan_evidence_ids") or [])
@@ -250,5 +393,81 @@ class FindingsBoard:
                 "evidence_count": len(facts), "evidence_omitted": max(0, len(facts) - max_evidence),
                 "guidance_ids": sorted(guidance), "findings": list(findings.values()),
                 "hypotheses": list(hypotheses.values()), "open_questions": latest_questions if latest_questions is not None else [task["question"]],
+                "mitre_assessments": list(mitre.values()),
+                "resolved_questions": [q for q in dict.fromkeys(resolved_questions)
+                                       if q.casefold().strip() not in {s.casefold().strip() for s in (latest_questions or [])}],
+                "result_analysis": analyses[:6],
+                "pending_results": self.pending_results(version, task_id),
                 "latest_outcome": latest_outcome,
                 "recent_actions": actions[:12], "action_count": len(actions)}
+
+    def mitre_projection(self):
+        """Rebuild incident MITRE state from durable knowledge, plans and AI assessments.
+
+        Conflicting task judgments remain inconclusive; a refutation is scoped to
+        the investigated hypothesis, not proof that a technique is absent everywhere.
+        """
+        context = self.inputs.prepare_mitre_context()
+        techniques = {t["id"]: {"technique_id": t["id"], "origin": "alert_mapping",
+                                "status": "candidate", "assessments": []}
+                      for t in context.get("techniques", [])}
+        plan = self.queue.snapshot()
+        if plan:
+            for item in [*plan["triage"]["hypotheses"], *plan["tasks"]]:
+                refs = set(item.get("mitre_refs", []))
+                for t in context.get("techniques", []):
+                    if refs & reference_ids({"techniques": [t]}):
+                        techniques[t["id"]].setdefault("plan_refs", set()).update(refs & reference_ids({"techniques": [t]}))
+        with self.audit.connect() as db:
+            rows = db.execute("""SELECT result FROM calls WHERE incident_id=? AND state='completed'
+                AND kind='findings_assessment' ORDER BY started DESC,id DESC""", (self.incident_id,)).fetchall()
+        seen = set()
+        for row in rows:
+            item = json.loads(row[0])
+            for assessment in item.get("mitre_assessments", []):
+                tid = assessment["technique_id"]
+                key = (item["task_id"], tid)
+                if tid not in techniques or key in seen:
+                    continue
+                seen.add(key)
+                techniques[tid]["assessments"].append({**assessment, "task_id": item["task_id"],
+                    "plan_version": item["plan_version"], "model_call_id": item["model_call_id"]})
+        for technique in techniques.values():
+            technique["plan_refs"] = sorted(technique.get("plan_refs", []))
+            statuses = {a["status"] for a in technique["assessments"]}
+            if statuses:
+                technique["status"] = next(iter(statuses)) if len(statuses) == 1 else "inconclusive"
+        return {"version": context.get("version"), "retrieval_status": context["status"],
+                "kind": "prior_ai_assessments", "techniques": list(techniques.values())}
+
+    def mitre_context(self, visible_evidence_ids, budget, *, technique_ids=None):
+        """Compact prior judgments; never present a resolved status without its facts."""
+        from agents.investigation_evidence_rank import size
+        state = self.mitre_projection()
+        packet = {k: v for k, v in state.items() if k != "techniques"}
+        packet.update(techniques=[], omitted_techniques=len(state["techniques"]))
+        shown = set(visible_evidence_ids)
+        for technique in state["techniques"]:
+            tid = technique["technique_id"]
+            if technique_ids is not None and tid not in technique_ids:
+                continue
+            supporting = sorted({r for a in technique["assessments"] for r in a["supporting"]})
+            refuting = sorted({r for a in technique["assessments"] for r in a["refuting"]})
+            visible = set(supporting + refuting) <= shown
+            entry = {"technique_id": tid, "status": technique["status"] if visible else "inconclusive",
+                     "supporting": supporting if visible else [], "refuting": refuting if visible else [],
+                     "assessment_count": len(technique["assessments"])}
+            if not visible:
+                entry["evidence_omitted"] = True
+            elif technique["assessments"]:
+                statuses = {a["status"] for a in technique["assessments"]}
+                if len(statuses) == 1:
+                    entry["rationale"] = technique["assessments"][0]["rationale"][:120]
+                else:
+                    entry["conflicting_or_incomplete_task_assessments"] = True
+            packet["techniques"].append(entry)
+            packet["omitted_techniques"] -= 1
+            if size(packet) > budget:
+                packet["techniques"].pop()
+                packet["omitted_techniques"] += 1
+        return packet if size(packet) <= budget else None

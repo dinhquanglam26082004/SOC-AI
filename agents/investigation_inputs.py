@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from copy import deepcopy
 import json
 import os
+import time
 from threading import BoundedSemaphore
 from typing import Literal
 from uuid import uuid4
@@ -98,13 +99,41 @@ class InvestigationInputs:
                 "limits": self.limits.model_dump(), "remaining_calls": remaining}
 
     def prepare_mitre_context(self):
-        """Resolve alert mappings once per incident planning run; no tool/model charge."""
+        """Persist the full retrieval snapshot in this dossier, including unavailable/no_ids.
+
+        Recovery uses the saved version and analytics even if the local index changes.
+        Reading a completed dossier must not change its workflow status.
+        """
         from rag.mitre_context import lookup, audit_metadata
-        if not hasattr(self, "_mitre_planning_context"):
-            self._mitre_planning_context = lookup(self._tools.alert)
-            self._tools.audit.update(self._tools.incident_id, {
-                "mitre_retrieval": audit_metadata(self._mitre_planning_context)})
-        return self._mitre_planning_context
+        tools = self._tools
+        with tools.audit.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT summary FROM investigations WHERE id=?", (tools.incident_id,)).fetchone()
+            summary = json.loads(row[0])
+            context = summary.get("mitre_context")
+            if context is None:
+                context = lookup(tools.alert)
+                summary.update(mitre_context=context, mitre_retrieval=audit_metadata(context))
+                db.execute("UPDATE investigations SET summary=?,updated=? WHERE id=?",
+                           (_encode(summary), time.time(), tools.incident_id))
+        return deepcopy(context)
+
+    def mitre_context(self, budget, *, task=None, hypotheses=()):
+        """Pack only task-linked references, after reserving space for factual evidence."""
+        from agents.investigation_mitre import task_context
+        from rag.mitre_context import pack_context
+        context = self.prepare_mitre_context()
+        if context["status"] == "no_ids":
+            return None
+        if task is None:
+            return pack_context(context, max(0, budget))
+        context = task_context(context, task, hypotheses)
+        selection = context.get("selection", "incident_candidates")
+        overhead = len(_encode({"selection": selection}).encode("utf-8"))
+        packed = pack_context(context, max(0, budget-overhead))
+        if packed is not None:
+            packed["selection"] = selection
+        return packed
 
     def catalog(self):
         tools = self._tools
@@ -297,11 +326,9 @@ class InvestigationInputs:
         add_fields("entities", context["entities"])
         # Reserve the remaining context for MITRE before optional/redundant facts.
         # The trigger, rule, and incident entities retain priority.
-        mitre = getattr(self, "_mitre_planning_context", None)
-        if role in {"triage", "planner"} and mitre and mitre["status"] != "no_ids":
-            from rag.mitre_context import pack_context
+        if role in {"triage", "planner", "investigator"}:
             allowance = min(1200, budget - len(_encode(packet).encode("utf-8")) - 20)
-            packed = pack_context(mitre, allowance)
+            packed = self.mitre_context(allowance)
             if packed is not None:
                 packet["mitre_context"] = packed
                 if not fits():
@@ -309,7 +336,7 @@ class InvestigationInputs:
                     packet["truncated"] = True
                 elif (packed["omitted_ids"] or any(t["omitted_analytics"] for t in packed["techniques"])):
                     packet["truncated"] = True
-            else:
+            elif self.prepare_mitre_context()["status"] != "no_ids":
                 packet["truncated"] = True
         add_fields("facts", {k: v for k, v in facts.items() if k not in ("timestamp", "rule")})
         raw = context["raw_alert"] or {}

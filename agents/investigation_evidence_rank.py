@@ -72,18 +72,39 @@ def compact_fact(e):
         out['summary_excerpted']=True
     return {'evidence_id':full['evidence_id'],'kind':full['kind'],'event_time':full.get('event_time'),'data':out}
 
-def pack_ranked(evidence, allowance, *, question='', preferred=(), guidance_budget=500):
+def pack_ranked(evidence, allowance, *, question='', preferred=(), guidance_budget=500,
+                required=(), required_guidance=()):
     """Budget complete JSON, with explicit omissions. Guidance never enters factual IDs."""
-    ordered=rank_evidence(evidence,question,preferred)
+    mandatory = {e['evidence_id']: e for e in evidence if e.get('evidence_type') in FACTS}
+    first = [mandatory[r] for r in dict.fromkeys(required) if r in mandatory]
+    ordered=first + [e for e in rank_evidence(evidence,question,preferred)
+                     if e['evidence_id'] not in set(required)]
     total=sum(e.get('evidence_type') in FACTS for e in evidence)
     guides=[e for e in evidence if e.get('evidence_type')=='guidance']
+    guides.sort(key=lambda e: e['evidence_id'] not in set(required_guidance))
+    if required_guidance:
+        guidance_budget=max(guidance_budget,min(700,allowance//2))
     packet={'evidence':[],'guidance':[],'allowed_factual_evidence_ids':[], 'context_coverage':{'factual_evidence_items_available':total,'factual_evidence_items_in_context':0,'guidance_available':len(guides),'guidance_in_context':0,'duplicates_omitted':total-len(ordered)},'context_truncated':True}
-    # Reserve a small independent allowance for already retrieved references.
-    for e in guides[:2]:
-        item={'guidance_id':e['evidence_id'],'text':bounded(key_data(e).get('text',''),text=240),'use':'reference only'}
+    # Current factual results precede historical guidance; reference results have
+    # their own explicit IDs and can never enter factual citations.
+    for e in (ordered if required or required_guidance else []):
+        item=compact_fact(e)
+        if e['evidence_id'] in set(required) and size(packet)+size(item)+64>allowance:
+            item['data']=bounded(item['data'],text=100,width=5,depth=3)
+            item['data']['summary_excerpted']=True
+        packet['evidence'].append(item);packet['allowed_factual_evidence_ids'].append(item['evidence_id'])
+        if size(packet)+32>allowance:
+            packet['evidence'].pop();packet['allowed_factual_evidence_ids'].pop()
+        # Fit pending knowledge before optional historic evidence.
+        if required_guidance and len(packet['evidence']) >= len(first):
+            break
+    for e in guides[:max(2,len(required_guidance))]:
+        item={'guidance_id':e['evidence_id'],'text':bounded(key_data(e).get('text',''),text=120 if required_guidance else 240),'use':'reference only'}
         if size(packet['guidance']+[item])<=guidance_budget and size(packet)+size(item)+8<=allowance:
             packet['guidance'].append(item)
+    included=set(packet['allowed_factual_evidence_ids'])
     for e in ordered:
+        if e['evidence_id'] in included: continue
         item=compact_fact(e)
         packet['evidence'].append(item);packet['allowed_factual_evidence_ids'].append(item['evidence_id'])
         if size(packet)+32>allowance:

@@ -8,10 +8,11 @@ from pydantic import ValidationError
 
 from agents.investigation_catalog import SOURCE_FIELDS
 from agents.investigation_plan_schema import (
-    InvestigationPlan, PlanValidationError, TriageResult, schema_issues, validate_plan, validate_triage,
+    InvestigationPlan, InvestigationTask, PlanValidationError, TriageResult, schema_issues, validate_plan, validate_triage,
 )
 from agents.investigation_schema import Limits, WorkflowError
 from agents.investigation_store import encode
+from agents.investigation_mitre import validate_references
 
 
 KNOWN_SOURCES = SOURCE_FIELDS.keys() | {"event_store"}
@@ -59,10 +60,30 @@ class InvestigationTaskQueue:
             return None
         draft = json.loads(row["draft"])
         state = self._state(db, row["version"])
+        initial = db.execute("SELECT triage FROM investigation_plans WHERE incident_id=? ORDER BY version LIMIT 1",
+                             (self.incident_id,)).fetchone()
         return {"incident_id": self.incident_id, "plan_version": row["version"], "created": row["created"],
                 "objective": draft["objective"], "limitations": draft["limitations"],
+                "initial_triage": json.loads(initial[0]),
                 "triage": json.loads(row["triage"]), "source_status": json.loads(row["source_status"]),
                 "tasks": [self._task_view(task, state[task["id"]]) for task in draft["tasks"]]}
+
+    def task_versions(self, version, task_id):
+        """Inherit history only through consecutive snapshots of an unchanged task."""
+        with self.store.connect() as db:
+            rows = db.execute("""SELECT version,draft FROM investigation_plans WHERE incident_id=?
+                AND version<=? ORDER BY version DESC""", (self.incident_id, version)).fetchall()
+        versions, definition = [], None
+        for row in rows:
+            task = next((t for t in json.loads(row["draft"])["tasks"] if t["id"] == task_id), None)
+            if task is None:
+                break
+            current = InvestigationTask.model_validate(task).model_dump()
+            if definition is not None and current != definition:
+                break
+            definition = current
+            versions.append(row["version"])
+        return versions
 
     @staticmethod
     def _task_view(task, row):
@@ -101,6 +122,12 @@ class InvestigationTaskQueue:
                 raise WorkflowError("plan_version_conflict", "Active plan version differs from expected version")
 
             remaining, _ = self._budget(db, now)
+            dossier = json.loads(db.execute("SELECT summary FROM investigations WHERE id=?",
+                                           (self.incident_id,)).fetchone()[0])
+            try:
+                validate_references([*triage.hypotheses, *draft.tasks], dossier.get("mitre_context"))
+            except ValueError as exc:
+                raise PlanValidationError([{"code": "invalid_mitre_reference", "message": str(exc)}]) from exc
             # The caller supplies the IDs visible to Planner. The store confirms
             # which factual records actually exist in this authorized dossier.
             triage_refs = {item.origin for item in triage.facts + triage.entities}
@@ -241,6 +268,31 @@ class InvestigationTaskQueue:
             if set(task["candidate_sources"]) - sources.keys():
                 raise WorkflowError("source_not_permitted", "Task sources outside the current grant")
             return {**self._task_view(task, row), "checkpoint": dict(checkpoint)}
+
+    def extend_lease(self, checkpoint, *, deadline):
+        """Extend the current owner's lease, bounded by the original workflow budget.
+
+        Never revive an expired/replaced claim or reset the incident start time.
+        The V2 caller supplies the deadline after reserving conclusion time.
+        """
+        if type(deadline) not in (int, float) or not math.isfinite(deadline):
+            raise ValueError("Expected a finite absolute lease deadline")
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row, _, task = self._resolve(db, checkpoint)
+            active = self._plan(db)
+            now = self.clock()
+            if (active["version"] != checkpoint["plan_version"] or row["status"] != "in_progress"
+                    or row["lease_until"] <= now):
+                raise WorkflowError("stale_task_claim", "Cannot extend an expired or replaced task lease")
+            _, workflow_deadline = self._budget(db, now)
+            expiry = min(deadline, workflow_deadline) if workflow_deadline is not None else deadline
+            if expiry <= now:
+                raise WorkflowError("time_budget", "No assessment time remains before the workflow deadline")
+            if expiry > row["lease_until"]:
+                db.execute("UPDATE investigation_tasks SET lease_until=? WHERE incident_id=? AND plan_version=? AND task_id=?",
+                           (expiry, self.incident_id, checkpoint["plan_version"], task["id"]))
+            return self._task_view(task, self._state(db, checkpoint["plan_version"])[task["id"]])
 
     def finish(self, checkpoint, status, *, reason=None):
         if status not in OUTCOMES or (status != "completed" and not reason):
