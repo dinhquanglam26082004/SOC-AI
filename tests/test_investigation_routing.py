@@ -25,7 +25,8 @@ def test_model_context_has_no_recommended_tools():
 
 def test_published_tool_descriptions_and_scope_schemas():
     published = {item['function']['name']: item['function'] for item in definitions()}
-    assert set(DESCRIPTIONS) == set(MODELS)
+    # search_knowledge is a V2-only reference tool executed outside MODELS.
+    assert set(DESCRIPTIONS) == set(MODELS) | {'search_knowledge'}
     assert set(published) == set(MODELS) - {'get_alert'}
     for name, tool in published.items():
         assert tool['description'] == DESCRIPTIONS[name]
@@ -51,6 +52,6 @@ def test_published_tool_descriptions_and_scope_schemas():
     import pytest
     with pytest.raises(Exception):
         M['search_auth_events'].model_validate({'limit': 101})
-    assert 'exactly' in published['search_zeek_dns']['description']
-    assert 'cannot total all sources' in published['summarize_zeek_flows']['description']
-    assert 'within incident scope' in published['compare_dns_baseline']['description']
+    assert 'domain_suffix' in published['search_zeek_dns']['description']
+    assert 'not peak rate or service impact' in published['summarize_zeek_flows']['description']
+    assert 'earlier nonoverlapping baseline' in published['compare_dns_baseline']['description']

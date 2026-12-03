@@ -311,7 +311,9 @@ def test_failed_tool_attempt_can_be_corrected(lab):
     assert any(o.get('call_disposition')=='executed' for o in result['tool_outcomes'] if o['tool']=='search_auth_events')
 
 
-def test_system_called_dos_tool_remains_available_for_a_new_scope(lab):
+def test_dos_tool_is_model_selected_and_bad_scope_is_reported(lab):
+    # No rule-selected baseline call runs any more: summarize_zeek_flows is only
+    # executed when the model picks it, and invalid scope is surfaced as an error.
     store,audit,trigger,_=lab
     trigger=deepcopy(trigger)
     trigger['rule']={'id':'100142','level':10,'description':'DoS traffic','groups':['zeek_detection']}
@@ -327,7 +329,7 @@ def test_system_called_dos_tool_remains_available_for_a_new_scope(lab):
         return {'message':{'content':'','tool_calls':calls}}
     result=InvestigationGraph(store,audit,client=client,limits=Limits(progress_mode=True)).run_alert(trigger)
     calls=audit.detail(result['incident_id'],'tools',limit=20)['items']
-    assert [c['name'] for c in calls].count('summarize_zeek_flows')==2
+    assert [c['name'] for c in calls].count('summarize_zeek_flows')==1
     assert 'summarize_zeek_flows' in available[0]
     assert any(o['tool']=='summarize_zeek_flows' and o.get('error')=='invalid_scope_or_arguments'
                for o in result['tool_outcomes'])

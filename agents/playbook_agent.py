@@ -103,9 +103,22 @@ def _retrieve_playbooks(query: str, top_k: int):
     return retrieve(query, top_k=top_k, doc_type="playbooks")
 
 
+def _playbook_profile(alert: dict):
+    """Investigation profile, except that sudo grants use the privilege playbook.
+
+    classify() deliberately files Linux sudo-group grants (101201/101202) under
+    account_management for investigation; their response is privilege escalation.
+    """
+    from agents.investigation_profiles import classify
+    profile = classify(alert)
+    groups = {str(g).lower() for g in ((alert.get('rule') or {}).get('groups') or [])}
+    if profile == 'account_management' and 'privilege_escalation' in groups:
+        return 'privilege'
+    return profile
+
+
 def playbook_compatible(alert: dict, playbook: dict) -> bool:
     """Basic topic check, not a semantic validation of individual actions."""
-    from agents.investigation_profiles import classify
     patterns = {
         'dns_tunneling': r'dns\s*tunnel|dns\s*c2|t1071\.004|t1572',
         'authentication': r'\bssh\b|\bsshd\b|brute\s*force|authentication|t1110',
@@ -114,7 +127,7 @@ def playbook_compatible(alert: dict, playbook: dict) -> bool:
         'privilege': r'privilege escalation|sudo|su\b|t1098|t1548',
         'account_management': r'account management|account creation|new user|new group|t1136',
     }
-    pattern = patterns.get(classify(alert))
+    pattern = patterns.get(_playbook_profile(alert))
     if not pattern:
         return True
     text = ' '.join(str(playbook.get(k) or '') for k in ('playbook_id','playbook_name','playbook_source','playbook_text'))
@@ -135,8 +148,7 @@ def propose_playbook(report: dict, on_progress=None, alert: dict | None = None, 
     verdict = report.get("verdict")
     dos_context = _is_dos_report(report) or _is_dos_alert(alert or {})
     ssh_context = _is_ssh_context(report, alert or {})
-    from agents.investigation_profiles import classify
-    alert_profile = classify(alert or {})
+    alert_profile = _playbook_profile(alert or {})
     account_context = alert_profile in {'account_management', 'privilege'}
     if verdict == "benign" or (verdict == "inconclusive" and not dos_context and not ssh_context
                                and not account_context and not allow_inconclusive):

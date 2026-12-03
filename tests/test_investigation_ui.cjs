@@ -6,7 +6,7 @@ const html = fs.readFileSync(require('node:path').join(__dirname,'../web/index.h
 assert.doesNotMatch(html, /#analyst-queue\s*\{\s*display:\s*none\s*!important;/);
 assert.match(html, /if\(name==='investigations'\)loadAnalystQueue\(\)/);
 assert.match(html, /\['overview','Tổng quan'\]/);
-assert.match(html, /investigationWorkspace\(data,linkedAlert\)\+responsePanel\(data,linkedAlert\)/);
+assert.match(html, /workspaceContent=socOverview\(data,linkedAlert\)/);assert.match(html, /function socOverview\(data,a\)\{[\s\S]*?responsePanel\(data,a\)/);
 assert.match(html, /a\.ai_group\?\.representative_alert_id/);
 assert.match(html, /\/investigation'/);
 assert.match(html, /101200.*101201.*101202/);

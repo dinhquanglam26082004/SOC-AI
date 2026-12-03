@@ -115,81 +115,32 @@ MODELS = {'get_alert': AlertArgs, 'search_auth_events': SearchArgs,
           'search_runbook': RunbookArgs,
           'search_rootkit_evidence': RootkitArgs,
           }
-DESCRIPTIONS = {
-    # Rule IDs are examples for interpretation, not an automatic routing policy.
-    # Keep descriptions compact because all tool schemas share the model context.
-    'get_alert': (
-        'System-called first for any rule: read the triggering alert, agent, time and fields. '
-        'alert_id must equal the investigation alert.'),
-    'search_auth_events': (
-        'For login failures or SSH brute force, e.g. rules 2502/100172: find retained '
-        'auth successes and failures by user and source IP. Counts include only explicit '
-        'sshd auth-result lines or Windows 4624/4625 events; PAM and aggregate alerts are '
-        'listed as records, not extra attempts. The IP must be in incident scope; this '
-        'does not prove compromise.'),
-    'search_related_alerts': (
-        'For any rule, look for other retained security alerts on the same agent and time '
-        'window; optionally filter by scoped IP or user. May include the trigger itself. '
-        'Proximity alone does not prove a causal link.'),
-    'search_zeek_connections': (
-        'For scan, DoS or DNS activity, e.g. rules 100141/100142/100143/100145, '
-        'inspect retained Zeek conn flows and bytes. Scoped IP matches either endpoint; '
-        'the IP must come from the alert or collected evidence; omit it if unknown. '
-        'There is no port filter. Rows are bounded historical observations, not live sockets.'),
-    'summarize_zeek_flows': (
-        'For single-source TCP bursts, e.g. rule 100142, aggregate retained flows, '
-        'packets and IP bytes and their average rates. Source, destination and port must '
-        'exactly match the trigger. It cannot total all sources in DDoS or prove impact.'),
-    'search_zeek_http': (
-        'For web alerts 100130-100134, inspect retained HTTP method, host, URI and status. '
-        'host/method/status/uid are exact; uri_contains is literal. HTTPS content can be '
-        'missing; a response code does not prove exploitation.'),
-    'search_zeek_dns': (
-        'For DNS anomaly/tunneling rules 100151/100153/100156/100157/100181, '
-        'list retained queries, types and answers. Filter with domain_suffix (the domain and '
-        'all its subdomains) and/or qtype_name, otherwise unrelated lookups (PTR, NTP) dominate. '
-        'query matches one full name exactly; use summarize_dns_activity for counts.'),
-    'summarize_dns_activity': (
-        'For DNS tunneling or query bursts, e.g. 100153/100156/100157/100181, count '
-        'retained queries for the supplied domain and subdomains: distinct names, types, '
-        'response codes, lengths and counts per minute. Duplicates may exist; not proof of tunneling.'),
-    'compare_dns_baseline': (
-        'For DNS anomaly/tunneling, compare the same domain in two equal-length windows: '
-        'baseline first, no overlap, both within incident scope. Reports retained counts '
-        'and distributions, not a historical multi-day baseline or proof of normality.'),
-    'search_process_events': (
-        'Retained Wazuh audit_command history for this agent/window; not live process '
-        'enumeration or a /proc visibility check. Empty results do not prove absence.'),
-    'search_file_access': (
-        'For suspected file reads or exfiltration, inspect retained audit_watch_read events; '
-        'file_path is exact. Requires the relevant audit records to be collected. FIM '
-        'changes do not prove a read, and no result does not prove no access.'),
-    'search_file_changes': (
-        'Retained FIM syscheck path changes; file_path is exact. /proc/PID does not '
-        'test process visibility. Attribution requires who-data; a change is not a read.'),
-    'search_privilege_events': (
-        'For suspicious sudo/su or escalation around any alert, inspect retained sudo/su '
-        'records. actor_user matches srcuser and target_user matches dstuser; they are '
-        'different identities. When IP is the alert agent IP, include its local sudo/su '
-        'records without network IP fields. This does not prove that an IP was recorded '
-        'in those events. A request or failure alone does not prove execution.'),
-    'search_account_events': (
-        'For Linux account or group changes, especially rules 5901/101200/101201/101202, '
-        'find retained account creation and group membership alerts for this agent and time window. '
-        'Filter by account/group text when known. This is historical alert evidence, not live account state.'),
-    'get_event_details': (
-        'When a collected event summary is insufficient, expand its evidence_id into a '
-        'bounded original record. Only incident event evidence is accepted; guidance and '
-        'aggregates are not raw event IDs. Details may be truncated or no longer retained.'),
-    'search_runbook': (
-        'For any incident needing investigation or response steps, search local indexed '
-        'playbooks by query. Retrieved guidance is not evidence and does not perform an action.'),
-    'search_rootkit_evidence': (
-        'Rule 521/5132 detections, 100200/100201/100205 kernel telemetry and valid 100206 '
-        'snapshots on the same agent. Targeted snapshot PID and observation time must match '
-        'the trigger/window; Rule 521 cannot cross-verify boot ID. No live scan; '
-        'visible_process or repeated alerts are not proof.'),
-    }
+# Canonical tool metadata, independent of alert type and Rule ID.
+# (source, compact observable capability, execution/observation limits)
+CAPABILITIES = {
+    'get_alert': ('event_store', 'Original alert (alert_id)', 'Current alert only; system reads it on initialization'),
+    'search_related_alerts': ('event_store', 'Retained alerts (ip,username); includes trigger', 'May include trigger; proximity is not causality'),
+    'search_auth_events': ('auth', 'Auth results (username,ip=source); explicit counts', 'IP is source; counts only explicit results, not PAM/aggregate alerts'),
+    'search_zeek_connections': ('zeek.conn', 'Historical flows (ip); no port filter', 'IP matches either endpoint; no live socket inspection'),
+    'search_zeek_http': ('zeek.http', 'HTTP host/method/status_code/uri_contains/uid', 'Use host,method,status_code,uri_contains,uid; encrypted content may be absent'),
+    'search_zeek_dns': ('zeek.dns', 'DNS query/domain_suffix/qtype_name/rcode_name/uid', 'Optional rcode_name,uid; retained decoded queries and answers'),
+    'summarize_zeek_flows': ('zeek.conn', 'TCP totals (src_ip,dst_ip,dst_port,since,until); not impact', 'Observed scoped IPs; interval <=30 min; not peak rate or service impact'),
+    'summarize_dns_activity': ('zeek.dns', 'DNS counts (domain,since,until)', 'Domain plus subdomains; scoped interval; not proof of tunneling'),
+    'compare_dns_baseline': ('zeek.dns', 'DNS counts by domain; equal earlier nonoverlap windows', 'Requires since,until,baseline_since,baseline_until; earlier nonoverlapping baseline'),
+    'search_file_changes': ('fim', 'FIM changes (file_path)', 'Exact path; attribution requires who-data; not file reads or /proc checks'),
+    'search_file_access': ('file_access', 'Audited reads (file_path)', 'Exact audit file name; only collected audit_watch_read records'),
+    'search_process_events': ('process', 'Historical audit commands; not live processes', 'Retained audit_command records; cannot prove PID visibility or parentage if not recorded'),
+    'search_privilege_events': ('privilege', 'sudo/su (actor_user,target_user); not PID parentage', 'Requests are not execution or PID parentage; local agent IP may include IP-less events'),
+    'search_account_events': ('account', 'Historical account/group changes (account,group)', 'Historical alerts; not live account state'),
+    'search_rootkit_evidence': ('rootcheck', 'Kernel modules/taint, visibility snapshots (pid optional); not live', 'PID optional; defaults to trigger PID if present; filters snapshot coverage, not all context; no live scan; ip scope-check only'),
+    'get_event_details': ('evidence_store', 'Expand retained event (evidence_id)', 'Collected trigger/observed event only; original must remain in agent/time scope'),
+    'search_runbook': ('playbooks', 'Playbook reference (query)', 'Reference, not incident evidence'),
+    'search_knowledge': ('mitre,cve,playbooks', 'Reference (question,corpus,top_k)', 'One corpus: mitre/cve/playbooks; reference, not incident evidence'),
+}
+
+# Legacy compatibility view, generated, never independently maintained.
+DESCRIPTIONS = {name: f"{capability}. {limits}."
+                for name, (_, capability, limits) in CAPABILITIES.items()}
 
 
 def definitions(allowed_tools=None):
@@ -229,7 +180,7 @@ def definitions(allowed_tools=None):
         elif name=='search_file_access':
             properties['file_path']['description'] = 'Exact audit.file.name in retained audit_watch_read logs.'
         elif name=='search_rootkit_evidence':
-            properties['pid']['description'] = 'Must match trigger PID; omit to extract from alert.'
+            properties['pid']['description'] = 'Optional PID; defaults to alert PID if present. Filters snapshot coverage, not all kernel context.'
         properties.update({
             '_verification_question': {'type':'string', 'description':'Câu hỏi cần xác minh'},
             '_selection_reason': {'type':'string', 'description':'Lý do chọn'},
@@ -491,6 +442,9 @@ class LocalTools:
         for key in ('since', 'until', 'baseline_since', 'baseline_until'):
             if key in args and args[key] is not None:
                 args[key] = utc_stamp(args[key])
+        if name == 'summarize_zeek_flows':
+            for key in ('src_ip', 'dst_ip'):
+                args[key] = str(ipaddress.ip_address(args[key]))
         if 'agent_id' in args:
             # Preserve an invalid requested agent so scope validation still rejects it.
             args['agent_id'] = self.agent if args['agent_id'] is None else args['agent_id']
@@ -723,16 +677,7 @@ class LocalTools:
     def rootkit_evidence(self, args, timeout):
         from agents.rootkit_evidence import search
 
-        rule = self.alert.get('rule') or {}
-        groups = set(rule.get('groups') or [])
-        description = str(rule.get('description') or '').lower()
-        is_rootkit = (str(rule.get('id')) in {'521', '5132'}
-                      or 'rootcheck' in groups and ('rootkit' in description or 'hidden' in description)
-                      or 'rootkit' in groups or 'kernel_monitoring' in groups)
-
-        if not is_rootkit:
-            return self.envelope('error', error='not_a_rootkit_alert')
-
+        # Authorized agent/time scope is sufficient; trigger classification is not an execution gate.
         query = search(
             db_path=self.store.path,
             agent_id=self.agent,
@@ -774,9 +719,22 @@ class LocalTools:
         eid=self.audit.add_evidence(self.incident_id,source_id,'aggregate',payload,name,args)
         return self.envelope('ok',items=samples['items'],summary=summary,aggregate_evidence_id=eid,query=args)
 
+    def validate_flow_scope(self, args):
+        approved = set()
+        for value in self.scoped_ips():
+            try:
+                approved.add(str(ipaddress.ip_address(value)))
+            except ValueError:
+                continue
+        for key in ('src_ip', 'dst_ip'):
+            if str(ipaddress.ip_address(args[key])) not in approved:
+                raise ValueError('Endpoint IP outside authorized incident observations')
+        return approved
+
     def summarize_flows(self,args,timeout):
         from agents.zeek_flow_summary import summarize
-        result=summarize(self.store.path,self.agent,self.alert,args,self.since,self.until,timeout)
+        result=summarize(self.store.path,self.agent,self.alert,args,self.since,self.until,timeout,
+                         allowed_ips=self.validate_flow_scope(args))
         if result['status']!='ok':
             return self.envelope(**result)
         samples=self.collect('summarize_zeek_flows',args,result.pop('samples'),False)
@@ -789,21 +747,10 @@ class LocalTools:
     def event_details(self,args,timeout):
         dossier=self.audit.evidence(self.incident_id)
         evidence=next((e for e in dossier
-                       if e['evidence_id']==args['evidence_id'] and e['evidence_type']!='guidance'),None)
+                       if e['evidence_id']==args['evidence_id'] and e['evidence_type'] in {'trigger','observed'}),None)
         if evidence is None:
             raise ValueError('evidence ID is not a collected event in this investigation')
-        trigger=next((e for e in dossier if e['evidence_type']=='trigger'),None)
-        change=((trigger or {}).get('data') or {}).get('listener_changes') or {}
-        if (evidence['data'].get('source_product')=='zeek' and change.get('comparison_complete')
-                and not change.get('changes_omitted')):
-            changed_ports={row['port'] for row in change.get('added',[])+change.get('removed',[])}
-            network=evidence['data'].get('zeek_connection') or {}
-            ports=(evidence['data'].get('src_port'),evidence['data'].get('dst_port'),
-                   network.get('id.orig_p'),network.get('id.resp_p'))
-            related_ports={int(port) for port in ports if str(port).isdigit()}
-            if changed_ports and not changed_ports.intersection(related_ports):
-                return self.envelope('error',error='irrelevant_to_source_change',
-                    detail='Zeek event has no port matching a changed listener; proximity alone does not justify expanding it.')
+        # The event ID and SQL agent/time predicates enforce scope, not trigger type.
         deadline=time.monotonic()+timeout
         db=sqlite3.connect(Path(self.store.path).resolve().as_uri()+'?mode=ro',uri=True,timeout=.5)
         try:

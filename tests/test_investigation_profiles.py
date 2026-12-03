@@ -51,15 +51,10 @@ def tunnel_lab(tmp_path, monkeypatch):
     return store, audit, trigger
 
 
-def test_classify_and_route_dns_tunneling(tunnel_lab):
+def test_classification_does_not_route_tools(tunnel_lab):
     *_, trigger = tunnel_lab
     assert classify(trigger) == 'dns_tunneling'
-    routed = tools_for(trigger, list(MODELS))
-    assert {'summarize_dns_activity', 'compare_dns_baseline', 'search_zeek_dns'} <= set(routed)
-    assert not {'search_auth_events', 'search_file_changes', 'search_rootkit_evidence',
-                'search_zeek_http', 'summarize_zeek_flows'} & set(routed)
-    # Routed schemas must leave room for evidence in a 4096-token context.
-    assert len(json.dumps(definitions(routed))) < 0.6 * len(json.dumps(definitions()))
+    assert set(tools_for(trigger, list(MODELS))) == set(MODELS) - {'get_alert'}
 
 
 def test_routing_can_be_disabled(tunnel_lab, monkeypatch):
@@ -92,20 +87,15 @@ def test_rootkit_rule_521_offers_runbook(routing, monkeypatch):
     ({'id': '101201', 'level': 10, 'description': 'Linux account added to sudo group',
       'groups': ['account_management', 'privilege_escalation']}, 'account_management'),
 ])
-def test_linux_account_change_profiles_select_matching_tools(rule, expected):
+def test_linux_account_classification_does_not_route(rule, expected):
     alert = {'rule': rule}
     assert classify(alert) == expected
-    assert 'search_privilege_events' in tools_for(alert, list(MODELS))
-    if expected == 'account_management':
-        assert 'search_account_events' in tools_for(alert, list(MODELS))
-        assert 'search_auth_events' not in tools_for(alert, list(MODELS))
+    assert set(tools_for(alert, list(MODELS))) == set(MODELS) - {'get_alert'}
 
 
-def test_linux_account_change_has_deterministic_account_event_baseline():
-    alert={'id':'alert-1','timestamp':'2026-11-20T08:00:00Z',
-           'rule':{'id':'5901','description':'New group added to the system.'}}
-    assert baseline_calls(alert,'2026-11-20T07:45:00Z','2026-11-20T08:15:00Z') == [
-        ('search_account_events',{'account':None,'group':None,'limit':50})]
+def test_no_automatic_account_baseline():
+    alert = {'rule': {'id': '5901'}}
+    assert baseline_calls(alert, '2026-11-20T07:45:00Z', '2026-11-20T08:15:00Z') == []
 
 
 @pytest.mark.parametrize('query,expected', [
@@ -126,11 +116,9 @@ def test_parent_domain_skips_multiple_escaped_zeek_payload_labels():
     assert parent_domain('payload.invalid..example.com') is None
 
 
-def test_dns_baseline_without_usable_suffix_falls_back_to_scoped_search():
-    alert = {'timestamp': '2026-11-19T09:33:05Z', 'rule': {'id': '100181'},
-             'src_ip': VICTIM, 'zeek_data': {'query': r'payload.\xd3.\xe5'}}
-    assert baseline_calls(alert, '2026-11-19T09:18:05Z', '2026-11-19T09:48:05Z') == [
-        ('search_zeek_dns', {'ip': VICTIM, 'limit': 30})]
+def test_no_automatic_dns_baseline():
+    alert = {'rule': {'id': '100181'}}
+    assert baseline_calls(alert, '2026-11-19T09:18:05Z', '2026-11-19T09:48:05Z') == []
 
 
 def test_dns_tools_run_with_multi_label_escaped_trigger(tunnel_lab):
@@ -140,9 +128,12 @@ def test_dns_tools_run_with_multi_label_escaped_trigger(tunnel_lab):
     trigger = {**trigger, 'zeek_data': {**trigger['zeek_data'], 'query': query}}
     incident = audit.create(trigger['id'], {})['id']
     tools = LocalTools(store, audit, incident, trigger)
-    calls = baseline_calls(trigger, tools.since, tools.until)
-    assert [name for name, _ in calls] == [
-        'summarize_dns_activity', 'search_zeek_dns', 'compare_dns_baseline']
+    domain = parent_domain(query)
+    calls = [('summarize_dns_activity', {'domain': domain, 'since': tools.since, 'until': tools.until}),
+             ('search_zeek_dns', {'domain_suffix': domain, 'limit': 100}),
+             ('compare_dns_baseline', {'domain': domain, 'baseline_since': '2026-11-19T09:23:05Z',
+                 'baseline_until': '2026-11-19T09:33:05Z', 'since': '2026-11-19T09:33:05Z',
+                 'until': '2026-11-19T09:43:05Z'})]
     results = [tools.execute(name, args) for name, args in calls]
     assert all(result['status'] in {'ok', 'truncated'} for result in results)
     assert results[0]['summary']['scope']['domain'] == 'tunnel.lab.local'
@@ -167,38 +158,25 @@ def test_dns_suffix_and_qtype_filters_exclude_gateway_noise(tunnel_lab):
     assert tools.execute('search_zeek_dns', {'domain_suffix': 'nnel.lab.local'})['status'] == 'empty'
 
 
-def test_graph_collects_tunnel_evidence_before_model_plans(tunnel_lab):
+def test_graph_no_rule_driven_collection_before_model(tunnel_lab):
     store, audit, trigger = tunnel_lab
     seen = {}
-
     def client(messages, **kwargs):
         incident = audit.current(trigger['id'])['id']
         if kwargs.get('schema'):
-            refs = [e['evidence_id'] for e in audit.evidence(incident) if e['evidence_type'] == 'aggregate']
+            refs = [e['evidence_id'] for e in audit.evidence(incident) if e['evidence_type'] == 'trigger']
             return {'message': {'content': json.dumps({
-                'incident_type': 'DNS tunneling', 'verdict': 'inconclusive', 'confidence': .5,
-                'reasoning': 'Có nhiều subdomain khác nhau dưới tunnel.lab.local cần xác minh.',
-                'findings': [{'statement': 'Có nhiều subdomain duy nhất dưới tunnel.lab.local.', 'evidence_ids': refs[:1]}],
-                'hypotheses': [], 'unknowns': ['Chưa xác định tiến trình tạo query.'],
-                'recommendations': ['Kiểm tra tiến trình trên máy nguồn.']})}, 'done_reason': 'stop'}
+                'incident_type': 'DNS anomaly', 'verdict': 'inconclusive', 'confidence': .5,
+                'reasoning': 'Cảnh báo cần được xác minh.',
+                'findings': [{'statement': 'Có cảnh báo DNS.', 'evidence_ids': refs[:1]}],
+                'hypotheses': [], 'unknowns': ['Chưa xác định nguyên nhân.'],
+                'recommendations': ['Kiểm tra bằng chứng bổ sung.']})}, 'done_reason': 'stop'}
         seen.setdefault('tools', [t['function']['name'] for t in kwargs.get('tools') or []])
         seen.setdefault('context', json.loads(messages[1]['content']))
+        seen.setdefault('kinds', [e['evidence_type'] for e in audit.evidence(incident)])
         return {'message': {'content': json.dumps({'hypotheses': [], 'need_more': False, 'question': ''})}}
-
     report = InvestigationGraph(store, audit, client=client).run_alert(trigger)
-
-    automatic = [o for o in report['tool_outcomes'] if o.get('automatic')]
-    assert [o['tool'] for o in automatic] == ['summarize_dns_activity', 'search_zeek_dns', 'compare_dns_baseline']
-    summary = automatic[0]['dns_summary']
-    assert summary['scope']['domain'] == 'tunnel.lab.local'
-    assert summary['unique_subdomains'] == 81
-    assert summary['query_types'] == {'NULL': 41, 'TXT': 40}
-    # The model saw the profile and the tunnel evidence, not gateway noise.
-    context = seen['context']
-    assert context['alert_profile']['category'] == 'dns_tunneling'
-    queries = [e['data'].get('dns', {}).get('query', '') for e in context['evidence']]
-    assert queries and not any('in-addr.arpa' in q or 'ntp.ubuntu.com' in q for q in queries)
-    assert any(e['kind'] == 'aggregate' for e in context['evidence'])
-    # Collected tools remain available for a narrower or different scoped query.
-    assert 'summarize_dns_activity' in seen['tools'] and 'search_auth_events' not in seen['tools']
-    assert 'search_process_events' in seen['tools']
+    assert not any(o.get('automatic') for o in report['tool_outcomes'])
+    assert seen['kinds'] == ['trigger']
+    assert 'alert_profile' not in seen['context']
+    assert set(seen['tools']) == set(MODELS) - {'get_alert'}

@@ -201,15 +201,12 @@ def search(
 ):
     """Find rootkit evidence for the same agent and incident."""
 
-    target_pid = extract_pid(alert)
+    # Explicit query PID takes precedence; the trigger PID is only a default.
+    if pid is not None and (type(pid) is not int or not 1 <= pid <= 4194304):
+        raise ValueError("Invalid PID")
+    target_pid = pid if pid is not None else extract_pid(alert)
     trigger_snapshot = get_snapshot(alert)
     trigger_boot_id = trigger_snapshot.get("boot_id") if trigger_snapshot else None
-
-    if pid is not None:
-        if target_pid is None or pid != target_pid:
-            raise ValueError(
-                "PID must match the triggering alert"
-            )
 
     if not 1 <= limit <= 100:
         raise ValueError("Invalid result limit")
@@ -332,9 +329,7 @@ def search(
                 if len(invalid_source_ids) < MAX_SOURCE_IDS:
                     invalid_source_ids.append(record_id)
                 continue
-            if target_pid is None:
-                unscoped_snapshots += 1
-                continue
+            # No target PID means an agent/window query, not a PID confirmation.
             if not snapshot_covers_pid(snapshot, target_pid):
                 continue
             try:
@@ -429,6 +424,7 @@ def search(
         "target_pid": target_pid,
         "snapshot_count": len(snapshot_groups),
         "positive_snapshot_count": positives,
+        "positive_snapshot_count_applicable": target_pid is not None,
         "related_alert_count": related_alerts,
         "total_matched": matched_source_count,
         "consolidated_count": len(records),
@@ -442,7 +438,7 @@ def search(
         "total_matched_is_lower_bound": candidate_limit_reached,
         "coverage": ("Only retained records in the same agent and incident window; "
                      f"{invalid_snapshots} invalid snapshot records excluded; "
-                     f"{unscoped_snapshots} snapshots excluded without a trigger PID; "
+                     f"target PID: {target_pid if target_pid is not None else 'not specified (no per-PID confirmation)'}; "
                      f"at most {MAX_CANDIDATES} priority-ordered candidates inspected; "
                      f"late arrival limited to {LATE_ARRIVAL_HOURS} hours. "
                      "Snapshot boot ID is observed, not independently cross-verified. "
