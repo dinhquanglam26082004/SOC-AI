@@ -164,85 +164,72 @@ def analyze(record, on_progress=None, store=None, audit=None):
     if not is_security_alert(record):
         raise ValueError('AI investigation requires a security alert')
     record.pop('grounded_response', None)
-    if os.getenv('AI_WORKFLOW','langgraph')=='langgraph':
-        from agents.investigation_graph import InvestigationGraph
-        def compact(summary):
-            return {k:v for k,v in summary.items() if k not in {'hypotheses','verification'}}
-        def progress(stage,step,summary):
-            record['investigation']=compact(summary)
+    from agents.investigation_workflow_v2 import AdaptiveWorkflow
+    def compact(summary):
+        return {k:v for k,v in summary.items() if k not in {'hypotheses','verification'}}
+    def progress(stage,step,summary):
+        record['investigation']=compact(summary)
+        if on_progress:
+            on_progress(stage,step)
+    report=AdaptiveWorkflow(store,audit,model=AGENT_MODEL,on_progress=progress).run_alert(
+        record,force_new=bool(record.get('ai_manual_request')))
+    current=audit.current(record['id'])
+    record['investigation']=compact(current['summary'])
+    # Timeline/history remain in the dossier DB; event payload and status polling stay compact.
+    report={k:v for k,v in report.items() if k not in {'timeline','verification_checks'}}
+    report['tool_outcomes']=[{k:v for k,v in item.items() if k!='authentication_summary'} for item in report.get('tool_outcomes',[])]
+    # Source-backed response suggestions are generated after the investigation.
+    proposal={'status':'not_requested','actions':[],
+              'notes':'Review investigation recommendations. No response action has been executed.'}
+    record['investigation_report']=report
+    if os.getenv('AI_PLAYBOOK_ENABLED','true').lower()=='true':
+        try:
+            from agents.playbook_agent import propose_playbook
+            proposal=propose_playbook(report,on_progress=on_progress,alert=record,allow_inconclusive=True)
+        except Exception as exc:
+            logger.warning('Playbook lookup failed (%s)', type(exc).__name__)
+            proposal={'status':'failed','error':type(exc).__name__,'actions':[]}
+    grounded={'status':'no_source','incident_id':current['id']}
+    if report.get('verdict')=='benign':
+        grounded['status']='not_applicable'
+    elif report.get('generated_by')=='workflow_budget_stop':
+        grounded['status']='investigation_incomplete'
+    elif (report.get('investigation_engine') == 'adaptive_v2' and report.get('verdict') == 'inconclusive'
+          and os.getenv('SOC_AI_V2_AUTO_RESPONSE_ON_INCONCLUSIVE', 'false').lower() != 'true'):
+        # Playbook lookup is retained; defer extra response-model calls to analyst request.
+        grounded['status']='investigation_incomplete'
+    elif proposal.get('status')=='matched':
+        try:
+            from agents.playbook_agent import playbook_compatible
+            from agents.response_planner import plan_response, recommendation_preview
+            from common.ollama_client import chat_messages
+            if not playbook_compatible(record,proposal):
+                raise ValueError('Playbook không phù hợp với loại cảnh báo')
             if on_progress:
-                on_progress(stage,step)
-        report=InvestigationGraph(store,audit,model=AGENT_MODEL,on_progress=progress).run_alert(
-            record,force_new=bool(record.get('ai_manual_request')))
-        current=audit.current(record['id'])
-        record['investigation']=compact(current['summary'])
-        # Timeline/history remain in the dossier DB; event payload and status polling stay compact.
-        report={k:v for k,v in report.items() if k not in {'timeline','verification_checks'}}
-        report['tool_outcomes']=[{k:v for k,v in item.items() if k!='authentication_summary'} for item in report.get('tool_outcomes',[])]
-        # Source-backed response suggestions are generated after the investigation.
-        proposal={'status':'not_requested','actions':[],
-                  'notes':'Review investigation recommendations. No response action has been executed.'}
-        record['investigation_report']=report
-        if os.getenv('AI_PLAYBOOK_ENABLED','true').lower()=='true':
-            try:
-                from agents.playbook_agent import propose_playbook
-                proposal=propose_playbook(report,on_progress=on_progress,alert=record,allow_inconclusive=True)
-            except Exception as exc:
-                logger.warning('Playbook lookup failed (%s)', type(exc).__name__)
-                proposal={'status':'failed','error':type(exc).__name__,'actions':[]}
-        grounded={'status':'no_source','incident_id':current['id']}
-        if report.get('verdict')=='benign':
-            grounded['status']='not_applicable'
-        elif report.get('generated_by')=='workflow_budget_stop':
-            grounded['status']='investigation_incomplete'
-        elif (report.get('investigation_engine') == 'adaptive_v2' and report.get('verdict') == 'inconclusive'
-              and os.getenv('SOC_AI_V2_AUTO_RESPONSE_ON_INCONCLUSIVE', 'false').lower() != 'true'):
-            # Playbook lookup is retained; defer extra response-model calls to analyst request.
-            grounded['status']='investigation_incomplete'
-        elif proposal.get('status')=='matched':
-            try:
-                from agents.playbook_agent import playbook_compatible
-                from agents.response_planner import plan_response, recommendation_preview
-                from common.ollama_client import chat_messages
-                if not playbook_compatible(record,proposal):
-                    raise ValueError('Playbook không phù hợp với loại cảnh báo')
-                if on_progress:
-                    on_progress('grounding_response', 5)
-                call_index=[0]
-                def audited_response_client(messages, **kwargs):
-                    import hashlib
-                    call_index[0]+=1
-                    args={'messages':messages,'schema':kwargs.get('schema'),'model':kwargs.get('model')}
-                    fingerprint=hashlib.sha256(json.dumps(args,sort_keys=True,ensure_ascii=False,default=str).encode()).hexdigest()[:20]
-                    return audit.call(current['id'], 'response-guidance-'+str(call_index[0])+'-'+fingerprint, 'model',
-                                      'response_recommendation', args, None,
-                                      lambda:chat_messages(messages,**kwargs))
-                plan=plan_response(alert=record,report=current['report'],verdict=report.get('verdict'),
-                                   evidence=audit.evidence(current['id']),playbook=proposal,
-                                   client=audited_response_client,model=AGENT_MODEL,
-                                   timeout=min(120.0, float(os.getenv('OLLAMA_TIMEOUT','900'))))
-                grounded=recommendation_preview(plan,current['id'])
-                plan['verdict_source']='model_report'
-                record['_automatic_response_plan']=plan
-            except Exception as exc:
-                logger.warning('Grounded response suggestions unavailable (%s)', type(exc).__name__)
-                grounded={'status':'error','incident_id':current['id'],'error':type(exc).__name__}
-        record['grounded_response']=grounded
-        total_model_calls=audit.counts(current['id']).get('model',0)
-        record['investigation']['response_model_calls']=max(0,total_model_calls-int(current['summary'].get('model_calls') or 0))
-        return report,proposal
-    from agents.investigation_agent import investigate
-    from agents.playbook_agent import propose_playbook
-    report = investigate(record, model=AGENT_MODEL, on_progress=on_progress)
-    record['investigation_report'] = report
-    record['grounded_response'] = {'status':'no_source'}
-    try:
-        proposal = propose_playbook(report, on_progress=on_progress, alert=record)
-    except Exception as exc:
-        proposal = {'status':'failed','error':type(exc).__name__,'actions':[]}
-    if on_progress:
-        on_progress('saving', 6)
-    return report, proposal
+                on_progress('grounding_response', 5)
+            call_index=[0]
+            def audited_response_client(messages, **kwargs):
+                import hashlib
+                call_index[0]+=1
+                args={'messages':messages,'schema':kwargs.get('schema'),'model':kwargs.get('model')}
+                fingerprint=hashlib.sha256(json.dumps(args,sort_keys=True,ensure_ascii=False,default=str).encode()).hexdigest()[:20]
+                return audit.call(current['id'], 'response-guidance-'+str(call_index[0])+'-'+fingerprint, 'model',
+                                  'response_recommendation', args, None,
+                                  lambda:chat_messages(messages,**kwargs))
+            plan=plan_response(alert=record,report=current['report'],verdict=report.get('verdict'),
+                               evidence=audit.evidence(current['id']),playbook=proposal,
+                               client=audited_response_client,model=AGENT_MODEL,
+                               timeout=min(120.0, float(os.getenv('OLLAMA_TIMEOUT','900'))))
+            grounded=recommendation_preview(plan,current['id'])
+            plan['verdict_source']='model_report'
+            record['_automatic_response_plan']=plan
+        except Exception as exc:
+            logger.warning('Grounded response suggestions unavailable (%s)', type(exc).__name__)
+            grounded={'status':'error','incident_id':current['id'],'error':type(exc).__name__}
+    record['grounded_response']=grounded
+    total_model_calls=audit.counts(current['id']).get('model',0)
+    record['investigation']['response_model_calls']=max(0,total_model_calls-int(current['summary'].get('model_calls') or 0))
+    return report,proposal
 
 
 async def ai_worker(app):
@@ -330,9 +317,6 @@ def create_app(db_path=None, workers=True):
         if bool(telegram_token) != bool(telegram_chat_id):
             raise RuntimeError('TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be configured together')
         app.state.store = EventStore(db_path or os.getenv('RUNTIME_DB_PATH', str(ROOT / 'data/soc_runtime.sqlite3')), int(os.getenv('AI_QUEUE_LIMIT', '1000')))
-        workflow=os.getenv('AI_WORKFLOW','langgraph')
-        if workflow not in {'legacy','langgraph'}:
-            raise RuntimeError('AI_WORKFLOW must be legacy or langgraph')
         from agents.investigation_store import InvestigationStore
         audit_path=Path(app.state.store.path).with_name('soc_investigations.sqlite3')
         app.state.investigation_store=InvestigationStore(audit_path)
@@ -341,7 +325,7 @@ def create_app(db_path=None, workers=True):
         if workers:
             app.state.investigation_store.recover_leases()
         app.state.store.recover()
-        slots=1 if workflow=='langgraph' else max(1,min(4,int(os.getenv('AI_MAX_CONCURRENCY','1'))))
+        slots=1
         app.state.ai_slots = asyncio.Semaphore(slots)
         tasks = [asyncio.create_task(ai_worker(app)) for _ in range(slots)] if workers else []
         app.state.worker_tasks = tasks

@@ -16,7 +16,7 @@ Existing layout and three tabs are retained. A collapsible Adaptive V2 panel on 
 
 ## Install and test
 
-Use the package's `apply_phase9.py` from a clean Phase 8 Development checkout. `--check` validates exact source blob hashes (CRLF normalized when needed) and compiles all Python changes before any file is written. Then run without `--check`. Review the changed files in GitHub Desktop. No `.env` or database is edited by the installer. Rebuild the application with the same Compose files/options you used for the existing deployment, preserving any `data/local-runtime.compose.yml` override and named volumes. Keep `SOC_AI_INVESTIGATION_ENGINE=adaptive_v2` in your actual `.env`.
+Historical installation instructions: `apply_phase9.py` belongs to the Phase 9 package. Current code runs Adaptive V2 directly; the former engine selection variable is ignored. Existing `.env`, databases, Compose overrides and named volumes remain in place.
 
 For the earlier rootkit investigation, export its audit from the actual container using the script `scripts/export_investigation_diagnostic.py`. It derives the audit path from the container's `RUNTIME_DB_PATH`, checks the V2 schema and exact incident ID, uses a read-only connection and writes only the selected export. In a local-runtime override, the audit may be in `/app/runtime`, not the host `data` directory. The output can contain sensitive prompts/logs. Share only if appropriate; do not commit it.
 

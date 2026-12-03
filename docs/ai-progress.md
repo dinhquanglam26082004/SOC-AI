@@ -2,7 +2,7 @@
 
 ## Workflow LangGraph hiện tại
 
-Mặc định dùng `AI_WORKFLOW=langgraph`. Giao diện hiển thị bước đang chạy,
+Điều tra mới dùng Adaptive V2 trực tiếp. Giao diện hiển thị bước đang chạy,
 thời gian đã dùng, giới hạn thời gian và số lượt gọi model/tool thực tế. Không
 hiển thị phần trăm hoàn thành hoặc thời gian còn lại giả định. Trạng thái backend
 được lấy mỗi 12 giây, đồng hồ cập nhật mỗi giây trên trình duyệt.

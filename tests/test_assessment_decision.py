@@ -5,13 +5,44 @@ from copy import deepcopy
 import pytest
 
 from agents.investigation_evidence_rank import compact_fact, pack_ranked, size
+from agents.investigation_inputs import InvestigationInputs
 from agents.investigation_findings import FindingsBoard, TaskAssessment
 from agents.investigation_investigator import AdaptiveInvestigator
 from agents.investigation_review import ReviewGate
 from agents.investigation_schema import Limits
+from agents.investigation_store import InvestigationStore
 from agents.investigation_workflow_v2 import AdaptiveWorkflow
-from test_adaptive_investigator import case, lease, action, proposal
+from common.event_store import EventStore
+from evaluation.run_planner import CASES
 from test_investigation_planning import replies, plan, triage
+from wazuh_integration.mapper import map_wazuh_alert
+
+
+@pytest.fixture
+def case(tmp_path):
+    events = EventStore(tmp_path / 'events.sqlite')
+    audit = InvestigationStore(tmp_path / 'audit.sqlite')
+    alert, related = map(map_wazuh_alert, CASES['same_rule_login'])
+    for record in (alert, related):
+        events.accept(record, False)
+    incident = audit.create(alert['id'], Limits().model_dump())['id']
+    inputs = InvestigationInputs(events, audit, incident_id=incident, agent_id=alert['agent']['id'],
+        allowed_tools={'search_auth_events', 'search_file_changes', 'get_event_details',
+                       'get_alert', 'search_knowledge'})
+    return inputs, audit, events
+
+
+def action(label, tool='search_auth_events', *, args=None, depends=(), evidence_from=None):
+    return {'id': label, 'task_id': 'T1', 'tool': tool, 'arguments': args or {},
+            'question': 'Truy vấn bản ghi nào xác minh phiên này?',
+            'rationale': 'Đối chiếu bằng chứng đã lưu.', 'hypothesis_ids': ['H1', 'H2'],
+            'depends_on': list(depends), 'evidence_from': evidence_from}
+
+
+def lease(inputs):
+    queue = inputs.task_queue()
+    queue.submit(plan(), triage(), {'alert'})
+    return queue.claim(lease_seconds=180)['checkpoint']
 
 
 @pytest.fixture
@@ -27,7 +58,7 @@ def setup(case, monkeypatch):
 
 def collect(setup, *actions):
     inputs, _, _, cp = setup
-    return AdaptiveInvestigator(inputs, client=replies(proposal(*(actions or [action('A1')])))).run(cp)
+    return AdaptiveInvestigator(inputs, client=replies(decision(*(actions or [action('A1')])))).run(cp)
 
 
 def assessment(packet):
@@ -52,7 +83,7 @@ def drain(setup):
     investigator = AdaptiveInvestigator(inputs, client=replies(*([assessment]*10)))
     batches = []
     while board.pending_results(1,'T1'):
-        result = investigator.run(cp, assess=True)
+        result = investigator.run(cp)
         assert result['status']=='ok', result
         batches.append(result)
         assert len(batches)<10
@@ -85,7 +116,7 @@ def test_valid_assessment_survives_invalid_decision(setup):
     history = board.task_projection(1,'T1')['result_analysis']
     assert history and not board.pending_results(1,'T1')
     bad = decision(action('A1', args={'unexpected':'value'}))
-    result = AdaptiveInvestigator(inputs, client=replies(bad)).run(cp, assess=True)
+    result = AdaptiveInvestigator(inputs, client=replies(bad)).run(cp)
     assert result['error']=='invalid_decision'
     assert board.task_projection(1,'T1')['result_analysis']==history
     assert not result['actions'] and not board.pending_results(1,'T1')
@@ -114,9 +145,9 @@ def test_invalid_assessment_repairs_once_then_independent_task_runs(setup):
         value=assessment(packet); value['result_analysis'][0]['page_id']='invented-page'; return value
     inv=AdaptiveInvestigator(inputs, client=replies(invalid,invalid))
     gate=ReviewGate(inputs)
-    first=inv.run(cp,assess=True)
+    first=inv.run(cp)
     assert not first['actions'] and gate.after_batch(cp,first['batch_id'])['route']=='RETRY_TASK'
-    second=inv.run(cp,assess=True)
+    second=inv.run(cp)
     assert not second['actions'] and second['recovery']
     assert gate.after_batch(cp,second['batch_id'])['route']=='CONTINUE'
     assert FindingsBoard(inputs).pending_incident()
@@ -128,12 +159,18 @@ def test_pages_ack_exact_content_and_omitted_updates_keep_mitre(setup):
     batch=collect(setup)
     # Exercise record pagination separately from the aggregate-preference path.
     batch['actions'][0]['observations'].pop('aggregate_evidence_id',None)
+    extra=audit.add_evidence(cp['incident_id'],'pagination-extra','observed',
+        {'full_log':'Independent retained authentication record'},'search_auth_events',{})
+    batch['actions'][0]['event_evidence_ids'].append(extra)
     batch['actions'][0]['evidence_ids']=batch['actions'][0]['event_evidence_ids']
     with audit.connect() as db:
         db.execute('UPDATE calls SET result=? WHERE incident_id=? AND id=?',
                    (json.dumps(batch),cp['incident_id'],batch['batch_id']))
+        db.execute("DELETE FROM calls WHERE incident_id=? AND kind='findings_batch' AND json_extract(args,'$.batch_id')=?",
+                   (cp['incident_id'],batch['batch_id']))
     inv=AdaptiveInvestigator(inputs)
     board=FindingsBoard(inputs)
+    board.ingest_batch(batch['batch_id'])
     task=inputs.task_queue().resume(cp); p=inputs.task_queue().snapshot()
     projection=board.task_projection(1,'T1')
     view,_=inv._assessment_context(task,p,projection,page_limit=1)
@@ -190,11 +227,11 @@ def test_resume_after_model_save_does_not_repeat_inference_or_tools(setup,monkey
         raise RuntimeError('simulated process exit after durable assessment')
     monkeypatch.setattr(FindingsBoard,'record_assessment',crash)
     with pytest.raises(RuntimeError):
-        AdaptiveInvestigator(inputs,client=replies(assessment)).run(cp,assess=True)
+        AdaptiveInvestigator(inputs,client=replies(assessment)).run(cp)
     monkeypatch.setattr(FindingsBoard,'record_assessment',original)
     assert not FindingsBoard(inputs).pending_results(1,'T1')
     counts=audit.counts(cp['incident_id'])
-    final=AdaptiveInvestigator(inputs,client=replies(decision(outcome='inconclusive'))).run(cp,assess=True)
+    final=AdaptiveInvestigator(inputs,client=replies(decision(outcome='inconclusive'))).run(cp)
     assert final['stage']=='decision' and final['status']=='ok',final
     assert audit.counts(cp['incident_id'])['tool']==counts['tool']
     assert audit.counts(cp['incident_id'])['model']==counts['model']+1
@@ -203,13 +240,13 @@ def test_resume_after_model_save_does_not_repeat_inference_or_tools(setup,monkey
 def test_budget_reserves_analysis_terminal_decision_and_report(setup):
     inputs, audit, _, cp=setup
     inputs.limits=inputs.limits.model_copy(update={'model_calls':4})
-    first=AdaptiveInvestigator(inputs,client=replies(decision(action('A1')))).run(cp,assess=True)
+    first=AdaptiveInvestigator(inputs,client=replies(decision(action('A1')))).run(cp)
     assert first['status']=='ok' and first['actions'], first
     gate=ReviewGate(inputs)
     assert gate.collection_stop(cp)=='model_reserved_for_result_analysis'
     assert gate.after_batch(cp,first['batch_id'])['reason']=='pending_analysis'
     assert drain(setup)[0]['stage']=='assessment'
-    last=AdaptiveInvestigator(inputs,client=replies(decision(outcome='inconclusive'))).run(cp,assess=True)
+    last=AdaptiveInvestigator(inputs,client=replies(decision(outcome='inconclusive'))).run(cp)
     assert last['status']=='ok',last
     assert audit.counts(cp['incident_id'])['model']==3
 
@@ -266,7 +303,7 @@ def test_unmentioned_mitre_and_hypotheses_survive_next_page(setup,monkeypatch):
         view,tools=original(self,*a,**kw); view['mitre_context']=context; return view,tools
     from unittest.mock import patch
     with patch.object(AdaptiveInvestigator,'_assessment_context',task_context):
-        result=AdaptiveInvestigator(inputs,client=replies(first)).run(cp,assess=True)
+        result=AdaptiveInvestigator(inputs,client=replies(first)).run(cp)
     assert result['status']=='ok',result
     # Another result supplies no MITRE/hypothesis updates.
     next_batch=collect(setup,action('A1','search_file_changes'))
@@ -283,11 +320,11 @@ def test_repeated_query_requires_new_question_and_rationale(setup):
     collect(setup)
     drain(setup)
     a=action('A1')
-    rejected=AdaptiveInvestigator(inputs,client=replies(decision(a))).run(cp,assess=True)
+    rejected=AdaptiveInvestigator(inputs,client=replies(decision(a))).run(cp)
     assert rejected['error']=='invalid_decision' and not rejected['actions']
     a.update(question='Có cùng tài khoản xuất hiện trong bản ghi nguồn khác không?',
              rationale='Kiểm tra tương quan chưa được trả lời; dùng lại dữ liệu đã lưu.')
-    accepted=AdaptiveInvestigator(inputs,client=replies(decision(a))).run(cp,assess=True)
+    accepted=AdaptiveInvestigator(inputs,client=replies(decision(a))).run(cp)
     assert accepted['status']=='ok',accepted
     assert accepted['actions'][0]['cache_hit']
 
@@ -301,12 +338,12 @@ def test_resume_after_tool_completion_replays_read_without_model_or_tool(setup,m
         return real(incident,call_id,kind,name,args,maximum,callback)
     monkeypatch.setattr(audit,'call',crash)
     with pytest.raises(RuntimeError):
-        AdaptiveInvestigator(inputs,client=replies(decision(action('A1')))).run(cp,assess=True)
+        AdaptiveInvestigator(inputs,client=replies(decision(action('A1')))).run(cp)
     counts=audit.counts(cp['incident_id'])
     monkeypatch.setattr(audit,'call',real)
     def forbidden(*a,**kw):
         raise AssertionError('Completed inference must not repeat')
-    result=AdaptiveInvestigator(inputs,client=forbidden).run(cp,assess=True)
+    result=AdaptiveInvestigator(inputs,client=forbidden).run(cp)
     assert result['status']=='ok' and result['actions'][0]['cache_hit'],result
     assert audit.counts(cp['incident_id'])['model']==counts['model']
     assert audit.counts(cp['incident_id'])['tool']==counts['tool']
@@ -318,10 +355,10 @@ def test_context_failure_has_one_repair_without_infinite_loop(setup,monkeypatch)
     inputs.limits=inputs.limits.model_copy(update={'context_chars':700})
     inv=AdaptiveInvestigator(inputs,client=lambda *a,**kw:pytest.fail('No incomplete content may be inferred'))
     gate=ReviewGate(inputs)
-    first=inv.run(cp,assess=True)
+    first=inv.run(cp)
     assert first['error']=='analysis_context_unavailable'
     assert gate.after_batch(cp,first['batch_id'])['route']=='RETRY_TASK'
-    second=inv.run(cp,assess=True)
+    second=inv.run(cp)
     assert second['batch_id']!=first['batch_id']
     assert gate.after_batch(cp,second['batch_id'])['route']=='CONCLUDE'
     assert FindingsBoard(inputs).pending_incident()

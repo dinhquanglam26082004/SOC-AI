@@ -70,9 +70,9 @@ khi chạy container app: không để hai process cùng ghi SQLite/ChromaDB. In
 lại collection nên không chạy lại tùy tiện. Dữ liệu hiện có được bind mount `data/`
 và `rag/chroma_db/`, không thay bằng volume rỗng.
 
-Script sinh `.env` và `secrets/authd.pass` mà không in secrets; giữ token hiện có, đặt
-model về cấu hình lab nhỏ. Đọc mật khẩu enrollment riêng để nhập vào Agent. Cả hai bị
-loại khỏi Git/build context. `.env.example` liệt kê toàn bộ biến. Không tự cài software
+Script tạo `.env` và `secrets/authd.pass` khi thiếu, chỉ bổ sung khóa chưa có;
+giữ nguyên model, context, budget và secrets đã cấu hình. Đọc mật khẩu enrollment
+riêng để nhập vào Agent. Cả hai bị loại khỏi Git/build context. Không tự cài software
 lên Agent khi chưa có quyền.
 
 ```powershell
@@ -132,7 +132,9 @@ alert cuối; không suy ra Agent online/offline từ im lặng. Xác minh Agent
 | WAZUH_AI_MIN_LEVEL | 7; đây là chính sách điều tra, không phải nhãn tấn công |
 | WAZUH_AI_RULE_ALLOWLIST | Rule ID bổ sung đủ điều kiện AI |
 | WAZUH_AI_GROUP_ALLOWLIST | syscheck; FIM vẫn điều tra dù dưới ngưỡng |
-| AI_MAX_CONCURRENCY | 1; worker và Copilot dùng chung semaphore; tối đa 4 |
+| SOC_AI_V2_TIMEOUT / SOC_AI_V2_MODEL_CALLS / SOC_AI_V2_TOOL_CALLS | 300 giây / 10 / 12; giới hạn Adaptive V2 |
+| SOC_AI_V2_TOOL_TIMEOUT / SOC_AI_V2_CONTEXT_CHARS | 15 giây / 9000 ký tự |
+| SOC_AI_V2_FINAL_RESERVE_SECONDS / SOC_AI_V2_BATCHES_PER_TASK / SOC_AI_V2_MAX_REPLANS | 45 / 3 / 2 |
 | AI_QUEUE_LIMIT | 1000 queued/running; đầy trả 503 để forwarder giữ và retry |
 | TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID | Tùy chọn; gửi tóm tắt sau mỗi điều tra AI thành công |
 | WAZUH_MAX_PAYLOAD_BYTES | 262144; lớn hơn trả 413, forwarder đưa DLQ |

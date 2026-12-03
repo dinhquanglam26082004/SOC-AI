@@ -2,7 +2,7 @@
 
 ## Scope
 
-`AI_WORKFLOW=langgraph` is the default. Wazuh remains the detection engine and
+Historical Graph V1 design document. Current investigations run Adaptive V2 directly; the `AI_WORKFLOW` and `AI_GRAPH_*` settings below are obsolete. Wazuh remains the detection engine and
 assigns severity. Only records passing `is_security_alert()` can enter the AI
 queue, including eligible Zeek detections delivered through Wazuh. Ordinary
 Wazuh/Zeek logs are retained and searchable without launching the model.

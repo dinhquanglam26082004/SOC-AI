@@ -103,93 +103,29 @@ class RunbookArgs(BaseModel):
     query: str = Field(min_length=1, max_length=600)
 
 
-MODELS = {'get_alert': AlertArgs, 'search_auth_events': SearchArgs,
-          'search_related_alerts': SearchArgs, 'search_zeek_connections': SearchArgs,
-          'search_zeek_http': HttpArgs, 'search_zeek_dns': DnsArgs,
-          'search_file_changes': FileArgs, 'search_privilege_events': PrivilegeArgs,
-          'search_account_events': AccountArgs,
-          'summarize_zeek_flows': FlowSummaryArgs,
-          'summarize_dns_activity': DnsSummaryArgs, 'compare_dns_baseline': DnsBaselineArgs,
-          'search_process_events': ScopeArgs, 'search_file_access': FileArgs,
-          'get_event_details': DetailArgs,
-          'search_runbook': RunbookArgs,
-          'search_rootkit_evidence': RootkitArgs,
-          }
-DESCRIPTIONS = {
-    # Rule IDs are examples for interpretation, not an automatic routing policy.
-    # Keep descriptions compact because all tool schemas share the model context.
-    'get_alert': (
-        'System-called first for any rule: read the triggering alert, agent, time and fields. '
-        'alert_id must equal the investigation alert.'),
-    'search_auth_events': (
-        'For login failures or SSH brute force, e.g. rules 2502/100172: find retained '
-        'auth successes and failures by user and source IP. Counts include only explicit '
-        'sshd auth-result lines or Windows 4624/4625 events; PAM and aggregate alerts are '
-        'listed as records, not extra attempts. The IP must be in incident scope; this '
-        'does not prove compromise.'),
-    'search_related_alerts': (
-        'For any rule, look for other retained security alerts on the same agent and time '
-        'window; optionally filter by scoped IP or user. May include the trigger itself. '
-        'Proximity alone does not prove a causal link.'),
-    'search_zeek_connections': (
-        'For scan, DoS or DNS activity, e.g. rules 100141/100142/100143/100145, '
-        'inspect retained Zeek conn flows and bytes. Scoped IP matches either endpoint; '
-        'the IP must come from the alert or collected evidence; omit it if unknown. '
-        'There is no port filter. Rows are bounded historical observations, not live sockets.'),
-    'summarize_zeek_flows': (
-        'For single-source TCP bursts, e.g. rule 100142, aggregate retained flows, '
-        'packets and IP bytes and their average rates. Source, destination and port must '
-        'exactly match the trigger. It cannot total all sources in DDoS or prove impact.'),
-    'search_zeek_http': (
-        'For web alerts 100130-100134, inspect retained HTTP method, host, URI and status. '
-        'host/method/status/uid are exact; uri_contains is literal. HTTPS content can be '
-        'missing; a response code does not prove exploitation.'),
-    'search_zeek_dns': (
-        'For DNS anomaly/tunneling rules 100151/100153/100156/100157/100181, '
-        'list retained queries, types and answers. Filter with domain_suffix (the domain and '
-        'all its subdomains) and/or qtype_name, otherwise unrelated lookups (PTR, NTP) dominate. '
-        'query matches one full name exactly; use summarize_dns_activity for counts.'),
-    'summarize_dns_activity': (
-        'For DNS tunneling or query bursts, e.g. 100153/100156/100157/100181, count '
-        'retained queries for the supplied domain and subdomains: distinct names, types, '
-        'response codes, lengths and counts per minute. Duplicates may exist; not proof of tunneling.'),
-    'compare_dns_baseline': (
-        'For DNS anomaly/tunneling, compare the same domain in two equal-length windows: '
-        'baseline first, no overlap, both within incident scope. Reports retained counts '
-        'and distributions, not a historical multi-day baseline or proof of normality.'),
-    'search_process_events': (
-        'Retained Wazuh audit_command history for this agent/window; not live process '
-        'enumeration or a /proc visibility check. Empty results do not prove absence.'),
-    'search_file_access': (
-        'For suspected file reads or exfiltration, inspect retained audit_watch_read events; '
-        'file_path is exact. Requires the relevant audit records to be collected. FIM '
-        'changes do not prove a read, and no result does not prove no access.'),
-    'search_file_changes': (
-        'Retained FIM syscheck path changes; file_path is exact. /proc/PID does not '
-        'test process visibility. Attribution requires who-data; a change is not a read.'),
-    'search_privilege_events': (
-        'For suspicious sudo/su or escalation around any alert, inspect retained sudo/su '
-        'records. actor_user matches srcuser and target_user matches dstuser; they are '
-        'different identities. When IP is the alert agent IP, include its local sudo/su '
-        'records without network IP fields. This does not prove that an IP was recorded '
-        'in those events. A request or failure alone does not prove execution.'),
-    'search_account_events': (
-        'For Linux account or group changes, especially rules 5901/101200/101201/101202, '
-        'find retained account creation and group membership alerts for this agent and time window. '
-        'Filter by account/group text when known. This is historical alert evidence, not live account state.'),
-    'get_event_details': (
-        'When a collected event summary is insufficient, expand its evidence_id into a '
-        'bounded original record. Only incident event evidence is accepted; guidance and '
-        'aggregates are not raw event IDs. Details may be truncated or no longer retained.'),
-    'search_runbook': (
-        'For any incident needing investigation or response steps, search local indexed '
-        'playbooks by query. Retrieved guidance is not evidence and does not perform an action.'),
-    'search_rootkit_evidence': (
-        'Rule 521/5132 detections, 100200/100201/100205 kernel telemetry and valid 100206 '
-        'snapshots on the same agent. Targeted snapshot PID and observation time must match '
-        'the trigger/window; Rule 521 cannot cross-verify boot ID. No live scan; '
-        'visible_process or repeated alerts are not proof.'),
-    }
+# Model, AI description, source, operational capability, execution limit.
+TOOL_SPECS = {
+    'get_alert': (AlertArgs, 'System-called first for any rule: read the triggering alert, agent, time and fields. alert_id must equal the investigation alert.', 'event_store', 'Read the original trigger', 'Current alert ID only'),
+    'search_auth_events': (SearchArgs, 'For login failures or SSH brute force, e.g. rules 2502/100172: find retained auth successes and failures by user and source IP. Counts include only explicit sshd auth-result lines or Windows 4624/4625 events; PAM and aggregate alerts are listed as records, not extra attempts. The IP must be in incident scope; this does not prove compromise.', 'auth', 'Find authentication records and count attempts', 'Only explicit protocol results count as attempts'),
+    'search_related_alerts': (SearchArgs, 'For any rule, look for other retained security alerts on the same agent and time window; optionally filter by scoped IP or user. May include the trigger itself. Proximity alone does not prove a causal link.', 'event_store', 'Find retained alerts', 'Agent and time window'),
+    'search_zeek_connections': (SearchArgs, 'For scan, DoS or DNS activity, e.g. rules 100141/100142/100143/100145, inspect retained Zeek conn flows and bytes. Scoped IP matches either endpoint; the IP must come from the alert or collected evidence; omit it if unknown. There is no port filter. Rows are bounded historical observations, not live sockets.', 'zeek.conn', 'Read connection records', 'Historical flows, no port filter'),
+    'search_zeek_http': (HttpArgs, 'For web alerts 100130-100134, inspect retained HTTP method, host, URI and status. host/method/status/uid are exact; uri_contains is literal. HTTPS content can be missing; a response code does not prove exploitation.', 'zeek.http', 'Read HTTP request and response fields', 'Only retained decoded HTTP'),
+    'search_zeek_dns': (DnsArgs, 'For DNS anomaly/tunneling rules 100151/100153/100156/100157/100181, list retained queries, types and answers. Filter with domain_suffix (the domain and all its subdomains) and/or qtype_name, otherwise unrelated lookups (PTR, NTP) dominate. query matches one full name exactly; use summarize_dns_activity for counts.', 'zeek.dns', 'Read DNS questions and answers', 'Only retained DNS records'),
+    'search_file_changes': (FileArgs, 'Retained FIM syscheck path changes; file_path is exact. /proc/PID does not test process visibility. Attribution requires who-data; a change is not a read.', 'fim', 'Read recorded file changes', 'Attribution requires who-data'),
+    'search_privilege_events': (PrivilegeArgs, 'For suspicious sudo/su or escalation around any alert, inspect retained sudo/su records. actor_user matches srcuser and target_user matches dstuser; they are different identities. When IP is the alert agent IP, include its local sudo/su records without network IP fields. This does not prove that an IP was recorded in those events. A request or failure alone does not prove execution.', 'privilege', 'Read sudo and su events', 'Request alone cannot establish execution'),
+    'search_account_events': (AccountArgs, 'For Linux account or group changes, especially rules 5901/101200/101201/101202, find retained account creation and group membership alerts for this agent and time window. Filter by account/group text when known. This is historical alert evidence, not live account state.', 'account', 'Read recorded account and group changes', 'Historical alerts only'),
+    'summarize_zeek_flows': (FlowSummaryArgs, 'For single-source TCP bursts, e.g. rule 100142, aggregate retained flows, packets and IP bytes and their average rates. Source, destination and port must exactly match the trigger. It cannot total all sources in DDoS or prove impact.', 'zeek.conn', 'Aggregate TCP flow counters', 'Endpoint pair and port must match trigger'),
+    'summarize_dns_activity': (DnsSummaryArgs, 'For DNS tunneling or query bursts, e.g. 100153/100156/100157/100181, count retained queries for the supplied domain and subdomains: distinct names, types, response codes, lengths and counts per minute. Duplicates may exist; not proof of tunneling.', 'zeek.dns', 'Count queries for a domain and its subdomains', 'Explicit scoped interval'),
+    'compare_dns_baseline': (DnsBaselineArgs, 'For DNS anomaly/tunneling, compare the same domain in two equal-length windows: baseline first, no overlap, both within incident scope. Reports retained counts and distributions, not a historical multi-day baseline or proof of normality.', 'zeek.dns', 'Compare two DNS distributions', 'Equal non-overlapping scoped intervals'),
+    'search_process_events': (ScopeArgs, 'Retained Wazuh audit_command history for this agent/window; not live process enumeration or a /proc visibility check. Empty results do not prove absence.', 'process', 'Read historical audit commands; does not independently verify hidden processes', 'Historical audit_command records only'),
+    'search_file_access': (FileArgs, 'For suspected file reads or exfiltration, inspect retained audit_watch_read events; file_path is exact. Requires the relevant audit records to be collected. FIM changes do not prove a read, and no result does not prove no access.', 'file_access', 'Read audited file accesses', 'Requires audit_watch_read records'),
+    'get_event_details': (DetailArgs, 'When a collected event summary is insufficient, expand its evidence_id into a bounded original record. Only incident event evidence is accepted; guidance and aggregates are not raw event IDs. Details may be truncated or no longer retained.', 'evidence_store', 'Expand a collected event', 'Requires incident event evidence ID and scoped retained original'),
+    'search_runbook': (RunbookArgs, 'For any incident needing investigation or response steps, search local indexed playbooks by query. Retrieved guidance is not evidence and does not perform an action.', 'playbooks', 'Read local playbook guidance', 'Legacy retriever prioritizes exact identifiers'),
+    'search_rootkit_evidence': (RootkitArgs, 'Rule 521/5132 detections, 100200/100201/100205 kernel telemetry and valid 100206 snapshots on the same agent. Targeted snapshot PID and observation time must match the trigger/window; Rule 521 cannot cross-verify boot ID. No live scan; visible_process or repeated alerts are not proof.', 'rootcheck', 'Correlate hidden PID, Rootcheck, kernel modules/taint and endpoint snapshots', 'Executor enforces trigger eligibility and correlation windows'),
+}
+MODELS = {name: spec[0] for name, spec in TOOL_SPECS.items()}
+DESCRIPTIONS = {name: spec[1] for name, spec in TOOL_SPECS.items()}
+CAPABILITIES = {name: spec[2:] for name, spec in TOOL_SPECS.items()}
 
 
 def definitions(allowed_tools=None):

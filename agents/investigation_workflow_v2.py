@@ -1,8 +1,4 @@
-"""Phase 7: bounded, checkpointed orchestration of the V2 investigation modules.
-
-The production entry point remains InvestigationGraph.run_alert. No incident-type
-mapping is used to grant/select tools. The old graph remains available for comparison.
-"""
+"""Bounded, checkpointed Adaptive V2 investigation workflow."""
 import json
 import math
 import os
@@ -18,7 +14,10 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langsmith import tracing_context
 
-from agents.investigation_graph import InvestigationGraph, REPORT_LANGUAGE, REPORT_STYLE, report_language_errors
+from agents.investigation_report import REPORT_LANGUAGE, REPORT_STYLE, report_language_errors
+from agents.investigation_policy import hypotheses as normalize_hypotheses, ground_hypotheses, assess_verdict, unsupported_attack_label, listener_attack_signal
+from agents.investigation_profiles import listener_change
+from common.ollama_client import chat_messages
 from agents.investigation_inputs import InvestigationInputs
 from agents.investigation_planning import InvestigationPlanning
 from agents.investigation_investigator import AdaptiveInvestigator
@@ -63,25 +62,55 @@ class V2State(TypedDict, total=False):
 
 
 def configured_limits(explicit=None):
-    """V2 has independent bounded defaults; V1 progress mode cannot bypass them."""
+    """Load the single Adaptive V2 investigation budget."""
     if explicit is not None:
         return Limits.model_validate({**explicit.model_dump(), 'progress_mode': False})
     return Limits(progress_mode=False, model_calls=int(os.getenv('SOC_AI_V2_MODEL_CALLS', '10')),
                   tool_calls=int(os.getenv('SOC_AI_V2_TOOL_CALLS', '12')),
                   seconds=float(os.getenv('SOC_AI_V2_TIMEOUT', '300')),
-                  tool_seconds=float(os.getenv('AI_TOOL_TIMEOUT', '15')),
-                  context_chars=int(os.getenv('AI_GRAPH_CONTEXT_CHARS', '9000')),
+                  tool_seconds=float(os.getenv('SOC_AI_V2_TOOL_TIMEOUT', '15')),
+                  context_chars=int(os.getenv('SOC_AI_V2_CONTEXT_CHARS', '9000')),
                   repair_calls=1)
 
 
-class AdaptiveWorkflow(InvestigationGraph):
-    def __init__(self, *args, limits=None, **kwargs):
-        super().__init__(*args, limits=configured_limits(limits), **kwargs)
+class AdaptiveWorkflow:
+    def __init__(self, event_store, audit, checkpoint_path=None, model=None, limits=None,
+                 client=None, retrieve=None, on_progress=None):
+        self.store, self.audit = event_store, audit
+        self.checkpoint_path = str(checkpoint_path or Path(audit.path).with_name('soc_checkpoints.sqlite3'))
+        self.model = model
+        self.default_limits = configured_limits(limits)
+        self.client = client or chat_messages
+        self.retrieve = retrieve
+        self.on_progress = on_progress
+        self.context_starved = False
         self.final_seconds = float(os.getenv('SOC_AI_V2_FINAL_RESERVE_SECONDS', '45'))
         if not math.isfinite(self.final_seconds) or not 0 < self.final_seconds <= 300:
             raise ValueError('SOC_AI_V2_FINAL_RESERVE_SECONDS must be in (0, 300]')
         self.max_batches = int(os.getenv('SOC_AI_V2_BATCHES_PER_TASK', '3'))
         self.max_replans = int(os.getenv('SOC_AI_V2_MAX_REPLANS', '2'))
+
+    def progress(self, node, step):
+        counts = self.audit.counts(self.id)
+        summary = self.audit.update(self.id, {'node': node, 'steps': step,
+            'model_calls': counts.get('model', 0), 'tool_calls': counts.get('tool', 0),
+            'remaining_seconds': round(self._left(), 1)})
+        if self.on_progress:
+            self.on_progress(node, step, summary)
+
+    def validate(self, raw, previous=()):
+        report = InvestigationReport.model_validate_json(raw).model_dump()
+        evidence = {e['evidence_id']: e for e in self.audit.evidence(self.id)}
+        report['hypotheses'] = ground_hypotheses(
+            normalize_hypotheses(report['hypotheses'] or list(previous), evidence, previous),
+            list(evidence.values()))
+        for finding in report['findings']:
+            refs = finding['evidence_ids']
+            if any(ref not in evidence for ref in refs):
+                raise ValueError('Unknown evidence ID. Copy exact EV- IDs from the supplied evidence list.')
+            if any(evidence[r]['evidence_type'] == 'guidance' for r in refs):
+                raise ValueError('Findings must cite event evidence only; remove guidance citations')
+        return report
 
     def _left(self):
         # Existing persisted incident start time, not a fresh deadline on recovery.
@@ -235,7 +264,7 @@ class AdaptiveWorkflow(InvestigationGraph):
                 projection = self.board.task_projection(cp['plan_version'], cp['task_id'])
                 current = [item['evidence_id'] for item in projection['evidence']]
                 refs = tuple(dict.fromkeys(current + self.replanner.history_evidence_ids()))[:12]
-            batch = self.investigator.run(cp, assess=True, evidence_ids=refs,
+            batch = self.investigator.run(cp, evidence_ids=refs,
                                           allow_actions=self.review_gate.collection_stop(cp) is None and self._stop() is None)
             return {'route': 'REVIEW', 'batch_id': batch['batch_id']}
         except (WorkflowError, ValueError, PermissionError) as exc:
@@ -440,11 +469,78 @@ class AdaptiveWorkflow(InvestigationGraph):
                 'review_checks': [], 'unresolved': state.get('unresolved', False) or bool(report['pending_analysis']) or report.get('generated_by') == 'workflow_budget_stop'}
 
     def context(self, state, final=False):
-        # Inherited verify only reads context_truncated. Never rebuild V1 profile-based context.
+        # Verification reads the truncation marker saved by the V2 conclusion.
         return {'context_truncated': state.get('context_truncated', True)}
 
+    def _verify_base(self,state):
+        self.progress('verifying',5)
+        report=dict(state['report']); evidence=self.audit.evidence(self.id)
+        model_verdict=None if report.get('generated_by')=='workflow_budget_stop' else report['verdict']
+        if unsupported_attack_label(report.get('incident_type'), evidence):
+            report['model_incident_type']=report['incident_type']
+            report['incident_type']='Chưa xác định loại sự cố'
+            report.setdefault('unknowns',[]).append('Chưa có dấu hiệu nguồn phù hợp để xác nhận loại tấn công do mô hình đề xuất.')
+            if report['verdict']=='malicious':
+                report['verdict']='inconclusive';report['confidence']=None
+        report['model_verdict']=model_verdict
+        report['hypotheses']=ground_hypotheses(normalize_hypotheses(report.get('hypotheses') or state.get('hypotheses',[]),
+            {e['evidence_id']:e for e in evidence},state.get('hypotheses',[])),evidence)
+        observed={e['evidence_id'] for e in evidence if e['evidence_type']=='observed'}
+        cited={r for f in report['findings'] for r in f['evidence_ids']}
+        if listener_change(self.alert):
+            process_empty=any(o.get('tool')=='search_process_events' and o.get('status')=='empty'
+                              for o in state.get('observations',[]))
+            if process_empty:
+                report['unknowns']=list(dict.fromkeys(report.get('unknowns',[])+[
+                    'Không tìm thấy bản ghi audit_command khớp truy vấn; chưa biết nguồn này có được thu thập đầy đủ không.']))
+            endpoint_corroboration=any(e['evidence_id'] in cited and e['evidence_type']=='observed'
+                and e.get('tool') in {'search_process_events','search_file_changes','search_file_access','search_related_alerts'}
+                and (e.get('data') or {}).get('source_product')!='zeek' for e in evidence)
+            attack_signal=listener_attack_signal(evidence,cited)
+            if not endpoint_corroboration or not attack_signal:
+                report['unknowns']=list(dict.fromkeys(report.get('unknowns',[])+[
+                    'Chưa có bằng chứng endpoint độc lập và tín hiệu tấn công cụ thể liên hệ với thay đổi cổng.']))
+                if report['verdict']=='malicious':
+                    report['verdict']='inconclusive';report['confidence']=None
+                    report.setdefault('policy_adjustments',[]).append(
+                        'Một listener mới hoặc kết quả tìm audit_command rỗng không xác nhận ý đồ tấn công.')
+        omitted=self.context(state,final=True)['context_truncated']
+        gaps=omitted or any(o['status'] in {'error','unavailable','truncated'} or
+                            o.get('error')=='tool_already_used' for o in state.get('observations',[]))
+        if omitted:
+            report.setdefault('policy_adjustments',[]).append('Some collected evidence was omitted from model context due to size limits; inspect the dossier.')
+        if getattr(self,'context_starved',False):
+            report.setdefault('policy_adjustments',[]).append('Model context window is too small for instructions, tool schemas and evidence; increase OLLAMA_NUM_CTX.')
+        reasons=[]
+        if report['verdict']!='inconclusive' and not observed.intersection(cited):
+            reasons.append('No cited corroborating observation beyond the triggering alert.')
+        if report['verdict']=='benign' and gaps:
+            reasons.append('Missing or incomplete sources prevent a benign conclusion.')
+        # No service health tool exists: do not promote failed flows/rate to proven DoS impact.
+        if report['verdict']=='malicious' and ('dos' in self.alert.get('rule',{}).get('description','').lower()
+                or (self.alert.get('detection') or {}).get('category')=='suspected_dos'):
+            reasons.append('Service impact and attack intent are not verified by these local data sources.')
+        report['policy_adjustments']=list(dict.fromkeys(report.get('policy_adjustments',[])+reasons))
+        stop_reason=state.get('stop_reason','no_further_tool_requested')
+        if stop_reason=='sufficient_evidence':
+            # Older running checkpoints used this as a default before any verification.
+            stop_reason='no_further_tool_requested'
+        report.update(workflow='langgraph',workflow_version='1',incident_id=self.id,
+            stop_reason=stop_reason,
+            severity=self.alert.get('severity'),confidence_note='Model estimate; not a calibrated probability.',
+            _alert_id=self.alert['id'],_model=None if report.get('generated_by')=='workflow_budget_stop' else self.model,
+            evidence=[f['statement']+' ['+', '.join(f['evidence_ids'])+']' for f in report['findings']],
+            timeline=[{'event_time':e['event_time'],'evidence_id':e['evidence_id'],
+                       'source_record_id':e['source_record_id']} for e in evidence if e['evidence_type']!='guidance'],
+            tool_outcomes=state.get('observations',[]))
+        report['workflow_version']='2'
+        report['verification_checks']=state.get('review_checks',[])
+        report=assess_verdict(report,evidence,state.get('observations',[]),omitted,
+            'dos' in self.alert.get('rule',{}).get('description','').lower() or (self.alert.get('detection') or {}).get('category')=='suspected_dos')
+        return {'report':report}
+
     def _verify(self, state):
-        result = super().verify(state)
+        result = self._verify_base(state)
         report = result['report']
         # V2 intentionally treats unresolved work / failed verification as partial, not definitive.
         # Retain original model_verdict for the analyst and apply existing V1 policy first.
@@ -520,7 +616,11 @@ class AdaptiveWorkflow(InvestigationGraph):
         metrics = self._metrics()
         report['performance'] = metrics
         self.audit.update(self.id, {'investigation_engine': ENGINE, 'performance': metrics})
-        super().save({'report': report})
+        self.audit.update(self.id, {'node': 'completed', 'verdict': report['verdict'],
+            'workflow_version': '2', 'stop_reason': report['stop_reason'], 'finished_at': time.time(),
+            'needs_analyst': report['needs_analyst'], 'review_status': report['review_status'],
+            'review_reasons': report['review_reasons'], 'hypotheses': report['hypotheses']},
+            'completed', report)
         return {'report': report}
 
     def graph(self, saver):

@@ -7,8 +7,7 @@ Base: V2 commit `e5861d81f8d5d673b8c022b7f4b724d9943eafb1` and the delivered Pha
 The existing API entry point `InvestigationGraph.run_alert()` selects the engine. V1 remains the default to avoid changing the running system without an explicit configuration change. Set these variables in the environment used by the actual API worker (e.g. its `.env` if that is the deployment's configuration source), then restart the relevant process/container:
 
 ```dotenv
-AI_WORKFLOW=langgraph
-SOC_AI_INVESTIGATION_ENGINE=adaptive_v2
+# Adaptive V2 is the only executable investigation workflow; no engine switch is needed.
 SOC_AI_V2_TIMEOUT=300
 SOC_AI_V2_MODEL_CALLS=10
 SOC_AI_V2_TOOL_CALLS=12

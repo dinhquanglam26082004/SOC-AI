@@ -63,7 +63,7 @@ See `langgraph-investigation.md` for filters, storage, limits and deployment.
 - Review submissions require 20+ characters of notes and one or more valid
   evidence IDs from that run. This records the analyst's verification, not an
   independent automated check of the assertion in the notes.
-- `AI_WORKFLOW=legacy` remains the rollback switch. Additive tables need not be
+- Historical note: the legacy rollback switch was removed. Additive tables need not be
   removed to roll back. Do not reset or replace the current runtime volume.
 
 ## Files

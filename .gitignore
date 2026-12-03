@@ -10,7 +10,6 @@ __pycache__/
 # Local secrets and runtime state
 .env
 .env.*
-!.env.example
 secrets/
 *.sqlite3*
 artifacts/
