@@ -410,19 +410,7 @@
     @container(max-width:480px){.soc-overview-compact .soc-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.soc-overview-kpis>div:last-child{grid-column:1/-1}.soc-overview-hyp-line{grid-template-columns:minmax(0,1fr) minmax(65px,32%);gap:8px}}
   </style>
   <style>
-    body.chat-view .page{width:100%;max-width:none;height:calc(100dvh - 72px);padding:14px 18px;display:flex}
-    #view-analyst-chat,#analyst-chat-slot,.chat-shell{width:100%;height:100%;min-height:0}
-    .chat-shell{display:flex;flex-direction:column}
-    .chat-card{display:flex;flex-direction:column;flex:1;min-height:0}
-    .chat-scope{padding:10px 20px;border-bottom:1px solid var(--border);color:var(--muted);font-size:12px}
-    .chat-history{min-height:0;flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
-    .chat-message{max-width:85%;padding:13px 16px;border-radius:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;background:#16243a;border:1px solid #2b3e59;color:#e7eef9}
-    .chat-message.user{align-self:flex-end;background:#123447;border-color:#246078}.chat-message strong{display:block;font-size:12px;color:#77d7ec;margin-bottom:5px}
-    .chat-lookup{display:block;margin-top:10px;padding-top:8px;border-top:1px solid #304660;color:#9eb4cb;font-size:12px;white-space:normal}.chat-more{margin-top:7px;font-size:12px}
-    .chat-form{padding:16px 20px;border-top:1px solid #263a54;display:grid;gap:10px}.chat-form textarea{width:100%;resize:vertical;min-height:78px;padding:12px;border:1px solid #304660;border-radius:8px;background:#091322;color:#e7eef9;font:inherit}
-    .chat-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.chat-actions div{display:flex;gap:8px}.chat-status{color:var(--muted);font-size:12px}.chat-status.error{color:#ff9eac}
     .dashboard-right{display:grid;gap:16px;align-content:start;min-width:0}
-    @media(max-width:700px){body.chat-view .page{padding:10px;height:calc(100dvh - 72px)}.chat-message{max-width:100%}.chat-form{padding:12px}.chat-history{padding:12px}}
   </style>
 </head>
 <body>
@@ -436,7 +424,6 @@
         <button data-view="alerts"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-alert"></use></svg></span>Cảnh báo</button>
         <button data-view="logs"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-logs"></use></svg></span>Nhật ký</button>
         <button data-view="investigations"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-search"></use></svg></span>Điều tra &amp; phản ứng</button>
-        <button data-view="analyst-chat"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-cpu"></use></svg></span>Trợ lý SOC</button>
         <button data-view="intel"><span class="nav-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-globe"></use></svg></span>Kho tri thức</button>
       </nav>
     </aside>
@@ -482,7 +469,6 @@
           <section class="card knowledge-browser"><form id="knowledge-filters" class="knowledge-filters"><label>Loại tài liệu<select id="knowledge-type"><option value="">Tất cả loại</option><option value="cve">CVE</option><option value="mitre">MITRE ATT&amp;CK</option><option value="d3fend">MITRE D3FEND</option><option value="playbooks">Playbooks</option><option value="policies">Chính sách</option></select></label><label>Tìm nội dung đã lập chỉ mục<input id="knowledge-search" type="search" maxlength="200" placeholder="Văn bản chính xác, phân biệt chữ hoa/thường"></label><button class="btn" type="submit">Tìm kiếm</button><button class="link" type="button" id="knowledge-clear">Xóa</button></form><div class="knowledge-browser-meta"><span id="knowledge-count" role="status">Đang tải kho tri thức…</span><span class="muted">Chỉ đọc · không gọi AI</span></div><div class="knowledge-split"><div id="knowledge-list" aria-label="Các đoạn tri thức đã lập chỉ mục"></div><section id="knowledge-detail" aria-label="Nội dung tri thức đã chọn"><div class="empty">Chọn một đoạn đã lập chỉ mục để xem nội dung.</div></section></div><footer class="knowledge-pagination"><button class="btn" id="knowledge-prev" disabled>Trước</button><span id="knowledge-page">Trang 1</span><button class="btn" id="knowledge-next" disabled>Tiếp</button></footer></section>
           <details class="card knowledge-health"><summary>Trạng thái kho tri thức và mô hình</summary><div id="knowledge-status" class="knowledge-status">Đang tải trạng thái nguồn…</div></details>
         </section>
-        <section id="view-analyst-chat" class="hidden"><div id="analyst-chat-slot"><div id="shared-chat" class="chat-shell"><div class="card chat-card"><div class="chat-scope">Chỉ đọc · Tra cứu cảnh báo đã lưu theo từng trang · 4 log gần nhất</div><div id="chat-history" class="chat-history" aria-live="polite"><div class="empty">Bắt đầu cuộc trò chuyện với trợ lý SOC.</div></div><form id="chat-form" class="chat-form"><label for="chat-input">Tin nhắn</label><textarea id="chat-input" maxlength="4000" placeholder="Nhập câu hỏi…" required></textarea><div class="chat-actions"><span id="chat-status" class="chat-status" role="status">Enter để gửi · Shift + Enter xuống dòng</span><div><button type="button" id="chat-clear" class="btn">Cuộc trò chuyện mới</button><button type="submit" id="chat-send" class="btn">Gửi</button></div></div></form></div></div></div></section>
       </div>
     </main>
   </div>
@@ -496,7 +482,7 @@
   </dialog>
   <div id="toast" class="toast"></div>
   <script>
-    const $=id=>document.getElementById(id); const views=['dashboard','alerts','logs','investigations','analyst-chat','intel']; const labels={dashboard:'Tổng quan',alerts:'Cảnh báo',logs:'Nhật ký',investigations:'Điều tra & phản ứng','analyst-chat':'Trợ lý SOC',intel:'Kho tri thức'}; let alerts=[],investigationAlerts=[],investigationNextOffset=null,cases=[],timer,progressTimer,logsRefreshTimer,toastTimer,refreshing=false,selectedInvestigation=null,openedAlert=null,unifiedLogs=[],selectedLog=null,aiPaused=null,aiControlBusy=false;
+    const $=id=>document.getElementById(id); const views=['dashboard','alerts','logs','investigations','intel']; const labels={dashboard:'Tổng quan',alerts:'Cảnh báo',logs:'Nhật ký',investigations:'Điều tra & phản ứng',intel:'Kho tri thức'}; let alerts=[],investigationAlerts=[],investigationNextOffset=null,cases=[],timer,progressTimer,logsRefreshTimer,toastTimer,refreshing=false,selectedInvestigation=null,openedAlert=null,unifiedLogs=[],selectedLog=null,aiPaused=null,aiControlBusy=false;
     const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); const localTime=v=>{if(!v)return'—';const d=new Date(typeof v==='number'?v*1000:v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('vi-VN',{timeZoneName:'short'})}; const date=v=>esc(localTime(v)); const sev=v=>['critical','high','medium','low'].includes(String(v||'').toLowerCase())?String(v).toLowerCase():'low';
     async function api(path,options={}){const r=await fetch(path,{...options,headers:{'Content-Type':'application/json',...options.headers}});if(!r.ok){const b=await r.json().catch(()=>({}));const error=Error(b.detail||`API error ${r.status}`);error.status=r.status;throw error}return r.json()}
     function toast(message,error=false){const e=$('toast');e.textContent=message;e.classList.toggle('error',error);e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),3400)}
@@ -515,47 +501,7 @@
     const reviewReason=value=>({'The investigation did not establish a definitive conclusion.':'Cuộc điều tra chưa đưa ra kết luận chắc chắn.','One or more hypotheses remain unresolved.':'Một hoặc nhiều giả thuyết chưa được xác minh.','The investigation reached a configured budget.':'Cuộc điều tra đã chạm giới hạn cấu hình.'}[value]||value);
     function badge(value){const s=sev(value);return`<span class="severity ${s}">${esc(severityName(value))}</span>`} function state(value){const key=value||'pending',names={queued:'Đang chờ',running:'Đang điều tra',completed:'Hoàn tất',failed:'Thất bại',skipped:'Đã bỏ qua',grouped:'Đã gộp',pending:'Đang chờ'},symbols={queued:'clock',running:'cpu',completed:'check',failed:'alert',skipped:'right',grouped:'right',pending:'clock'};return `<span class="status ${['running','completed','failed'].includes(key)?key:''}">${icon(symbols[key]||'clock')}${esc(names[key]||key)}</span>`}
     function backend(ok,label){$('top-dot').className=`dot ${ok?'online':''}`;$('top-status').textContent=label}
-    const pageDescriptions={dashboard:'Ưu tiên vận hành',alerts:'Xem cảnh báo và đưa vào hàng đợi điều tra',logs:'Tìm kiếm sự kiện và xem dữ liệu gốc',investigations:'Đánh giá, bằng chứng và kế hoạch phản ứng','analyst-chat':'Trao đổi với AI cục bộ',intel:'Kho tri thức và trạng thái mô hình'};
-    let chatMessages=[],chatBusy=false,chatVersion=0,chatController=null,chatRequestedSearch=null;
-    function chatLookupLabel(item){
-      if(!item.ok)return'Tra cứu cảnh báo không thành công'+(item.error?`: ${item.error}`:'.');
-      if(item.name==='get_alert_details')return item.context_limited?'Đã tìm cảnh báo; chi tiết chưa được gửi cho mô hình.':(item.found?'Đã tra cứu chi tiết một cảnh báo.':'Không tìm thấy cảnh báo theo ID.');
-      if(item.name!=='search_alerts')return'Tra cứu dữ liệu SOC.';
-      const s=item.scope||{},filters=[s.rule_id&&`rule ${s.rule_id}`,s.agent&&`agent ${s.agent}`,s.ip&&`IP ${s.ip}`,s.severity&&`mức ${s.severity}`,s.keyword&&`từ khóa ${s.keyword}`,s.since&&`từ ${localTime(s.since)}`,s.until&&`đến ${localTime(s.until)}`].filter(Boolean);
-      const sent=item.context_limited?'chi tiết chưa được gửi cho mô hình':`${Number(item.returned||0)} bản ghi gửi cho mô hình`;
-      return `Tra cứu: ${Number(item.total||0)} cảnh báo khớp · ${sent} · trang ${Number(s.page||1)}${item.has_more?` · còn dữ liệu, hỏi trang ${item.next_page}`:''}${filters.length?' · '+filters.join(', '):' · toàn bộ cảnh báo đã lưu'}`;
-    }
-    function renderChat(){const box=$('chat-history');box.innerHTML=chatMessages.length?chatMessages.map((m,mi)=>`<div class="chat-message ${m.role==='user'?'user':'assistant'}"><strong>${m.role==='user'?'Bạn':'Trợ lý SOC'}</strong>${esc(m.content)}${(m.lookups||[]).map((item,li)=>`<span class="chat-lookup">${esc(chatLookupLabel(item))}${item.ok&&item.name==='search_alerts'&&item.has_more&&!item.context_limited?`<br><button type="button" class="btn chat-more" data-chat-message="${mi}" data-chat-lookup="${li}" ${chatBusy?'disabled':''}>Xem trang ${Number(item.next_page)}</button>`:''}</span>`).join('')}</div>`).join(''):'<div class="empty">Hãy đặt câu hỏi hoặc dán thông tin sự kiện cần phân tích.</div>';box.scrollTop=box.scrollHeight}
-    $('chat-history').addEventListener('click',event=>{const button=event.target.closest('.chat-more');if(!button||chatBusy)return;const item=chatMessages[Number(button.dataset.chatMessage)]?.lookups?.[Number(button.dataset.chatLookup)];if(!item?.scope||!item.next_page)return;chatRequestedSearch={...item.scope,page:item.next_page};$('chat-input').value=`Xem trang ${item.next_page} của kết quả cảnh báo vừa tra cứu.`;$('chat-form').requestSubmit()});
-    $('chat-input').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();if(!chatBusy)$('chat-form').requestSubmit()}});
-    $('chat-clear').onclick=()=>{chatVersion++;chatController?.abort();chatMessages=[];chatRequestedSearch=null;renderChat();$('chat-input').value='';$('chat-status').textContent='Enter để gửi · Shift + Enter xuống dòng';$('chat-status').classList.remove('error')};
-    $('chat-form').onsubmit=async event=>{
-      event.preventDefault();if(chatBusy)return;const input=$('chat-input'),question=input.value.trim();if(!question)return;
-      const version=chatVersion,requestedSearch=chatRequestedSearch;chatRequestedSearch=null;let history=chatMessages.filter(m=>!m.incomplete).slice(-11);
-      while(history.length&&history.reduce((n,m)=>n+m.content.length,0)+question.length>12000)history.shift();
-      const messages=[...history.map(({role,content})=>({role,content})),{role:'user',content:question}];
-      chatMessages.push({role:'user',content:question});input.value='';renderChat();chatBusy=true;chatController=new AbortController();$('chat-send').disabled=true;$('chat-status').classList.remove('error');$('chat-status').textContent='Đang chờ mô hình; có thể phải đợi lượt điều tra đang chạy…';
-      let answer=null,complete=false,lookups=[];
-      try{
-        const response=await fetch('/api/analyst-chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,...(requestedSearch?{alert_search:requestedSearch}:{})}),signal:chatController.signal});
-        if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.detail||`API error ${response.status}`)}
-        if(!response.body)throw Error('Trình duyệt không hỗ trợ hiển thị từng phần.');
-        const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
-        while(true){const chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let index;
-          while((index=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,index);buffer=buffer.slice(index+1);if(!line)continue;const item=JSON.parse(line);
-            if(item.type==='started')$('chat-status').textContent='Đang chọn dữ liệu cần tra cứu…';
-            if(item.type==='lookup')lookups.push(item);
-            if(item.type==='answering')$('chat-status').textContent='Mô hình đang tạo câu trả lời…';
-            if(item.type==='delta'){if(!answer){answer={role:'assistant',content:'',lookups};chatMessages.push(answer)}answer.content+=item.content;renderChat()}
-            if(item.type==='error')throw Error(item.message);
-            if(item.type==='done'){complete=true;$('chat-status').textContent=item.truncated?'Câu trả lời đã chạm giới hạn độ dài; hãy hỏi tiếp.':'Enter để gửi · Shift + Enter xuống dòng'}
-          }
-          if(chunk.done)break;
-        }
-        if(!complete||!answer)throw Error('Không nhận được câu trả lời hoàn chỉnh. Vui lòng thử lại.');
-      }catch(error){if(version!==chatVersion)return;if(answer){answer.incomplete=true;renderChat()}else{chatMessages.pop();input.value=question;renderChat()}$('chat-status').textContent=error.message;$('chat-status').classList.add('error')}
-      finally{chatBusy=false;chatController=null;$('chat-send').disabled=false;renderChat()}
-    };
+    const pageDescriptions={dashboard:'Ưu tiên vận hành',alerts:'Xem cảnh báo và đưa vào hàng đợi điều tra',logs:'Tìm kiếm sự kiện và xem dữ liệu gốc',investigations:'Đánh giá, bằng chứng và kế hoạch phản ứng',intel:'Kho tri thức và trạng thái mô hình'};
     let responseHistory=[],knowledgeAt=0,knowledgeBusy=false;
     let knowledgeLoaded=false,knowledgeOffset=0,knowledgeNext=null,knowledgeVersion=0,knowledgeDetailVersion=0,knowledgeRecords=[],knowledgeSelected=null,knowledgeController=null;
     async function loadKnowledgeList(offset=0){
@@ -1016,7 +962,7 @@
         ${section('Tóm tắt điều tra',`<p>${r.reasoning?socText(r.reasoning):'Chưa có tóm tắt được ghi nhận.'}</p>`)}
         ${hypotheses.length?section('Giả thuyết điều tra',`<div class="soc-overview-table-wrap" role="region" aria-label="Giả thuyết điều tra" tabindex="0"><table class="soc-overview-table soc-overview-hyp-table" aria-label="Giả thuyết điều tra"><colgroup><col class="soc-overview-id"><col><col class="soc-overview-status-col"><col class="soc-overview-evidence-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">ID</th><th scope="col">Nội dung giả thuyết</th><th scope="col">Trạng thái</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${hypotheses.map(h=>`<tr><td class="soc-overview-id">${esc(h.id||'—')}</td><td>${socText(hypothesisContent(h))}${hypothesisAssessment(h)?`<details class="soc-overview-assessment"><summary>Nhận định điều tra</summary><div>${socText(hypothesisAssessment(h))}</div></details>`:''}</td><td>${esc(investigationLabel(h.status))}</td><td>${socList(h.supporting).length?`<div class="soc-overview-evidence-group"><span>Ủng hộ:</span>${socEvidenceButtons(h.supporting)}</div>`:''}${socList(h.refuting).length?`<div class="soc-overview-evidence-group"><span>Phản bác:</span>${socEvidenceButtons(h.refuting)}</div>`:''}${!socList(h.supporting).length&&!socList(h.refuting).length?(socEvidenceButtons(h.evidence_ids)||'<span class="soc-muted">Chưa có</span>'):''}</td></tr>`).join('')}</tbody></table></div>`):''}
         ${section('Phát hiện chính',findingMap.size?`<div class="soc-overview-table-wrap" role="region" aria-label="Phát hiện chính" tabindex="0"><table class="soc-overview-table" aria-label="Phát hiện chính"><colgroup><col class="soc-overview-id"><col><col class="soc-overview-evidence-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">#</th><th scope="col">Nội dung phát hiện</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${[...findingMap.values()].map((f,i)=>`<tr><td class="soc-overview-id">${i+1}</td><td>${socText(f.statement)}</td><td>${socEvidenceButtons(f.evidence_ids)||'<span class="soc-muted">Chưa có</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="soc-muted">Chưa có phát hiện được ghi nhận.</p>')}
-        ${section('Đề xuất phản ứng',`${recommendations.length?items(recommendations):'<p class="soc-muted">Chưa có khuyến nghị của AI được ghi nhận.</p>'}${checks.length?`<details class="soc-overview-checks"><summary>Cần xác minh thêm (${checks.length})</summary>${items(checks)}</details>`:''}${response}${analystReviewControl(data,r,a)}`,'soc-overview-response')}
+        ${section('Phản ứng sự cố',`${checks.length?`<details class="soc-overview-checks"><summary>Cần xác minh thêm (${checks.length})</summary>${items(checks)}</details>`:''}${response}${analystReviewControl(data,r,a)}`,'soc-overview-response')}
         <div class="buttons soc-report-links"><button type="button" class="btn" id="investigation-source">Xem log gốc</button><button type="button" class="btn" id="download-report">Tải báo cáo</button></div>
       </section>`;
     }
@@ -1121,8 +1067,9 @@
       if(!report)return '';
       const incident=data.id||report.incident_id||a.investigation?.incident_id;
       if(incident&&responseIncidents[a.id]!==incident){delete responsePlans[a.id];delete responseErrors[a.id];responseFetched.delete(a.id);responseIncidents[a.id]=incident;}
-      const complete=data.status==='completed'||(!data.status&&a.ai_status==='completed');
-      return `<details class="response-workspace" data-overview-workspace="response"><summary>Kế hoạch phản ứng</summary>${complete?`<div data-plan-box="${esc(a.id)}">${planHTML(a.id)}</div>`:'<p>Hoàn tất điều tra trước khi lập kế hoạch phản ứng.</p>'}</details>`;
+      const complete=data.status==='completed'||(!data.status&&a.ai_status==='completed'),p=a.playbook_proposal||{};
+      const playbook=p.status==='matched'&&p.playbook_text?`<details class="response-playbook"><summary>Playbook tham chiếu: ${esc(p.playbook_name||p.playbook_id||'Playbook')}</summary><p class="muted">Mã: ${esc(p.playbook_id||'Chưa ghi nhận')} · Nguồn: ${esc(p.playbook_source||'Chưa ghi nhận')}</p><pre class="detail">${esc(p.playbook_text)}</pre></details>`:'';
+      return `<details class="response-workspace" data-overview-workspace="response"><summary>Kế hoạch phản ứng</summary>${playbook}${complete?`<div data-plan-box="${esc(a.id)}">${planHTML(a.id)}</div>`:'<p>Hoàn tất điều tra trước khi lập kế hoạch phản ứng.</p>'}</details>`;
     }
     function wireInvestigationOverview(box,data,a){
       box.querySelectorAll('details[data-overview-workspace]').forEach(section=>{
@@ -1736,7 +1683,6 @@
       if(name==='response')name='investigations';
       const previous=document.querySelector('.nav [data-view].active')?.dataset.view;
       if(recordHistory&&previous&&previous!==name){const url=new URL(location.href);url.searchParams.set('view',name);history.pushState({view:name},'',url)}
-      document.body.classList.toggle('chat-view',name==='analyst-chat');
       if(name==='intel')setTimeout(()=>loadKnowledge(),0);
       views.forEach(v=>$('view-'+v).classList.toggle('hidden',v!==name));
       if(name==='investigations')loadAnalystQueue();

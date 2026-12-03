@@ -314,6 +314,8 @@ def test_response_context_retains_relevant_inferred_mapping(monkeypatch):
         'documents': [text], 'metadatas': [{'type': 'd3fend', 'd3fend_id': 'D3-DNSTA',
                                            'title': 'DNS Traffic Analysis'}]})
     monkeypatch.setattr(query, 'd3fend_related_to_attack', lambda *args, **kwargs: {'documents': [], 'metadatas': []})
+    # Keyword search would otherwise read the real local index.
+    monkeypatch.setattr(query, 'keyword_d3fend', lambda *args, **kwargs: {'documents': [], 'metadatas': []})
     refs = response_planner.retrieve_d3fend_references(
         {'rule': {}}, {'mitre_techniques': ['T1071.004']}, {'playbook_name': 'DNS'})
     assert len(refs) == 1

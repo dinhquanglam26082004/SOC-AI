@@ -22,7 +22,7 @@ assert.match(html, /\$\('investigation-back'\)\.hidden=!a/);
 assert.match(html, /\$\('investigation-back'\)\.onclick=\(\)=>\{const id=selectedInvestigation;showView\('alerts'\);if\(id\)openAlert\(id\)\}/);
 const navigationSource=html.slice(html.indexOf('    function showView('),html.indexOf("    document.querySelectorAll('[data-view]').forEach(b=>b.onclick"));
 let activeView='dashboard';const navigationPushes=[];
-const navButtons=['dashboard','alerts','logs','investigations','analyst-chat','intel'].map(view=>({dataset:{view},classList:{toggle(_name,active){if(active)activeView=view}}}));
+const navButtons=['dashboard','alerts','logs','investigations','intel'].map(view=>({dataset:{view},classList:{toggle(_name,active){if(active)activeView=view}}}));
 const navigationElements=new Map();
 const navigationScope={views:navButtons.map(button=>button.dataset.view),labels:{alerts:'Cảnh báo',investigations:'Điều tra'},
   pageDescriptions:{alerts:'',investigations:''},location:{href:'http://localhost:8100/'},URL,
@@ -165,7 +165,13 @@ const responsePanelSource=html.slice(html.indexOf('    function responsePanel(')
 vm.runInNewContext(responsePanelSource+'\nthis.responsePanel=responsePanel;',scope);
 const responseCard=scope.responsePanel({status:'completed',report:scope.alerts[0].investigation_report},scope.alerts[0]);
 assert.match(responseCard,/Kế hoạch phản ứng/);
-assert.doesNotMatch(responseCard,/Playbook tham chiếu/);
+// The matched playbook is shown as a reference, with its text escaped.
+assert.match(responseCard,/Playbook tham chiếu: SSH Brute Force Response/);
+assert.match(responseCard,/PB-SSH-001 · Nguồn: ssh_bruteforce\.txt/);
+assert.match(responseCard,/&lt;script&gt;untrusted&lt;\/script&gt;/);
+assert.doesNotMatch(responseCard,/<script>untrusted/);
+assert.doesNotMatch(scope.responsePanel({status:'completed',report:{verdict:'benign'}},
+  {...scope.alerts[0],playbook_proposal:{status:'no_match'}}),/Playbook tham chiếu/);
 assert.match(responseCard,/AI lập kế hoạch phản ứng/);
 assert.doesNotMatch(responseCard,/Duyệt từng đề xuất; hệ thống chỉ ghi nhận mô phỏng/);
 assert.doesNotMatch(responseCard,/Gợi ý có sẵn từ điều tra/);
@@ -201,9 +207,6 @@ try{
 }finally{
   if(originalTimezone===undefined)delete process.env.TZ;else process.env.TZ=originalTimezone;
 }
-const lookupSource=html.slice(html.indexOf('    function chatLookupLabel('),html.indexOf('    function renderChat('));
-vm.runInNewContext(lookupSource+'\nthis.lookupLabel=chatLookupLabel;',scope);
-assert.match(scope.lookupLabel({ok:true,name:'search_alerts',scope:{since:eventTime,until:collectedAt}}),/từ LOCAL\(2026-11-20T08:00:00Z\)/);
 const overviewSource=html.slice(html.indexOf('    function recordedEvidence('),html.indexOf('    function assessmentPanel('));
 vm.runInNewContext(overviewSource+'\nthis.recordedEvidence=recordedEvidence;',scope);
 const overview=scope.recordedEvidence([{tool:'summarize_dns_activity',status:'ok',
@@ -214,7 +217,7 @@ scope.state=value=>value;scope.duration=value=>String(value);scope.toolPurposes=
 vm.runInNewContext(activitySource+'\nthis.activity=activityHTML;',scope);
 const activity=scope.activity({kind:'tool',name:'search_auth_events',state:'completed',
   started:1,finished:2,query:{since:eventTime,until:collectedAt}},0);
-assert.match(activity,/From LOCAL\(2026-11-20T08:00:00Z\).*To LOCAL\(2026-11-20T08:01:00Z\)/);
+assert.match(activity,/Từ LOCAL\(2026-11-20T08:00:00Z\).*Đến LOCAL\(2026-11-20T08:01:00Z\)/);
 const corrected=scope.activity({kind:'tool',name:'search_zeek_connections',state:'completed',outcome:'ok',
   query:{ip:'192.168.19.129'},scope_adjustment:{requested_ip:'10.10.10.10',effective_ip:'192.168.19.129',source:'alert.src_ip'}},0);
 assert.match(corrected,/10\.10\.10\.10.*không có trong bằng chứng/);
