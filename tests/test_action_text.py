@@ -38,17 +38,3 @@ def test_text_within_limit_is_unchanged():
 def test_decision_fields_remain_strict(bad):
     with pytest.raises(ValidationError):
         TaskDecision.model_validate({"actions": [action(**bad)], "reason": "Lý do."})
-
-
-def test_assessment_explanations_clip_but_statements_do_not():
-    from agents.investigation_findings import ASSESSMENT_TEXT_LIMIT, TaskAssessment
-    long_text = "Các sự kiện xác thực thất bại liên tiếp từ cùng một nguồn " * 10
-    base = {"task_id": "T1", "findings": [], "open_questions": [],
-            "hypotheses": [{"hypothesis_id": "H1", "status": "open", "supporting": [], "refuting": [],
-                            "rationale": long_text}]}
-    assessment = TaskAssessment.model_validate(base)
-    assert len(assessment.hypotheses[0].rationale) <= ASSESSMENT_TEXT_LIMIT
-    assert assessment.hypotheses[0].status == "open"
-    finding = {"statement": long_text, "hypothesis_ids": ["H1"], "evidence_ids": ["EV-1"]}
-    with pytest.raises(ValidationError):  # a factual statement is never cut mid-sentence
-        TaskAssessment.model_validate({**base, "findings": [finding]})

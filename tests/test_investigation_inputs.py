@@ -76,36 +76,23 @@ def test_missing_store_and_grants_fail_closed(case, tmp_path):
     assert list(restricted.registry()) == ["get_alert"]
     with pytest.raises(PermissionError):
         restricted.search_knowledge({"corpus": "mitre", "question": "test"})
-    with pytest.raises(PermissionError):
-        restricted.model_context("investigator", tool_name="search_zeek_dns")
     assert audit.counts(access["incident_id"]) == {}
 
 
-def test_registry_context_and_evidence_boundaries(case, monkeypatch):
+def test_registry_and_evidence_boundaries(case):
     inputs, store, audit, access, raw, alert = case
-    monkeypatch.setenv("OLLAMA_NUM_CTX", "4096")
-    monkeypatch.setenv("OLLAMA_NUM_PREDICT", "1024")
     registry = inputs.registry()
     assert set(registry) == set(MODELS) | {"search_knowledge"}
     assert all(registry[name]["parameters"] == model.model_json_schema() for name, model in MODELS.items())
     tools = LocalTools(store, audit, access["incident_id"], alert)
     eid = tools.execute("get_alert", {"alert_id": alert["id"]})["items"][0]["evidence_id"]
-    plan = json.loads(inputs.model_context("planner", evidence_ids=[eid]))
-    assert "parameters" not in json.dumps(plan)
-    assert plan["facts"]["log_excerpt"] == raw["full_log"] and plan["evidence"][0]["evidence_id"] == eid
-    detail = json.loads(inputs.model_context("planner", source_name="zeek.http"))["source_detail"]
-    assert detail["status"] == "not_observed" and "zeek_data.uri" in detail["fields"]
-    for name in registry:
-        investigator = inputs.model_context("investigator", tool_name=name)
-        assert len(investigator.encode("utf8")) <= 4096 - 1024 - 256
-        assert json.loads(investigator)["tool"]["name"] == name
+    item, = inputs.task_evidence([eid])
+    assert item["evidence_id"] == eid and item["data"]["full_log"] == raw["full_log"]
+    assert inputs.planning_sources()["zeek.http"] == "not_observed"
     other_id = audit.create(alert["id"], Limits().model_dump())["id"]
     ref = audit.add_evidence(other_id, "foreign", "guidance", {"text": "private"}, "search_runbook", {})
     with pytest.raises(PermissionError):
-        inputs.model_context("planner", evidence_ids=[ref])
-    monkeypatch.setenv("OLLAMA_NUM_CTX", "1024")
-    with pytest.raises(ValueError, match="window too small"):
-        inputs.model_context("planner")
+        inputs.task_evidence([ref])
 
 
 def test_bounded_references_validation_and_budgets(case, monkeypatch):
@@ -120,10 +107,9 @@ def test_bounded_references_validation_and_budgets(case, monkeypatch):
     result = inputs.search_knowledge({"question": "Which observations?", "corpus": "mitre"})
     item = result["items"][0]
     assert result["kind"] == "untrusted_reference" and len(item["text"]) < 650
-    ref = item["guidance_id"]
-    packet = json.loads(inputs.model_context("planner", evidence_ids=[ref]))
-    assert packet["guidance"][0]["guidance_id"] == ref and packet["evidence"] == []
-    assert packet["budget"]["remaining_calls"]["tool"] == 1
+    guidance, = inputs.task_evidence([item["guidance_id"]])
+    assert guidance["evidence_type"] == "guidance"
+    assert inputs.incident_context()["remaining_calls"]["tool"] == 1
     monkeypatch.setattr(foundation, "_retrieve", lambda args: {"error": "offline"})
     failure = inputs.search_knowledge({"question": "Which product?", "corpus": "cve"})
     assert failure["status"] == "unavailable" and failure["items"] == []
@@ -132,19 +118,11 @@ def test_bounded_references_validation_and_budgets(case, monkeypatch):
     assert len(audit.evidence(access["incident_id"])) == 1
 
 
-def test_empty_knowledge_and_multibyte_payload(case, monkeypatch):
+def test_empty_knowledge(case, monkeypatch):
     inputs, _, audit, access, *_ = case
     monkeypatch.setattr(foundation, "_retrieve", lambda args: {"ids": [], "documents": [], "metadatas": []})
     result = inputs.search_knowledge({"question": "Any matching notes?", "corpus": "playbooks"})
     assert result["status"] == "empty" and not audit.evidence(access["incident_id"])
-    refs = [audit.add_evidence(access["incident_id"], str(i), "guidance",
-                               {"text": "dữ liệu 🔍 " * 500}, "search_runbook", {}) for i in range(8)]
-    monkeypatch.setenv("OLLAMA_NUM_CTX", "4096")
-    monkeypatch.setenv("OLLAMA_NUM_PREDICT", "1024")
-    packet = inputs.model_context("planner", evidence_ids=refs)
-    parsed = json.loads(packet)
-    assert len(packet.encode("utf-8")) <= 2816
-    assert parsed["truncated"] and 0 < len(parsed["guidance"]) < len(refs) and not parsed["evidence"]
 
 
 @pytest.mark.skipif(os.getenv("SOC_TEST_LOCAL_FOUNDATION") != "1", reason="Requires local event DB, Chroma index and cached embedder")

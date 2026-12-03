@@ -106,6 +106,10 @@ def test_ai_plans_reads_and_concludes_in_two_model_calls(lab):
     packet = json.loads(seen[1]['messages'][1]['content'])
     assert packet['queries'][0]['tool'] == 'search_auth_events'
     assert any(e['kind'] == 'aggregate' for e in packet['evidence'])
+    # The AI sees and cites short names; the report keeps the stored evidence IDs.
+    assert [e['evidence_id'] for e in packet['evidence']] == [f'E{i}' for i in range(1, len(packet['evidence']) + 1)]
+    assert packet['queries'][0]['result_id'].startswith('E')
+    assert report['findings'][0]['evidence_ids'][0].startswith('EV-')
     # The dashboard shows each question as a task with its rounds.
     incident = audit.current(trigger['id'])['id']
     detail = add_adaptive_detail(audit, audit.detail(incident, 'activity'))
@@ -130,12 +134,127 @@ def test_a_round_without_new_information_is_followed_by_a_round_that_must_conclu
         return reply
 
     seen = []
-    report, _, _ = run(lab, [plan_reply(), repeat, conclude], seen)
+    report, audit, trigger = run(lab, [plan_reply(), repeat, conclude], seen)
     assert len(seen) == 3
     final = seen[2]['schema']
     assert 'anyOf' not in final and final['properties']['decision']['const'] == 'conclude'
     assert 'final round' in seen[2]['messages'][0]['content']
     assert report['stop_reason'] == 'ai_concluded'
+    # The repeated request (only the page size differs) was not run again, and the AI is told so.
+    incident = audit.current(trigger['id'])['id']
+    assert audit.counts(incident)['tool'] == 2  # trigger + the one real search
+    packet = json.loads(seen[2]['messages'][1]['content'])
+    assert [q['status'] for q in packet['queries']] == ['ok', 'duplicate']
+    assert packet['queries'][1]['error'] == 'already_queried_in_round_0'
+
+
+def test_a_stated_scope_window_and_an_omitted_one_are_the_same_request(lab):
+    def omit_window(schema):
+        reply = conclude(schema)
+        reply.update(decision='investigate', actions=[{'question_id': 'Q1', 'tool': 'search_auth_events',
+                                                       'arguments': {'username': 'victim'}, 'why': 'Đếm lại'}])
+        reply.pop('conclusion')
+        reply['questions']['Q1'].update(status='open', evidence_ids=[])
+        return reply
+
+    plan = plan_reply()
+    store, audit, trigger = lab
+    seen = []
+    workflow = LoopWorkflow(store, audit, client=model([plan, omit_window, conclude], seen))
+    # The plan states the incident window explicitly; the next round leaves it out.
+    original = workflow._plan
+
+    def plan_with_window():
+        board, actions = original()
+        scope = workflow.tools.envelope('ok')['scope']
+        return board, [a.model_copy(update={'arguments': {**a.arguments, 'since': scope['since'],
+                                                          'until': scope['until']}}) for a in actions]
+    workflow._plan = plan_with_window
+    workflow.run_alert(trigger, force_new=True)
+    packet = json.loads(seen[2]['messages'][1]['content'])
+    assert [q['status'] for q in packet['queries']] == ['ok', 'duplicate']
+
+
+def test_request_identity_ignores_page_size_and_empty_arguments():
+    from agents.investigation_workflow_v3 import request_key
+    assert request_key('search_auth_events', {'username': 'victim'}) == \
+        request_key('search_auth_events', {'limit': 20, 'username': ' victim', 'ip': None})
+    assert request_key('search_auth_events', {'username': 'victim'}) != \
+        request_key('search_auth_events', {'username': 'victim', 'ip': '198.51.100.8'})
+
+
+def test_answered_questions_are_not_reassessed(lab):
+    def answer_and_ask(schema):
+        ref = visible(schema)[0]
+        return {'questions': {'Q1': {'answer': 'Có 4 lần thất bại từ 198.51.100.8.', 'evidence_ids': [ref],
+                                     'status': 'answered'}},
+                'hypotheses': {'H1': {'rationale': 'Bốn lần thất bại liên tiếp', 'evidence_ids': [ref],
+                                      'status': 'supported'},
+                               'H2': {'rationale': 'Chưa có dữ kiện', 'evidence_ids': [], 'status': 'open'}},
+                'new_questions': [{'id': 'Q2', 'text': 'Nguồn này có đăng nhập thành công không?',
+                                   'hypotheses': ['H1']}],
+                'decision': 'investigate',
+                'actions': [{'question_id': 'Q2', 'tool': 'search_auth_events',
+                             'arguments': {'ip': '198.51.100.8'}, 'why': 'Tìm lần thành công'}]}
+
+    def close(schema):
+        for branch in schema.get('anyOf', [schema]):
+            assert list(branch['properties']['questions']['properties']) == ['Q2']
+        return {'questions': {'Q2': {'answer': 'Chưa thấy lần thành công.', 'evidence_ids': [],
+                                     'status': 'unanswerable'}},
+                'hypotheses': {'H1': {'rationale': 'Bốn lần thất bại liên tiếp', 'evidence_ids': [],
+                                      'status': 'open'},
+                               'H2': {'rationale': 'Chưa có dữ kiện', 'evidence_ids': [], 'status': 'open'}},
+                'new_questions': [], 'decision': 'conclude',
+                'conclusion': {'verdict': 'inconclusive', 'incident_type': 'SSH brute force',
+                               'summary': 'Cần chuyên viên xác minh.', 'recommendations': []}}
+
+    seen = []
+    report, _, _ = run(lab, [plan_reply(), answer_and_ask, close], seen)
+    assert len(seen) == 3
+    # Q1 stays answered from round 1; only Q2 was asked about again.
+    assert report['findings'][0]['statement'] == 'Có 4 lần thất bại từ 198.51.100.8.'
+    packet = json.loads(seen[2]['messages'][1]['content'])
+    assert {q['id']: q['status'] for q in packet['questions']} == {'Q1': 'answered', 'Q2': 'open'}
+
+
+def test_a_verdict_that_contradicts_the_board_is_held_for_review(lab):
+    def benign(schema):
+        reply = conclude(schema)
+        reply['conclusion']['verdict'] = 'benign'  # but H1 (malicious) is supported and H2 open
+        return reply
+
+    seen = []
+    report, _, _ = run(lab, [plan_reply(), benign], seen)
+    assert report['model_verdict'] == 'benign' and report['verdict'] == 'inconclusive'
+    assert any('no supported benign hypothesis' in r for r in report['policy_adjustments'])
+    assert report['needs_analyst'] is True
+
+
+def test_verdict_conflict_rules():
+    from agents.investigation_workflow_v3 import verdict_conflict
+    board = [{'id': 'H1', 'kind': 'malicious'}, {'id': 'H2', 'kind': 'benign'}]
+
+    def status(**values):
+        return {k: {'status': v} for k, v in values.items()}
+    assert verdict_conflict('malicious', board, status(H1='supported', H2='refuted')) is None
+    assert verdict_conflict('benign', board, status(H1='refuted', H2='supported')) is None
+    assert verdict_conflict('inconclusive', board, {}) is None
+    assert 'both marked supported' in verdict_conflict('malicious', board, status(H1='supported', H2='supported'))
+    assert verdict_conflict('malicious', board, status(H1='open', H2='open'))
+    assert 'unrefuted' in verdict_conflict('benign', board, status(H1='open', H2='supported'))
+
+
+def test_counted_summaries_corroborate_but_empty_ones_do_not():
+    from agents.investigation_policy import corroborating_ids
+    counted = {'evidence_id': 'EV-A', 'evidence_type': 'aggregate',
+               'data': {'authentication_summary': {'scope': {'agent_id': '001'},
+                                                   'groups': [{'failure_count': 8, 'success_count': 0}]}}}
+    empty = {'evidence_id': 'EV-B', 'evidence_type': 'aggregate',
+             'data': {'authentication_summary': {'scope': {'agent_id': '001'}, 'groups': []}}}
+    observed = {'evidence_id': 'EV-C', 'evidence_type': 'observed', 'data': {}}
+    trigger = {'evidence_id': 'EV-T', 'evidence_type': 'trigger', 'data': {}}
+    assert corroborating_ids([counted, empty, observed, trigger]) == {'EV-A', 'EV-C'}
 
 
 def test_citations_outside_the_shown_evidence_are_not_accepted(lab):

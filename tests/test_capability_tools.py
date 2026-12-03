@@ -14,8 +14,7 @@ from unittest.mock import Mock, patch
 from agents.investigation_tools import CAPABILITIES, DESCRIPTIONS, MODELS, LocalTools, definitions
 from agents.investigation_catalog import tool_registry
 from agents.investigation_inputs import KnowledgeQuestion
-from agents.investigation_investigator import (AdaptiveInvestigator, offered_registry, initial_read_tools,
-    _format, size, ASSESS_SYSTEM, ACQUIRE_SYSTEM)
+from agents.investigation_workflow_v3 import assessment_grammar, offered_registry, plan_grammar
 from agents.investigation_query_memory import effective_arguments
 from agents.investigation_executor import TaskAction, TaskToolExecutor
 from agents.investigation_profiles import tools_for, baseline_calls, context_hint
@@ -41,13 +40,12 @@ class MenuTests(unittest.TestCase):
             self.assertEqual(REGISTRY[name]['limits'],limits)
             self.assertNotRegex(DESCRIPTIONS[name],r'(?i)rule\s*\d')
 
-    def test_full_schema_and_legacy_menu(self):
-        task={'id':'T1','hypotheses':['H1']}
+    def test_every_tool_is_offered_in_plan_and_assessment_grammar(self):
         offered=offered_registry(REGISTRY)
-        for assess in (False,True):
-            schema=_format(task,offered,assess=assess,visible_refs=['EV-'+'0'*24])
-            root=schema['anyOf'][0] if assess else schema
-            variants=root['properties']['actions']['items']['anyOf']
+        plan=plan_grammar(offered)['properties']['actions']['items']['anyOf']
+        assess=assessment_grammar(offered,['Q1'],['H1'],['EV-'+'0'*24],['Q2'],final=False)
+        branch=assess['anyOf'][0]['properties']['actions']['items']['anyOf']
+        for variants in (plan,branch):
             self.assertEqual({v['properties']['tool']['const'] for v in variants},MENU)
             for v in variants:
                 self.assertIn('properties',v['properties']['arguments'])
@@ -57,60 +55,6 @@ class MenuTests(unittest.TestCase):
             self.assertEqual(baseline_calls(alert,START,END),[])
             self.assertIsNone(context_hint(alert))
 
-    def context(self, rule, candidate, observed=False, source_status='observed'):
-        trigger=ev(1,'trigger',{'rule':{'id':rule,'description':'Possible hidden process or authentication anomaly'},
-            'full_log':'Detector observation: PID 6778 could not be enumerated.'})
-        evidence=[trigger]
-        if observed:
-            evidence.append(ev(2,'observed',{'kernel_module_activity':{'module_name':'diamorphine','success':True,'command':'insmod diamorphine.ko'},'rule':{'id':'100200'}}))
-        task={'id':'T1','objective':'Xác minh quan sát của cảnh báo','question':'Tiến trình 6778 có thực sự bị che giấu không?',
-              'candidate_sources':[candidate],'required_evidence':['Quan sát tiến trình và hoạt động liên quan'],
-              'completion_criteria':'Có quan sát trực tiếp để hỗ trợ hoặc bác bỏ giả thuyết.','hypotheses':['H1','H2'], 'gap':'G1','origins':['alert']}
-        plan={'incident_id':'I1','plan_version':1,'triage':{'hypotheses':[
-            {'id':'H1','kind':'malicious','explanation':'Có hoạt động độc hại.','origins':['alert']},
-            {'id':'H2','kind':'benign','explanation':'Có thể do hoạt động hợp lệ.','origins':['alert']}],
-            'gaps':[{'id':'G1','question':task['question']}]}}
-        audit=Mock();audit.evidence.return_value=evidence
-        from unittest.mock import MagicMock
-        conn=MagicMock();conn.__enter__.return_value.execute.return_value.fetchone.return_value=None
-        audit.connect.return_value=conn
-        inputs=NS(task_tools=lambda:NS(audit=audit),task_queue=lambda:None,registry=lambda:REGISTRY,
-                  planning_sources=lambda:{entry['source']:source_status for entry in REGISTRY.values()},
-                  incident_context=lambda:{'scope':SCOPE,'remaining_calls':{'tool':12}},
-                  context_bytes_per_token=1.5,limits=NS(context_chars=10000))
-        inv=AdaptiveInvestigator(inputs,client=Mock())
-        history=[{'tool':'search_privilege_events','args':{'limit':20},'status':'truncated','count':20,'task':'T1','partial':True}] if observed else []
-        with patch.dict(os.environ,{'OLLAMA_NUM_CTX':'4096','OLLAMA_NUM_PREDICT':'1536'}), \
-             patch('agents.investigation_investigator.recent_queries',return_value=history), \
-             patch('agents.investigation_investigator.incident_batches',return_value=[]):
-            packet,tools=inv._context(task,plan,[],assess=True)
-        return packet,tools
-
-    def test_actual_context_does_not_route_by_rule_or_candidate(self):
-        for rid,candidate,status in [('521','rootcheck','observed'),('2502','auth','observed'),('99999','zeek.dns','unknown')]:
-            packet,tools=self.context(rid,candidate,source_status=status)
-            self.assertEqual(set(tools),MENU)
-            self.assertEqual(set(packet['tools']),MENU)
-            self.assertNotIn('candidate_sources',packet['task'])
-            self.assertTrue(packet['evidence'])
-            prompt=ACQUIRE_SYSTEM if packet['task'].get('acquisition_required') else ASSESS_SYSTEM
-            self.assertLessEqual(size(packet)+len(prompt.encode())+160,3456)
-        self.assertTrue(self.context('521','rootcheck')[0]['task']['acquisition_required'])
-
-    def test_observation_and_query_memory_fit_with_full_menu(self):
-        packet,tools=self.context('521','rootcheck',observed=True)
-        self.assertEqual(set(tools),MENU)
-        self.assertFalse(packet['task'].get('acquisition_required'))
-        self.assertTrue(any(e['kind']=='observed' for e in packet['evidence']))
-        self.assertEqual(packet['task']['prior_queries'][0]['tool'],'search_privilege_events')
-
-    def test_initial_gate_is_not_a_source_router(self):
-        offered=offered_registry(REGISTRY);sources={'rootcheck':'observed','auth':'observed'}
-        t={'id':'T1','candidate_sources':['rootcheck']}
-        first=initial_read_tools(t,offered,REGISTRY,sources,[ev(1,'trigger',{})],[],12)
-        self.assertIn('search_auth_events',first);self.assertIn('search_rootkit_evidence',first)
-        self.assertEqual(initial_read_tools(t,offered,REGISTRY,sources,[ev(1,'trigger',{})],
-                         [{'actions':[{'tool':'search_auth_events','status':'empty'}]}],12),{})
 
 class ScopedToolTests(unittest.TestCase):
     def setUp(self):

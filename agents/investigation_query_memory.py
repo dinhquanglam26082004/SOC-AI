@@ -1,4 +1,4 @@
-"""Incident-scoped query reuse. No LLM, no raw payload in the prompt."""
+"""Incident-scoped query reuse for the tool executor. No LLM, no raw payload in the prompt."""
 import hashlib
 import json
 import sqlite3
@@ -6,7 +6,6 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-READ_OK = {'ok', 'empty', 'truncated'}
 # Exactly the top-level operational fields written by EventStore/API. Never
 # remove nested fields from raw_event: they are source telemetry.
 OPERATIONAL_FIELDS = frozenset({
@@ -113,117 +112,6 @@ def knowledge_revision(path, collection, embedding, max_files=256):
         return ['knowledge-v1', str(root), collection, embedding, sorted(stamps)]
     except OSError:
         return None
-
-
-def query_identity(action):
-    return encoded([action.get('tool'), action.get('arguments')])
-
-
-def recent_queries(audit, incident_id, task, scope, max_bytes=530):
-    """Bounded incident-wide history, across tasks and plan versions."""
-    with audit.connect() as db:
-        rows = db.execute("""SELECT result FROM calls WHERE incident_id=?
-            AND kind='task_batch' AND state='completed'
-            ORDER BY started DESC,id DESC LIMIT 40""", (incident_id,)).fetchall()
-    candidates, seen = [], set()
-    for row in rows:
-        batch = json.loads(row[0])
-        for action in batch.get('actions', []):
-            if action.get('arguments') is None:
-                continue
-            key = query_identity(action)
-            if key in seen:
-                continue
-            seen.add(key)
-            args = {k:v for k,v in action['arguments'].items() if v is not None and
-                    not (k in ('agent_id','since','until') and v == scope.get(k))}
-            item = {'tool': action['tool'], 'args': args, 'status': action['status'],
-                    'count': action.get('returned_count', 0), 'task': batch.get('task_id')}
-            if action.get('status') in READ_OK:
-                item['checked'] = True
-                actual = action['arguments']
-                if all(actual.get(k) == scope.get(k) for k in ('agent_id','since','until')):
-                    item['full_scope'] = True
-                if action.get('status') == 'truncated' or action.get('observations', {}).get('truncated'):
-                    item['partial'] = True
-            result_id = (action.get('observations') or {}).get('aggregate_evidence_id')
-            if result_id:
-                item['result_id'] = result_id  # where this query's summarized result is
-            if action.get('cache_hit'):
-                item['reused'] = True
-            if action.get('error'):
-                item['error'] = str(action['error'])[:80]
-            candidates.append(item)
-    # Reserve representation for prior tasks without hiding the active task history.
-    current = [a for a in candidates if a['task'] == task['id']]
-    other = [a for a in candidates if a['task'] != task['id']]
-    ordered = (current[:1] + other[:1] + current[1:] + other[1:])
-    result = []
-    for item in ordered:
-        if len(encoded(result + [item]).encode('utf-8')) <= max_bytes:
-            result.append(item)
-    return result
-
-
-def batch_has_gain(batch, earlier):
-    """Do not equate a different argument string with information gain.
-
-    New factual/guidance references or a first observed empty coverage query
-    may be valuable. A changed aggregate/coverage observation is also useful.
-    Reusing prior evidence for a *new task* can warrant one assessment round.
-    This function is task-relative: cross-task reuse remains available.
-    """
-    previous = [a for b in earlier for a in b.get('actions', []) if a.get('status') in READ_OK]
-    current = [a for a in batch.get('actions', []) if a.get('status') in READ_OK]
-    prior_refs = {r for a in previous for k in ('evidence_ids','guidance_ids') for r in a.get(k, [])}
-    prior_keys = {query_identity(a) for a in previous}
-    prior_results = {encoded([a.get('tool'), a.get('status'), sorted(a.get('evidence_ids', [])),
-                              sorted(a.get('guidance_ids', [])), a.get('observations', {})]) for a in previous}
-    for a in current:
-        refs = set(a.get('evidence_ids', [])) | set(a.get('guidance_ids', []))
-        if refs - prior_refs:
-            return True
-        signature = encoded([a.get('tool'), a.get('status'), sorted(a.get('evidence_ids', [])),
-                             sorted(a.get('guidance_ids', [])), a.get('observations', {})])
-        # A cache hit replays a stored result; its observations can be shaped
-        # differently from the executed copy without carrying new information.
-        if signature not in prior_results and a.get('observations') and not a.get('cache_hit'):
-            return True
-        if a.get('status') == 'empty' and query_identity(a) not in prior_keys:
-            return True
-    return not earlier and bool(current)
-
-
-def incident_batches(audit, incident_id):
-    """All durable batches in this incident; no data from other incidents."""
-    with audit.connect() as db:
-        rows = db.execute("""SELECT result FROM calls WHERE incident_id=?
-            AND kind='task_batch' AND state='completed'
-            ORDER BY started,id""", (incident_id,)).fetchall()
-    return [json.loads(row[0]) for row in rows]
-
-
-def review_gain(batch, earlier, visible_refs=()):
-    """Global gain + one chance to inspect previously unseen factual evidence.
-
-    Cache hits are usable, but do not independently corroborate an incident.
-    Guidance is not a fact. An unseen fact can justify the next assessment, even
-    if another task collected it earlier. The caller limits task-relative retries.
-    """
-    if batch_has_gain(batch, earlier):
-        return True
-    visible = set(visible_refs)
-    # When a replayed query's summary was already shown, its remaining raw lines
-    # add nothing the assessment has not seen in summarized form; another round
-    # would pack the same items again.
-    refs = {r for a in batch.get('actions', []) if a.get('status') in READ_OK
-            and not (a.get('cache_hit') and (a.get('observations') or {}).get('aggregate_evidence_id') in visible)
-            for r in a.get('evidence_ids', [])}
-    return bool(refs - visible)
-
-
-def checked_tools(memory):
-    return {item['tool'] for item in memory if item.get('checked') and item.get('full_scope') and not item.get('partial')}
 
 
 def validate_temporal_arguments(tool, args, since, until):

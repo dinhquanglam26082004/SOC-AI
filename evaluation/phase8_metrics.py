@@ -32,15 +32,17 @@ def audit_metrics(audit, incident_id):
             stage_totals[row['node']] += max(0, row['finished']-row['started'])
     model_seconds, model_timed = duration(model)
     tool_seconds, tool_timed = duration(tools)
-    batches = [data(r) for r in calls if r['kind']=='task_batch' and r['state']=='completed']
+    # V3 journals each loop round with the actions it ran; older dossiers used task batches.
+    batches = [data(r) for r in calls if r['kind'] in ('task_batch','v3_round') and r['state']=='completed']
     action_errors = Counter(a.get('error') for b in batches for a in b.get('actions',[]) if a.get('error'))
     tool_errors = Counter(data(r).get('error') for r in tools if data(r).get('error'))
-    # V2 pre-dispatch denials are present in batches, not necessarily in tool audit rows.
+    # Pre-dispatch denials are present in round records, not necessarily in tool audit rows.
     denials = {'tool_not_allowed','invalid_scope_or_arguments','invalid_task_decision'}
     batch_denials = sum(n for k,n in action_errors.items() if k in denials)
     tool_denials = sum(n for k,n in tool_errors.items() if k in denials)
     # Some denials can appear in both layers; keep counts separate.
-    cache_hits = sum(b.get('metrics',{}).get('cache_hits',0) for b in batches)
+    cache_hits = sum(b.get('metrics',{}).get('cache_hits',sum(1 for a in b.get('actions',[]) if a.get('cache_hit')))
+                     for b in batches)
     latest_version = plans[-1]['version'] if plans else None
     latest = [r for r in tasks if r['plan_version']==latest_version]
     metrics = {'model_calls':counts['model'],'tool_calls':counts['tool'],
@@ -154,14 +156,14 @@ def summarize(rows):
         pairs[(row['case'],row['repeat'])][row['engine']]=row
     eligible=[]
     for pair in pairs.values():
-        if {'legacy','adaptive_v2'} <= pair.keys():
-            a,b=pair['legacy'],pair['adaptive_v2']
+        if {'legacy','adaptive_v3'} <= pair.keys():
+            a,b=pair['legacy'],pair['adaptive_v3']
             if a['workflow_completed'] and b['workflow_completed']:
-                eligible.append({'case':a['case'],'repeat':a['repeat'],'delta_seconds_v2_minus_v1':round(b['seconds']-a['seconds'],3),
+                eligible.append({'case':a['case'],'repeat':a['repeat'],'delta_seconds_v3_minus_v1':round(b['seconds']-a['seconds'],3),
                     'same_verdict':a['quality']['verdict']==b['quality']['verdict'],
                     'both_nonfallback':not (a['quality']['fallback'] or b['quality']['fallback']),
                     'same_residency':a['residency_before']==b['residency_before']!='unknown'})
     return {'groups':[{'group':list(key),**summarize_group(value)} for key,value in sorted(groups.items())],
-            'paired_completed':eligible,'paired_delta_seconds':distribution(x['delta_seconds_v2_minus_v1'] for x in eligible),
-            'paired_nonfallback_delta_seconds':distribution(x['delta_seconds_v2_minus_v1'] for x in eligible if x['both_nonfallback']),
-            'paired_same_residency_delta_seconds':distribution(x['delta_seconds_v2_minus_v1'] for x in eligible if x['same_residency'])}
+            'paired_completed':eligible,'paired_delta_seconds':distribution(x['delta_seconds_v3_minus_v1'] for x in eligible),
+            'paired_nonfallback_delta_seconds':distribution(x['delta_seconds_v3_minus_v1'] for x in eligible if x['both_nonfallback']),
+            'paired_same_residency_delta_seconds':distribution(x['delta_seconds_v3_minus_v1'] for x in eligible if x['same_residency'])}

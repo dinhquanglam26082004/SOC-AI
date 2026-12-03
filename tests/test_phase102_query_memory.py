@@ -7,8 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from agents.investigation_query_memory import (effective_arguments, scoped_revision,
-    knowledge_revision, recent_queries, batch_has_gain)
+from agents.investigation_query_memory import (effective_arguments, scoped_revision, knowledge_revision)
 
 START = '2026-11-27T06:05:35.467000Z'
 END = '2026-11-27T06:35:35.467000Z'
@@ -96,35 +95,6 @@ class QueryMemoryTests(unittest.TestCase):
         self.assertIsNotNone(before)
         db.write_bytes(b'new content')
         self.assertNotEqual(before,knowledge_revision(root,'soc','embedding'))
-
-    def test_repeat_is_not_gain_and_new_task_can_assess(self):
-        first={'actions':[action()]}
-        self.assertTrue(batch_has_gain(first,[]))
-        self.assertFalse(batch_has_gain(first,[first]))
-        changed={'actions':[action(args={'pid':6778,'limit':100})]}
-        self.assertFalse(batch_has_gain(changed,[first]))
-        self.assertTrue(batch_has_gain({'actions':[action(refs=('E1','E2'))]},[first]))
-
-    def test_empty_new_coverage_and_changed_aggregate(self):
-        empty={'actions':[action(refs=(),status='empty')]}
-        self.assertTrue(batch_has_gain(empty,[]))
-        self.assertFalse(batch_has_gain(empty,[empty]))
-        old={'actions':[action(observations={'total_matched':3})]}
-        new={'actions':[action(observations={'total_matched':4})]}
-        self.assertTrue(batch_has_gain(new,[old]))
-
-    def test_cross_task_memory_and_no_cross_incident_leak(self):
-        class Audit:
-            def connect(inner): return closing(sqlite3.connect(self.path))
-        with closing(sqlite3.connect(self.path)) as db, db:
-            for i,incident,task,pid in [(1,'I1','T1',6778),(2,'I1','T2',6778),(3,'I2','T3',9999)]:
-                a=action(args={'pid':pid,'agent_id':'002','since':START,'until':END})
-                if task=='T2': a['tool']='search_process_events'
-                db.execute('INSERT INTO calls VALUES(?,?,?,?,?,?)',(str(i),incident,'task_batch','completed',i,json.dumps({'task_id':task,'actions':[a]})))
-        result = recent_queries(Audit(),'I1',{'id':'T2'},{'agent_id':'002','since':START,'until':END})
-        self.assertEqual({a['task'] for a in result},{'T1','T2'})
-        self.assertNotIn('9999',json.dumps(result))
-        self.assertTrue(all('since' not in a['args'] for a in result))
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Phase 8: paired legacy/adaptive V2 benchmark over isolated retained telemetry."""
+"""Phase 8: paired legacy/adaptive V3 benchmark over isolated retained telemetry."""
 import argparse
 import csv
 from copy import deepcopy
@@ -148,9 +148,9 @@ def save_outputs(output, rows):
         if g['group'][0]!='engine': continue
         d=g['elapsed_all']
         lines.append(f"| {g['group'][1]} | {g['runs']} | {g['workflow_completed']} | {g['nonfallback_reports']} | {show(d['mean'])} | {show(d['median'])} | {show(d['p95'])} | {g['correct']} / {g['labeled_completed']} | {g['false_benign']} |")
-    lines+=['','Paired V2−V1 mean elapsed delta (completed pairs): '+show(summary['paired_delta_seconds']['mean'])+' s.',
-            'Paired V2−V1 mean (both nonfallback): '+show(summary['paired_nonfallback_delta_seconds']['mean'])+' s.',
-            'Negative delta means V2 faster. Inspect case-level and residency-level results in summary.json.',
+    lines+=['','Paired V3−V1 mean elapsed delta (completed pairs): '+show(summary['paired_delta_seconds']['mean'])+' s.',
+            'Paired V3−V1 mean (both nonfallback): '+show(summary['paired_nonfallback_delta_seconds']['mean'])+' s.',
+            'Negative delta means V3 faster. Inspect case-level and residency-level results in summary.json.',
             '', 'Timing excludes fixture ingestion, queue wait, status probes and subsequent response/playbook generation.',
             'Model residency is observed via /api/ps, not a guaranteed controlled cold/warm condition.',
             'P95 is withheld for fewer than 20 samples. Reference validity is not semantic correctness.',
@@ -163,13 +163,13 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--manifest',type=Path,help='Use only user-supplied cases from a JSON manifest')
     p.add_argument('--case',action='append',help='Case ID; repeat to select more than one')
-    p.add_argument('--engine',choices=['both','legacy','adaptive_v2'],default='both')
+    p.add_argument('--engine',choices=['both','legacy','adaptive_v3'],default='both')
     p.add_argument('--repeats',type=int,default=3)
     p.add_argument('--seconds',type=float,default=300)
     p.add_argument('--model-calls',type=int,default=10)
     p.add_argument('--tool-calls',type=int,default=12)
     p.add_argument('--tool-seconds',type=float,default=15)
-    p.add_argument('--rounds',type=int,default=3,help='Legacy round bound; V2 uses its own batch limit')
+    p.add_argument('--rounds',type=int,default=3,help='Legacy round bound; V3 uses SOC_AI_V3_ROUNDS')
     p.add_argument('--context-chars',type=int,default=9000)
     p.add_argument('--model',help='Override model for both engines')
     p.add_argument('--output',type=Path,required=True,help='New directory; never overwrite prior measurements')
@@ -192,13 +192,13 @@ def main(argv=None):
     except (ValueError,OSError,ImportError) as exc:
         p.error(str(exc))
     model=resolve_model(args.model) if args.model else OLLAMA_MODEL
-    engines=['legacy','adaptive_v2'] if args.engine=='both' else [args.engine]
+    engines=['legacy','adaptive_v3'] if args.engine=='both' else [args.engine]
     metadata={'phase':8,'mode':'live' if args.live else 'validate_only','created_at':datetime.now(timezone.utc).isoformat(),
               'git_commit':git_revision(),'python':sys.version.split()[0],'platform':platform.platform(),
               'processor':platform.processor(),'logical_cpus':os.cpu_count(),'model':model,'engines':engines,
               'limits':limits.model_dump(),'repeats':args.repeats,'include_report':args.include_report,
               'ollama_settings':{k:os.getenv(k,default) for k,default in [('OLLAMA_NUM_CTX','4096'),('OLLAMA_NUM_PREDICT','1024'),
-                   ('OLLAMA_KEEP_ALIVE','server_default'),('SOC_AI_V2_FINAL_RESERVE_SECONDS','45'),('SOC_AI_V2_BATCHES_PER_TASK','3'),('SOC_AI_V2_MAX_REPLANS','2')]},
+                   ('OLLAMA_KEEP_ALIVE','server_default'),('SOC_AI_V3_ROUNDS','3')]},
               'cases':[{'id':c['id'],'scenario':c['scenario'],'dataset':c['dataset'],'sha256':fingerprint(c),
                          'event_count':len(records),'expected_verdict':c['expected_verdict'],'ground_truth_basis':c['ground_truth_basis']} for c,records in prepared],
               'planned_runs':len(cases)*len(engines)*args.repeats}
