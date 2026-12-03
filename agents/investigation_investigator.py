@@ -7,9 +7,9 @@ import time
 from pydantic import ValidationError
 
 from agents.investigation_evidence_rank import pack_ranked, compact_fact, size, words, AVAILABLE
-from agents.investigation_executor import READ_OK, TaskDecision, TaskToolExecutor, digest, event_revision
+from agents.investigation_executor import READ_OK, TaskDecision, TaskToolExecutor, digest, query_fingerprint
 from agents.investigation_plan_schema import schema_issues, transport_schema
-from agents.investigation_findings import FACT_KINDS, FindingsBoard, TaskAssessment, InvestigationDecision, result_page_id
+from agents.investigation_findings import FACT_KINDS, FindingsBoard, TaskAssessment, InvestigationDecision, result_page_id, decode_task_assessment
 from agents.investigation_schema import WorkflowError
 from common.ollama_client import chat_messages
 
@@ -21,7 +21,7 @@ EVIDENCE_SYSTEM = (
     'Đọc trường chuẩn hóa và raw log; nêu artifact cụ thể, không bỏ qua bản ghi trái với nhận định trước. '
     'Dùng Detection Analytic để đối chiếu dấu hiệu đã có/còn thiếu; MITRE là tri thức, không phải bằng chứng. '
     'Chỉ cập nhật findings, giả thuyết hoặc MITRE khi có thay đổi; các danh sách cập nhật có thể rỗng. '
-    'Mỗi pending page cần result_analysis đúng page_id, batch_id, action_id và các ID được cung cấp. '
+    'Phân tích toàn bộ pending page trong result_analysis, nêu diễn giải và giới hạn; backend gắn metadata trang. '
     'Empty/error/truncated chỉ phản ánh phạm vi và giới hạn truy vấn, không chứng minh an toàn. '
     'Findings thực tế phải có factual Evidence ID; guidance chỉ là tham khảo. '
     'Nêu câu hỏi đã giải quyết/còn mở và giới hạn. Viết ngắn bằng tiếng Việt, giữ ID/enum. JSON theo schema.'
@@ -139,7 +139,7 @@ class AdaptiveInvestigator:
                 knowledge[key].pop()
                 packet['history_items_omitted'] = packet.get('history_items_omitted', 0) + 1
 
-    def _assessment_context(self, task, plan, projection, *, page_limit=2):
+    def _assessment_context(self, task, plan, projection, *, page_limit=4):
         packet, hypotheses = self._stage_base(task, plan, projection)
         budget = self._stage_budget(EVIDENCE_SYSTEM)
         self._trim_history(packet, budget//3)
@@ -151,18 +151,20 @@ class AdaptiveInvestigator:
         result = pending[0]
         for count in range(min(page_limit, len(result['result_units'])), 0, -1):
             units = result['result_units'][:count]
+            if sum('guidance' in u for u in units) > 3:
+                continue
             page = {k: result.get(k) for k in
                     ('batch_id', 'action_id', 'tool', 'arguments', 'status', 'error', 'returned_count', 'observations')}
             page.update(unit_ids=[u['unit_id'] for u in units], page_id=result_page_id(result, units),
                         evidence_ids=[u['evidence']['evidence_id'] for u in units if 'evidence' in u],
                         guidance_ids=[u['guidance']['guidance_id'] for u in units if 'guidance' in u])
-            view = {**deepcopy(packet), 'pending_results': [page],
+            view = {**deepcopy(packet), 'assessment_format': 'compact', 'pending_results': [page],
                     'evidence': [u['evidence'] for u in units if 'evidence' in u],
                     'guidance': [u['guidance'] for u in units if 'guidance' in u],
                     'analysis_has_more': len(pending)>1 or count<len(result['result_units'])}
             view['allowed_factual_evidence_ids'] = page['evidence_ids'][:]
             self._trim_history(view, budget-900)
-            if size(view)>budget:
+            if size(view)>budget or (count > 2 and budget-size(view) < 1132):
                 continue
             # Facts first; related task Analytics receive only the remaining room.
             mitre = self.inputs.mitre_context(min(1100, max(0, budget-size(view)-32)),
@@ -247,16 +249,21 @@ class AdaptiveInvestigator:
                 field['maxItems'] = 0
         else:
             schema['properties']['mitre_assessments']['maxItems'] = 0
-        page = view['pending_results'][0]
-        result = defs['ResultAnalysis']
-        for k in ('batch_id', 'action_id', 'page_id'):
-            result['properties'][k] = {'type': 'string', 'const': page[k]}
-        result.setdefault('required', []).append('page_id')
-        for k in ('evidence_ids', 'guidance_ids'):
-            spec = result['properties'][k]
-            spec.update(minItems=len(page[k]), maxItems=len(page[k]))
-            if page[k]:
-                spec['items']['enum'] = page[k]
+        if view.get('assessment_format') == 'compact':
+            result = defs['ResultAnalysis']
+            result['properties'] = {k: result['properties'][k] for k in ('interpretation', 'limitations')}
+            result['required'] = ['interpretation']
+        else:
+            page = view['pending_results'][0]
+            result = defs['ResultAnalysis']
+            for k in ('batch_id', 'action_id', 'page_id'):
+                result['properties'][k] = {'type': 'string', 'const': page[k]}
+            result.setdefault('required', []).append('page_id')
+            for k in ('evidence_ids', 'guidance_ids'):
+                spec = result['properties'][k]
+                spec.update(minItems=len(page[k]), maxItems=len(page[k]))
+                if page[k]:
+                    spec['items']['enum'] = page[k]
         schema['properties']['result_analysis'].update(minItems=1, maxItems=1)
         schema.setdefault('required', []).append('result_analysis')
         for name, statuses in [('HypothesisAssessment',('open','supported','refuted','inconclusive')),
@@ -336,9 +343,8 @@ class AdaptiveInvestigator:
             if prior.get('status') not in {'ok', 'empty'}:
                 return  # an explicitly limited/failed read may need verification
             local = self.inputs.task_tools()
-            revision = event_revision(local.store.path)
-            current = digest([action.tool, canonical, local.agent, local.since, local.until, revision])
-            if prior.get('fingerprint') != current:
+            current = query_fingerprint(local, action.tool, canonical)
+            if current is None or prior.get('fingerprint') != current:
                 return  # data/scope changed; the executor will enforce the grant
             if (normalize(action.question)==normalize(prior.get('question'))
                     or normalize(action.question) in {normalize(q) for q in projection['resolved_questions']}
@@ -414,7 +420,7 @@ class AdaptiveInvestigator:
                     result['model_call_id'] = model_id
                 else:
                     if stage=='assessment':
-                        view, tools = self._assessment_context(task, plan, projection, page_limit=1 if attempt else 2)
+                        view, tools = self._assessment_context(task, plan, projection, page_limit=1 if attempt else 4)
                     else:
                         view, tools = self._decision_context(task, plan, projection, evidence_ids, allow_actions)
                     if last:
@@ -445,7 +451,7 @@ class AdaptiveInvestigator:
                     raise WorkflowError(stage+'_truncated', 'Output limit reached; reduce assessment page')
                 self.queue.resume(checkpoint)
                 if stage=='assessment':
-                    value = TaskAssessment.model_validate_json(reply['message']['content'])
+                    value = decode_task_assessment(reply['message']['content'], view)
                     result['assessment'] = board.record_assessment(version, value, model_call_id=model_id,
                         visible_evidence_ids=view['allowed_factual_evidence_ids'])
                 else:

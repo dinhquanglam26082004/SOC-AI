@@ -64,6 +64,27 @@ class TaskAssessment(StructuredOutput):
     resolved_questions: list[AnalysisText] = Field(default_factory=list, max_length=3)
 
 
+def decode_task_assessment(content, packet):
+    """Restore transport metadata from the audited input, never model findings."""
+    raw = json.loads(content)
+    raw = raw.get('assessment', raw) if isinstance(raw, dict) else raw
+    if packet.get('assessment_format') == 'compact':
+        if not isinstance(raw, dict):
+            raise ValueError('Expected an assessment object')
+        pages = packet['pending_results']
+        results = raw.get('result_analysis')
+        if len(pages) != 1 or not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict):
+            raise ValueError('Analyze the supplied result page')
+        result = dict(results[0])
+        page = pages[0]
+        for key in ('batch_id', 'action_id', 'page_id', 'evidence_ids', 'guidance_ids'):
+            if key in result and result[key] != page[key]:
+                raise ValueError('Result metadata differs from the supplied page')
+            result[key] = page[key]
+        raw = {**raw, 'result_analysis': [result]}
+    return TaskAssessment.model_validate(raw)
+
+
 class InvestigationDecision(TaskDecision):
     task_id: Label
     proposed_outcome: Literal["continue", "completed", "inconclusive"] = "continue"
@@ -299,8 +320,7 @@ class FindingsBoard:
             raise ValueError("Audited context belongs to a different task")
         content = (model.get("message") or {}).get("content", "")
         try:
-            raw = json.loads(content)
-            audited = TaskAssessment.model_validate(raw.get("assessment", raw))
+            audited = decode_task_assessment(content, packet)
         except (ValueError, AttributeError, TypeError) as exc:
             raise ValueError("Model audit does not contain a structured task assessment") from exc
         if audited != value:
