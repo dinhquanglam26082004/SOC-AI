@@ -11,6 +11,7 @@ from pydantic import Field
 
 from agents.investigation_context import compact_auth_summary, compact_dns_summary, compact_flow_summary
 from agents.investigation_inputs import KnowledgeQuestion, PRELIMINARY_READS
+from agents.investigation_query_memory import effective_arguments, scoped_revision
 from agents.investigation_plan_schema import HypothesisRefs, Label, Reference, StructuredOutput
 from agents.investigation_schema import WorkflowError
 from agents.investigation_store import encode
@@ -86,6 +87,24 @@ def event_revision(path):
     return [str(database), stamps]
 
 
+def query_fingerprint(tools, tool, args, *, batch_id=None, revisions=None):
+    """Share exactly one cache identity between validation and execution."""
+    revisions = {} if revisions is None else revisions
+    if tool in REFERENCE_TOOLS:
+        version = batch_id
+    else:
+        # Details and alert reads can depend on retained records outside the index.
+        key = 'global' if tool in {'get_alert', 'get_event_details'} else tool == 'search_rootkit_evidence'
+        if key not in revisions:
+            revisions[key] = (event_revision(tools.store.path) if key == 'global' else
+                              scoped_revision(tools.store.path, tools.agent, tools.since,
+                                              tools.until, rootkit=key) or event_revision(tools.store.path))
+        version = revisions[key] or batch_id
+    if version is None:
+        return None
+    return digest([tool, args, tools.agent, tools.since, tools.until, version])
+
+
 class TaskToolExecutor:
     def __init__(self, inputs, checkpoint, task, allowed_tools):
         self.inputs = inputs
@@ -128,7 +147,7 @@ class TaskToolExecutor:
                     or str((item["data"].get("agent") or {}).get("id") or "") != self.tools.agent
                     or not self.tools.since <= (item.get("event_time") or "") <= self.tools.until):
                 raise ValueError("Expected a collected event within the active incident scope")
-        return canonical
+        return effective_arguments(action.tool, canonical, self.tools.alert)
 
     def _outcome(self, action, result, *, arguments=None, call_id=None, fingerprint=None,
                  seconds=0, cached=False, executed=False):
@@ -202,7 +221,7 @@ class TaskToolExecutor:
     def execute(self, decision):
         outcomes = {}
         for wave in decision.waves(self.task):
-            revision = event_revision(self.tools.store.path)
+            revisions = {}
             groups = {}
             for action in wave:
                 try:
@@ -215,8 +234,8 @@ class TaskToolExecutor:
                 except WorkflowError as exc:
                     outcomes[action.id] = self._outcome(action, {"status": "blocked", "error": exc.code})
                     continue
-                version = revision if revision is not None and action.tool not in REFERENCE_TOOLS else self.batch_id
-                fingerprint = digest([action.tool, args, self.tools.agent, self.tools.since, self.tools.until, version])
+                fingerprint = query_fingerprint(self.tools, action.tool, args,
+                                                batch_id=self.batch_id, revisions=revisions)
                 groups.setdefault(fingerprint, (args, []))[1].append(action)
 
             scheduled = [(key, args, actions) for key, (args, actions) in groups.items()]
