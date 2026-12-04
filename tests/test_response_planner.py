@@ -575,6 +575,7 @@ def test_automatic_d3fend_response_skips_playbook_lookup(monkeypatch):
     import sys
     from types import ModuleType
     from api.app import analyze
+    monkeypatch.setenv("SOC_AI_AUTO_RESPONSE_PLAN", "true")
     monkeypatch.setenv('AI_WORKFLOW', 'langgraph')
     monkeypatch.setenv('RESPONSE_GUIDANCE_MODE', 'd3fend')
     monkeypatch.setattr(response_planner, 'retrieve_d3fend_references', lambda *_: [d3_reference()])

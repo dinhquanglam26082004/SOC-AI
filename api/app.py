@@ -80,6 +80,10 @@ def analyze(record, on_progress=None, store=None, audit=None):
               and os.getenv('SOC_AI_V3_AUTO_RESPONSE_ON_INCONCLUSIVE', 'false').lower() != 'true'):
             # Playbook lookup is retained; defer extra response-model calls to analyst request.
             grounded['status']='investigation_incomplete'
+        elif ((guidance_mode == 'd3fend' or proposal.get('status')=='matched')
+              and os.getenv('SOC_AI_AUTO_RESPONSE_PLAN', 'false').lower() != 'true'):
+            # The playbook is retrieved above; the response plan is drafted only when the analyst asks for it.
+            grounded['status']='analyst_request'
         elif guidance_mode == 'd3fend' or proposal.get('status')=='matched':
             try:
                 from agents.response_planner import plan_response, recommendation_preview

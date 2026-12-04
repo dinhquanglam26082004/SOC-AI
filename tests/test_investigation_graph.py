@@ -535,6 +535,7 @@ def test_playbook_failure_keeps_completed_investigation(lab,monkeypatch):
 
 def test_analyze_creates_audited_source_backed_response_preview(lab,monkeypatch):
     store,audit,trigger,_=lab
+    monkeypatch.setenv('SOC_AI_AUTO_RESPONSE_PLAN','true')
     monkeypatch.setenv('AI_PLAYBOOK_ENABLED','true')
     original=InvestigationGraph(store,audit,client=client_for(audit,trigger)).run_alert(trigger)
     source={'status':'matched','playbook_id':'PB-SSH','playbook_name':'SSH authentication',
@@ -563,6 +564,7 @@ def test_analyze_creates_audited_source_backed_response_preview(lab,monkeypatch)
 def test_invalid_source_backed_preview_does_not_reuse_unverified_suggestions(lab,monkeypatch):
     store,audit,trigger,_=lab
     monkeypatch.setenv('AI_PLAYBOOK_ENABLED','true')
+    monkeypatch.setenv('SOC_AI_AUTO_RESPONSE_PLAN','true')
     InvestigationGraph(store,audit,client=client_for(audit,trigger)).run_alert(trigger)
     source={'status':'matched','playbook_id':'PB-SSH','playbook_name':'SSH authentication',
         'playbook_source':'ssh.txt','playbook_text':'SSH brute force\nRESPONSE:\n1. Preserve authentication evidence.\n'}
@@ -730,3 +732,18 @@ def test_explicit_legacy_rollback_and_playbook_isolation(lab,monkeypatch):
         saved,proposal=analyze(trigger,store=store,audit=audit)
     assert saved==report and trigger['investigation_report']==report
     assert proposal['status']=='failed' and audit.current(trigger['id']) is None
+
+
+def test_response_plan_waits_for_analyst_by_default(lab,monkeypatch):
+    store,audit,trigger,_=lab
+    monkeypatch.setenv('AI_PLAYBOOK_ENABLED','true')
+    monkeypatch.delenv('SOC_AI_AUTO_RESPONSE_PLAN',raising=False)
+    InvestigationGraph(store,audit,client=client_for(audit,trigger)).run_alert(trigger)
+    source={'status':'matched','playbook_id':'PB-SSH','playbook_name':'SSH authentication',
+        'playbook_source':'ssh.txt','playbook_text':'SSH brute force\nRESPONSE:\n1. Preserve authentication evidence.\n'}
+    with patch('agents.playbook_agent.propose_playbook',return_value=source) as retrieve, \
+         patch('common.ollama_client.chat_messages') as model:
+        _,proposal=analyze(trigger,store=store,audit=audit)
+    assert retrieve.called and proposal['playbook_id']=='PB-SSH'  # The playbook is still retrieved.
+    assert trigger['grounded_response']['status']=='analyst_request'
+    assert '_automatic_response_plan' not in trigger and not model.called
