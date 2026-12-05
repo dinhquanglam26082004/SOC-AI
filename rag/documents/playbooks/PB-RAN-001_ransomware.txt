@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-RAN-001
 NAME:
 Ứng phó sự cố ransomware (Ransomware Incident Response)
 
+TYPE: response
+SCOPE: Dấu hiệu ransomware: tệp bị mã hóa hoặc đổi phần mở rộng hàng loạt, xuất hiện thư đòi tiền chuộc, bản sao bóng bị xóa, hoặc cảnh báo EDR/AV về ransomware.
+NOT FOR: Thay đổi tệp đơn lẻ do FIM ghi nhận mà không có dấu hiệu mã hóa hàng loạt; mã độc chưa thực thi (dùng PB-MAL-001).
+PLATFORM: Windows, Linux
+DATA SOURCES: EDR/AV, giám sát toàn vẹn tệp (Wazuh syscheck), nhật ký chia sẻ mạng và sao lưu
+ATT&CK: T1486, T1490
+
 TRIGGER:
 Cảnh báo EDR/AV chỉ ra hoạt động ransomware, phát hiện mã hóa tệp
 (hàng loạt tệp đổi sang phần mở rộng .encrypted/.locked), hoặc người dùng

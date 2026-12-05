@@ -683,6 +683,18 @@ class EventStore:
             db.execute('UPDATE ai_jobs SET state=?,error=?,updated=? WHERE event_id=?', (record['ai_status'], error, time.time(), record['id']))
         return True
 
+    def set_playbook_proposal(self, event_id, proposal):
+        """Store the AI playbook choice on the alert without touching its AI job state."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT payload FROM events WHERE id=?', (event_id,)).fetchone()
+            if not row:
+                raise KeyError(event_id)
+            record = json.loads(row[0])
+            record['playbook_proposal'] = proposal
+            db.execute('UPDATE events SET payload=? WHERE id=?', (json.dumps(record), event_id))
+        return record
+
     def skip(self, record, reason):
         record.update(ai_status='skipped', ai_allowed=False, ai_skip_reason=reason)
         with self.connect() as db:

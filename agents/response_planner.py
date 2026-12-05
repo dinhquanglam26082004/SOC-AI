@@ -337,7 +337,7 @@ def source_definition_for_planning(passage):
     return match.group(1).strip() if match and match.group(1).strip() else source_definition_for_review(passage)
 
 
-def _partition_model_items(items, make_context, system_prompt, schema, *, split_text=False):
+def _partition_model_items(items, make_context, system_prompt, schema, *, split_text=False, bytes_per_token=1):
     """Fit every item into a model call without a corpus-wide count or text cap.
 
     UTF-8 byte length is used as a conservative token estimate, with room for
@@ -348,12 +348,14 @@ def _partition_model_items(items, make_context, system_prompt, schema, *, split_
     context_size = int(os.getenv('OLLAMA_NUM_CTX', '4096'))
     output_size = int(os.getenv('OLLAMA_NUM_PREDICT', '1024'))
     input_budget = context_size - output_size - 256
-    overhead = len(system_prompt.encode('utf-8')) + len(encode(schema).encode('utf-8'))
+    # bytes_per_token=1 is the conservative default. A caller may pass a measured
+    # ratio for its own prompt shape (Vietnamese text averages about 3.5 bytes per token).
+    overhead = (len(system_prompt.encode('utf-8')) + len(encode(schema).encode('utf-8'))) / bytes_per_token
     if input_budget <= overhead:
         raise ValueError('Cửa sổ ngữ cảnh model không đủ cho việc lập kế hoạch; hãy kiểm tra OLLAMA_NUM_CTX và OLLAMA_NUM_PREDICT.')
 
     def fits(batch):
-        return overhead + len(encode(make_context(batch)).encode('utf-8')) <= input_budget
+        return overhead + len(encode(make_context(batch)).encode('utf-8')) / bytes_per_token <= input_budget
 
     if not items:
         return [[]]
@@ -455,6 +457,8 @@ def plan_response(*, alert, report, verdict, evidence, playbook=None, client=Non
         # Do not send or use them to validate targets in D3FEND-only mode.
         alert = {key: value for key, value in alert.items()
                  if key not in {'playbook_proposal', 'grounded_response', 'investigation_report'}}
+        # The plan is sourced from D3FEND only; an AI-selected playbook is shown to
+        # the analyst separately and is not a source of these actions.
         guidance = prepare_d3fend_guidance(retrieve_d3fend_references(alert, report, None))
     elif mode == 'playbook':
         guidance = prepare_guidance(playbook)

@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-PHI-001
 NAME:
 Ứng phó thư lừa đảo (Phishing Email Response)
 
+TYPE: response
+SCOPE: Thư điện tử lừa đảo do người dùng báo cáo hoặc cổng bảo mật thư đánh dấu: liên kết thu thập thông tin đăng nhập hoặc tệp đính kèm độc hại.
+NOT FOR: Cảnh báo không xuất phát từ thư điện tử; đăng nhập bất thường không có bối cảnh thư lừa đảo.
+PLATFORM: Hệ thống thư điện tử
+DATA SOURCES: Cổng bảo mật thư, nhật ký máy chủ thư, proxy, EDR máy trạm
+ATT&CK: T1566.001, T1566.002
+
 TRIGGER:
 Người dùng báo cáo thư đáng ngờ, hoặc cổng bảo mật thư điện tử đánh dấu
 tin nhắn là thư lừa đảo, tệp đính kèm độc hại hoặc liên kết thu thập thông tin đăng nhập.

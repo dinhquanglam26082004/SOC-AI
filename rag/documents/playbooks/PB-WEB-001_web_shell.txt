@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-WEB-001
 NAME:
 Ứng phó phát hiện Web Shell (Web Shell Detection and Response)
 
+TYPE: response
+SCOPE: Web shell bị tải lên hoặc thực thi trên máy chủ web: tệp .php/.jsp/.aspx lạ trong thư mục web, yêu cầu HTTP có mẫu tiêm lệnh (cmd=, exec=, eval=), hoặc tiến trình máy chủ web (apache2, nginx, w3wp) sinh shell.
+NOT FOR: Quét hoặc thử tấn công web chưa có dấu hiệu thực thi trên máy chủ; dò mật khẩu trang đăng nhập web.
+PLATFORM: Linux, Windows (máy chủ web)
+DATA SOURCES: Nhật ký truy cập web, Zeek http.log, Wazuh syscheck cho thư mục web, cây tiến trình (auditd/EDR)
+ATT&CK: T1505.003, T1190
+
 TRIGGER:
 Cảnh báo EDR/WAF/IDS chỉ ra web shell đã được tải lên hoặc thực thi trên
 máy chủ web, yêu cầu HTTP bất thường có mẫu tiêm lệnh

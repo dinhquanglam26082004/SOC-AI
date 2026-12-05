@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-EXT-DNS-TUNNELING
 NAME:
 DNS tunneling: điều tra và phản ứng
 
+TYPE: response
+SCOPE: Cảnh báo Zeek DNS về loại truy vấn hiếm (NULL/TXT), label dài, NXDOMAIN hàng loạt hoặc chuỗi truy vấn bất thường tới một domain; nghi ngờ C2 hoặc đưa dữ liệu ra ngoài qua DNS.
+NOT FOR: DNS reflection/amplification DoS (dùng PB-DOS-001); lỗi cấu hình resolver đã được xác minh.
+PLATFORM: Mạng, Linux
+DATA SOURCES: Zeek dns.log, conn.log; Wazuh audit và syscheck cho tiến trình, tệp
+ATT&CK: T1071.004, T1572
+
 Provenance: Hướng dẫn điều tra riêng cho SOC-AI, tham khảo MITRE ATT&CK
 T1071.004, T1572, DET0400/AN1122, M1037 và M1031. Tài liệu là hướng dẫn,
 không phải bằng chứng sự cố. Rà soát: 2026-11-25.

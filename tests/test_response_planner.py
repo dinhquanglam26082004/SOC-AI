@@ -234,7 +234,7 @@ def test_plan_response_fails_closed_after_invalid_json_repair():
 
 
 
-def test_d3fend_mode_uses_report_and_d3fend_without_old_playbook(monkeypatch):
+def test_d3fend_mode_uses_report_and_d3fend_without_playbook(monkeypatch):
     monkeypatch.setenv('RESPONSE_GUIDANCE_MODE', 'd3fend')
     seen = []
     def retrieve(alert, report, source):
@@ -249,18 +249,38 @@ def test_d3fend_mode_uses_report_and_d3fend_without_old_playbook(monkeypatch):
               'findings':[{'statement':'Có truy vấn bất thường.', 'evidence_ids':['EV-agg']}],
               'unknowns':['Chưa xác minh mục đích.']}
     plan = plan_response(alert=alert, report=report, verdict='malicious',
-                         evidence=evidence_items(), playbook=playbook(), client=client)
+                         evidence=evidence_items(), playbook=None, client=client)
     context = json.loads(client.calls[0][0][1]['content'])
     assert seen and seen[0][1] is None and 'playbook_proposal' not in seen[0][0]
     assert plan['knowledge_guidance']['kind'] == 'd3fend'
     assert 'playbook_id' not in plan['knowledge_guidance']
-    assert 'PB-TEST' not in json.dumps(context) and 'playbook' not in client.calls[0][0][0]['content'].lower()
+    # A proposal stored on the alert is never used unless it is passed as the selected playbook.
+    assert 'PB-TEST' not in json.dumps(context)
     assert 'evidence' not in context and context['allowed_evidence_ids'] == ['EV-agg']
     assert context['unknowns'] == ['Chưa xác minh mục đích.']
     assert plan['evidence_context']['raw_evidence_sent'] is False
     assert plan['actions'][0]['status'] == 'proposed'
     assert plan['actions'][0]['guidance_ids'] == ['D3-DNSDL']
     assert plan['source_review'] == 'model_reviewed' and len(client.calls) == 2
+
+
+def test_d3fend_mode_plan_uses_d3fend_only_even_with_a_selected_playbook(monkeypatch):
+    monkeypatch.setenv('RESPONSE_GUIDANCE_MODE', 'd3fend')
+    monkeypatch.setattr(response_planner, 'retrieve_d3fend_references', lambda *_: [d3_reference()])
+    payload = json.dumps({'summary':'Kiểm tra DNS.', 'actions':[
+        draft('Lọc domain','tunnel.lab.local',guidance=['D3-DNSDL']),
+        draft('Trích playbook','x',guidance=['G1'])]})
+    client = fake_client(payload, payload)
+    plan = plan_response(alert=dns_alert(), report={'findings':[{'statement':'Tín hiệu DNS','evidence_ids':['EV-agg']}]},
+                         verdict='malicious', evidence=evidence_items(), playbook=playbook(), client=client)
+    kb = plan['knowledge_guidance']
+    assert kb['kind'] == 'd3fend' and 'playbook' not in kb and [p['id'] for p in kb['passages']] == ['D3-DNSDL']
+    # The playbook is shown to the analyst separately; it never reaches the planning model.
+    sent = json.loads(client.calls[0][0][1]['content'])
+    assert 'PB-TEST' not in json.dumps(sent) and 'G1' not in json.dumps(sent['knowledge_guidance'])
+    by_action = {a['action']:a for a in plan['actions']}
+    assert by_action['Lọc domain']['status'] == 'proposed'
+    assert by_action['Trích playbook']['status'] == 'rejected'
 
 
 def test_d3fend_mode_fails_closed_if_no_trusted_reference(monkeypatch):
@@ -571,7 +591,7 @@ def test_telegram_displays_d3fend_source_without_playbook(monkeypatch):
     assert 'PB-TEST' not in message
 
 
-def test_automatic_d3fend_response_skips_playbook_lookup(monkeypatch):
+def test_automatic_d3fend_response_without_playbook_uses_d3fend_only(monkeypatch):
     import sys
     from types import ModuleType
     from api.app import analyze
@@ -599,10 +619,10 @@ def test_automatic_d3fend_response_skips_playbook_lookup(monkeypatch):
     fake_graph = ModuleType('agents.investigation_graph')
     fake_graph.InvestigationGraph = FakeGraph
     monkeypatch.setitem(sys.modules, 'agents.investigation_graph', fake_graph)
-    with patch('agents.playbook_agent.propose_playbook', side_effect=AssertionError('playbook was used')), \
+    with patch('agents.playbook_agent.select_playbook', return_value={'status':'not_found','actions':[]}) as select, \
          patch('common.ollama_client.chat_messages', client):
         _, proposal = analyze(alert, store=object(), audit=FakeAudit())
-    assert proposal['status'] == 'not_requested'
+    assert select.called and proposal['status'] == 'not_found' and proposal['incident_id'] == 'INV-1'
     assert alert['grounded_response']['status'] == 'available'
     assert alert['grounded_response']['knowledge_guidance']['kind'] == 'd3fend'
     assert alert['_automatic_response_plan']['actions'][0]['status'] == 'proposed'
@@ -629,7 +649,7 @@ def api(tmp_path, monkeypatch):
         audit.update(incident, {'node': 'completed', 'verdict': 'malicious'}, 'completed', report)
         saved = app.state.store.get(alert['id'])
         saved['investigation_report'] = {**report, 'incident_id': incident}
-        saved['playbook_proposal'] = playbook()
+        saved['playbook_proposal'] = {**playbook(), 'incident_id': incident}
         with app.state.store.connect() as db:
             db.execute('UPDATE events SET payload=? WHERE id=?', (json.dumps(saved), alert['id']))
         plan = json.dumps({'summary': 'Kế hoạch.', 'actions': [
@@ -696,9 +716,13 @@ def test_api_records_only_explicit_choices_without_simulating(api):
     assert client.get('/api/response/history').json()['history'] == []
 
 
-def test_api_d3fend_plan_never_retrieves_playbook_and_can_be_reviewed(api, monkeypatch):
+def test_api_d3fend_plan_without_playbook_and_can_be_reviewed(api, monkeypatch):
     client, app, alert, incident, _ = api
     monkeypatch.setenv('RESPONSE_GUIDANCE_MODE', 'd3fend')
+    saved = app.state.store.get(alert['id'])
+    saved['playbook_proposal'] = {'status':'not_found', 'incident_id':incident}
+    with app.state.store.connect() as db:
+        db.execute('UPDATE events SET payload=? WHERE id=?', (json.dumps(saved), alert['id']))
     monkeypatch.setattr(response_planner, 'retrieve_d3fend_references', lambda *_: [d3_reference()])
     agg = next(e['evidence_id'] for e in app.state.investigation_store.evidence(incident)
                if e['evidence_type'] == 'aggregate')
@@ -706,7 +730,7 @@ def test_api_d3fend_plan_never_retrieves_playbook_and_can_be_reviewed(api, monke
         draft('block_domain','tunnel.lab.local',refs=[agg],guidance=['D3-DNSDL'])]})
     app.state.response_client = fake_client(payload)
     origin = {'Origin':'http://localhost:8100'}
-    with patch('agents.playbook_agent.propose_playbook', side_effect=AssertionError('playbook was used')), \
+    with patch('agents.playbook_agent.select_playbook', side_effect=AssertionError('choice was repeated')), \
          patch.object(app.state.investigation_store, 'evidence', side_effect=AssertionError('raw evidence was loaded')):
         response = client.post(f"/api/alerts/{alert['id']}/response/plan", headers=origin)
     assert response.status_code == 201, response.text
@@ -785,25 +809,106 @@ def test_plan_refuses_mismatched_investigation_source(api):
     assert not app.state.response_client.calls
 
 
-def test_response_retrieves_relevant_playbook_when_existing_match_is_unrelated(api):
-    client, app, alert, _, _ = api
+def test_response_chooses_playbook_again_for_a_new_investigation_run(api):
+    client, app, alert, incident, _ = api
     saved=app.state.store.get(alert['id'])
-    saved['playbook_proposal']={**playbook(),'playbook_name':'SSH brute force','playbook_text':'SSH brute force\nRESPONSE:\n1. Review SSH.'}
+    saved['playbook_proposal']={**playbook(),'playbook_id':'PB-OLD','incident_id':'INV-earlier'}
     with app.state.store.connect() as db:
         db.execute('UPDATE events SET payload=? WHERE id=?', (json.dumps(saved), alert['id']))
-    with patch('agents.playbook_agent.propose_playbook',return_value=playbook()) as retrieve:
+    with patch('agents.playbook_agent.select_playbook',return_value=playbook()) as select:
         response=client.post(f"/api/alerts/{alert['id']}/response/plan",headers={'Origin':'http://localhost:8100'})
     assert response.status_code==201, response.text
-    assert response.json()['knowledge_guidance']['title']=='DNS tunneling response'
-    assert retrieve.call_args.kwargs['allow_inconclusive'] is True
+    assert select.call_count==1 and response.json()['knowledge_guidance']['playbook_id']=='PB-TEST'
+    stored=app.state.store.get(alert['id'])['playbook_proposal']
+    assert stored['incident_id']==incident and stored['playbook_id']=='PB-TEST'
+
+
+def test_playbook_endpoint_returns_choice_before_planning_and_reuses_it(api):
+    client, app, alert, incident, _ = api
+    saved=app.state.store.get(alert['id']);saved.pop('playbook_proposal')
+    with app.state.store.connect() as db:
+        db.execute('UPDATE events SET payload=? WHERE id=?', (json.dumps(saved), alert['id']))
+    choice={**playbook(),'selection':{'method':'ai','reason':'SCOPE khớp DNS tunneling'}}
+    with patch('agents.playbook_agent.select_playbook',return_value=choice) as select:
+        first=client.post(f"/api/alerts/{alert['id']}/response/playbook")
+        again=client.post(f"/api/alerts/{alert['id']}/response/playbook")
+        plan=client.post(f"/api/alerts/{alert['id']}/response/plan")
+    assert first.status_code==200 and first.json()['playbook_id']=='PB-TEST'
+    assert first.json()['incident_id']==incident and first.json()['selection']['reason']
+    assert again.json()['selected_at']==first.json()['selected_at'] and select.call_count==1
+    assert plan.status_code==201 and plan.json()['playbook_selection']['playbook_id']=='PB-TEST'
 
 
 def test_response_reports_unavailable_knowledge_without_calling_model(api):
-    client, app, alert, _, _ = api
-    saved=app.state.store.get(alert['id']);saved['playbook_proposal']={'status':'not_found'}
+    client, app, alert, incident, _ = api
+    saved=app.state.store.get(alert['id']);saved['playbook_proposal']={'status':'not_found','incident_id':incident}
     with app.state.store.connect() as db:
         db.execute('UPDATE events SET payload=? WHERE id=?', (json.dumps(saved), alert['id']))
-    with patch('agents.playbook_agent.propose_playbook',return_value={'status':'not_found'}):
+    with patch('agents.playbook_agent.select_playbook',side_effect=AssertionError('choice was repeated')):
         response=client.post(f"/api/alerts/{alert['id']}/response/plan",headers={'Origin':'http://localhost:8100'})
     assert response.status_code==409 and 'playbook' in response.text.lower()
     assert not app.state.response_client.calls
+
+
+def test_d3fend_plan_shows_selected_playbook_but_cites_d3fend_only(api, monkeypatch):
+    client, app, alert, incident, _ = api
+    monkeypatch.setenv('RESPONSE_GUIDANCE_MODE', 'd3fend')
+    monkeypatch.setattr(response_planner, 'retrieve_d3fend_references', lambda *_: [d3_reference()])
+    agg = next(e['evidence_id'] for e in app.state.investigation_store.evidence(incident)
+               if e['evidence_type'] == 'aggregate')
+    plan_json = json.dumps({'summary':'Kế hoạch.', 'actions':[
+        draft('Lọc domain', 'tunnel.lab.local', refs=[agg], guidance=['D3-DNSDL'])]})
+    review_json = json.dumps({'reviews':[{'comparison_id':'C1','supported':True,'reason':'Khớp.'}]})
+    class Client:
+        def __init__(self): self.calls=[]
+        def __call__(self, messages, **kwargs):
+            self.calls.append(messages)
+            return {'message':{'content':plan_json if len(self.calls)==1 else review_json}}
+    app.state.response_client = Client()
+    origin = {'Origin':'http://localhost:8100'}
+    response = client.post(f"/api/alerts/{alert['id']}/response/plan", headers=origin)
+    assert response.status_code == 201, response.text
+    plan = response.json()
+    assert plan['knowledge_guidance']['kind'] == 'd3fend'
+    assert plan['playbook_selection']['status'] == 'matched' and plan['playbook_selection']['playbook_id'] == 'PB-TEST'
+    sent = app.state.response_client.calls[0][1]['content']
+    assert 'Filter the domain.' not in sent and 'D3-DNSDL' in sent
+    assert plan['actions'][0]['status'] == 'proposed'
+
+
+def test_running_response_job_is_visible_after_reload_and_blocks_duplicates(api):
+    client, app, alert, _, _ = api
+    origin = {'Origin':'http://localhost:8100'}
+    url = f"/api/alerts/{alert['id']}/response/"
+    assert client.get(url + 'status').json() == {'running': False, 'stage': None, 'started': None, 'last_error': None}
+    # A plan still being drafted by an earlier request (e.g. before the page reloaded).
+    app.state.response_jobs[alert['id']] = {'stage': 'plan', 'started': 1.0}
+    status = client.get(url + 'status').json()
+    assert status['running'] is True and status['stage'] == 'plan'
+    for step in ('playbook', 'plan'):
+        response = client.post(url + step, headers=origin)
+        assert response.status_code == 409 and 'tự hiển thị' in response.text
+    assert not app.state.response_client.calls
+    app.state.response_jobs.clear()
+
+
+def test_stored_playbook_choice_is_readable_without_model_call(api):
+    client, app, alert, _, _ = api
+    response = client.get(f"/api/alerts/{alert['id']}/response/playbook")
+    assert response.status_code == 200 and response.json()['playbook_id'] == 'PB-TEST'
+    assert not app.state.response_client.calls
+
+
+def test_failed_plan_is_reported_by_status_and_job_is_released(api, monkeypatch):
+    client, app, alert, _, _ = api
+    monkeypatch.setenv('RESPONSE_GUIDANCE_MODE', 'd3fend')
+    monkeypatch.setattr(response_planner, 'retrieve_d3fend_references', lambda *_: [d3_reference()])
+    class Broken:
+        calls = []
+        def __call__(self, messages, **kwargs):
+            return {'message':{'content':'not json'}}
+    app.state.response_client = Broken()
+    url = f"/api/alerts/{alert['id']}/response/"
+    assert client.post(url + 'plan', headers={'Origin':'http://localhost:8100'}).status_code == 502
+    status = client.get(url + 'status').json()
+    assert status['running'] is False and status['last_error']['stage'] == 'plan'

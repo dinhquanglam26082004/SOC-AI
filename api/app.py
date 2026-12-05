@@ -59,18 +59,12 @@ def analyze(record, on_progress=None, store=None, audit=None):
         report={k:v for k,v in report.items() if k not in {'timeline','verification_checks'}}
         report['tool_outcomes']=[{k:v for k,v in item.items() if k!='authentication_summary'} for item in report.get('tool_outcomes',[])]
         # Source-backed response suggestions are generated after the investigation.
+        # The AI chooses a playbook when a response plan is requested, not after every investigation.
         proposal={'status':'not_requested','actions':[],
-                  'notes':'Review investigation recommendations. No response action has been executed.'}
+                  'notes':'AI chọn playbook khi chuyên viên yêu cầu lập kế hoạch phản ứng; chưa có hành động nào được thực thi.'}
         record['investigation_report']=report
         from agents.response_planner import response_guidance_mode
         guidance_mode = response_guidance_mode()
-        if guidance_mode == 'playbook' and os.getenv('AI_PLAYBOOK_ENABLED','true').lower()=='true':
-            try:
-                from agents.playbook_agent import propose_playbook
-                proposal=propose_playbook(report,on_progress=on_progress,alert=record,allow_inconclusive=True)
-            except Exception as exc:
-                logger.warning('Playbook lookup failed (%s)', type(exc).__name__)
-                proposal={'status':'failed','error':type(exc).__name__,'actions':[]}
         grounded={'status':'no_source','incident_id':current['id']}
         if report.get('verdict')=='benign':
             grounded['status']='not_applicable'
@@ -80,20 +74,13 @@ def analyze(record, on_progress=None, store=None, audit=None):
               and os.getenv('SOC_AI_V3_AUTO_RESPONSE_ON_INCONCLUSIVE', 'false').lower() != 'true'):
             # Playbook lookup is retained; defer extra response-model calls to analyst request.
             grounded['status']='investigation_incomplete'
-        elif ((guidance_mode == 'd3fend' or proposal.get('status')=='matched')
-              and os.getenv('SOC_AI_AUTO_RESPONSE_PLAN', 'false').lower() != 'true'):
-            # The playbook is retrieved above; the response plan is drafted only when the analyst asks for it.
+        elif os.getenv('SOC_AI_AUTO_RESPONSE_PLAN', 'false').lower() != 'true':
+            # Playbook choice and the response plan are drafted only when the analyst asks for them.
             grounded['status']='analyst_request'
-        elif guidance_mode == 'd3fend' or proposal.get('status')=='matched':
+        else:
             try:
                 from agents.response_planner import plan_response, recommendation_preview
                 from common.ollama_client import chat_messages
-                if guidance_mode == 'playbook':
-                    from agents.playbook_agent import playbook_compatible
-                    if not playbook_compatible(record,proposal):
-                        raise ValueError('Playbook không phù hợp với loại cảnh báo')
-                if on_progress:
-                    on_progress('grounding_response', 5)
                 call_index=[0]
                 def audited_response_client(messages, **kwargs):
                     import hashlib
@@ -103,11 +90,30 @@ def analyze(record, on_progress=None, store=None, audit=None):
                     return audit.call(current['id'], 'response-guidance-'+str(call_index[0])+'-'+fingerprint, 'model',
                                       'response_recommendation', args, None,
                                       lambda:chat_messages(messages,**kwargs))
+                if os.getenv('AI_PLAYBOOK_ENABLED','true').lower()=='true':
+                    from agents.playbook_agent import select_playbook
+                    try:
+                        proposal=select_playbook(current['report'],alert=record,client=audited_response_client,
+                                                 model=AGENT_MODEL,timeout=min(120.0, float(os.getenv('OLLAMA_TIMEOUT','900'))),
+                                                 on_progress=on_progress)
+                        proposal['incident_id']=current['id']
+                    except Exception as exc:
+                        if guidance_mode == 'playbook':
+                            raise
+                        # D3FEND remains a complete source on its own.
+                        logger.warning('Playbook selection unavailable (%s)', type(exc).__name__)
+                        proposal={'status':'failed','error':type(exc).__name__,'actions':[]}
+                matched=proposal.get('status')=='matched'
+                if guidance_mode == 'playbook' and not matched:
+                    raise ValueError('Không có playbook phù hợp cho chế độ playbook')
+                if on_progress:
+                    on_progress('grounding_response', 5)
                 references = (audit.evidence_references(current['id']) if guidance_mode == 'd3fend'
                               else audit.evidence(current['id']))
                 plan=plan_response(alert=record,report=current['report'],verdict=report.get('verdict'),
                                    evidence=references,
-                                   playbook=proposal if guidance_mode == 'playbook' else None, guidance_mode=guidance_mode,
+                                   playbook=proposal if matched and guidance_mode == 'playbook' else None,
+                                   guidance_mode=guidance_mode,
                                    client=audited_response_client,model=AGENT_MODEL,
                                    timeout=min(120.0, float(os.getenv('OLLAMA_TIMEOUT','900'))))
                 grounded=recommendation_preview(plan,current['id'])
@@ -124,15 +130,7 @@ def analyze(record, on_progress=None, store=None, audit=None):
     report = investigate(record, model=AGENT_MODEL, on_progress=on_progress)
     record['investigation_report'] = report
     record['grounded_response'] = {'status':'no_source'}
-    from agents.response_planner import response_guidance_mode
-    if response_guidance_mode() == 'playbook':
-        try:
-            from agents.playbook_agent import propose_playbook
-            proposal = propose_playbook(report, on_progress=on_progress, alert=record)
-        except Exception as exc:
-            proposal = {'status':'failed','error':type(exc).__name__,'actions':[]}
-    else:
-        proposal = {'status':'not_requested','actions':[]}
+    proposal = {'status':'not_requested','actions':[]}
     if on_progress:
         on_progress('saving', 6)
     return report, proposal
@@ -458,9 +456,8 @@ def create_app(db_path=None, workers=True):
     class ResponseExecute(BaseModel):
         plan_id: str = Field(min_length=3, max_length=64)
 
-    @app.post('/api/alerts/{alert_id}/response/plan', status_code=201)
-    async def response_plan(alert_id: str):
-        """Analyst-triggered: AI drafts a response plan from the completed investigation."""
+    def response_context(alert_id):
+        """Shared preconditions for choosing a playbook and drafting a response plan."""
         record = app.state.store.get(alert_id)
         if not record:
             raise HTTPException(404, 'Alert not found')
@@ -480,35 +477,134 @@ def create_app(db_path=None, workers=True):
             raise HTTPException(409, 'Verdict là benign; không lập kế hoạch phản ứng')
         if (source_record.get('investigation_report') or {}).get('incident_id') != current['id']:
             raise HTTPException(409, 'Báo cáo chưa gắn với lượt điều tra hiện tại; hãy điều tra lại để tra cứu nguồn.')
+        return record, source_record, current, verdict, review
+
+    def playbooks_enabled():
+        return os.getenv('AI_PLAYBOOK_ENABLED', 'true').lower() == 'true'
+
+    def current_playbook(source_record, current):
+        """The stored AI choice, only if it was made for this investigation run."""
+        proposal = source_record.get('playbook_proposal') or {}
+        if proposal.get('incident_id') == current['id'] and proposal.get('status') in {'matched', 'not_found'}:
+            return proposal
+        return None
+
+    async def choose_playbook(source_record, current, verdict):
+        from agents.playbook_agent import select_playbook
+        report = {**current['report'], 'verdict': verdict}
+        async with app.state.ai_slots:
+            proposal = await asyncio.to_thread(select_playbook, report, alert=source_record,
+                client=getattr(app.state, 'response_client', None), model=AGENT_MODEL,
+                timeout=float(os.getenv('OLLAMA_TIMEOUT', '900')))
+        proposal.update(incident_id=current['id'], selected_at=time.time())
+        await asyncio.to_thread(app.state.store.set_playbook_proposal, source_record['id'], proposal)
+        return proposal
+
+    def response_jobs():
+        if not hasattr(app.state, 'response_jobs'):
+            app.state.response_jobs, app.state.response_errors = {}, {}
+        return app.state.response_jobs
+
+    async def tracked_response(alert_id, stage, work):
+        """Record an in-flight playbook choice or plan so a reloaded page can follow it.
+
+        The model work continues on the server when the browser reloads; the
+        status endpoint lets the page show progress and pick up the result.
+        """
+        jobs = response_jobs()
+        running = jobs.get(alert_id)
+        if running:
+            doing = 'chọn playbook' if running['stage'] == 'playbook' else 'lập kế hoạch phản ứng'
+            raise HTTPException(409, f'AI đang {doing} cho cảnh báo này; kết quả sẽ tự hiển thị khi xong.')
+        jobs[alert_id] = {'stage': stage, 'started': time.time()}
+        try:
+            result = await work()
+        except HTTPException as exc:
+            if exc.status_code >= 500:
+                app.state.response_errors[alert_id] = {'stage': stage, 'error': str(exc.detail)[:300], 'at': time.time()}
+            raise
+        except Exception as exc:
+            app.state.response_errors[alert_id] = {'stage': stage, 'error': type(exc).__name__, 'at': time.time()}
+            raise
+        finally:
+            jobs.pop(alert_id, None)
+        app.state.response_errors.pop(alert_id, None)
+        return result
+
+    @app.get('/api/alerts/{alert_id}/response/status')
+    def response_status(alert_id: str):
+        running = response_jobs().get(alert_id)
+        return {'running': bool(running), 'stage': (running or {}).get('stage'),
+                'started': (running or {}).get('started'), 'last_error': app.state.response_errors.get(alert_id)}
+
+    @app.get('/api/alerts/{alert_id}/response/playbook')
+    def response_playbook_latest(alert_id: str):
+        """The stored AI playbook choice for the current investigation run; never calls the model."""
+        _, source_record, current, _, _ = response_context(alert_id)
+        proposal = current_playbook(source_record, current)
+        if not proposal:
+            raise HTTPException(404, 'Chưa có lựa chọn playbook cho lượt điều tra này')
+        return proposal
+
+    @app.post('/api/alerts/{alert_id}/response/playbook')
+    async def response_playbook(alert_id: str, refresh: bool = False):
+        """Analyst-triggered, first step of planning: the AI chooses an existing playbook or none."""
+        return await tracked_response(alert_id, 'playbook', lambda: select_response_playbook(alert_id, refresh))
+
+    async def select_response_playbook(alert_id, refresh):
+        _, source_record, current, verdict, _ = response_context(alert_id)
+        if not playbooks_enabled():
+            return {'status': 'disabled', 'incident_id': current['id'], 'playbook_id': None,
+                    'notes': 'Chọn playbook đang tắt (AI_PLAYBOOK_ENABLED=false).'}
+        proposal = None if refresh else current_playbook(source_record, current)
+        if proposal:
+            return proposal
+        from agents.investigation_schema import WorkflowError
+        try:
+            return await choose_playbook(source_record, current, verdict)
+        except (ValueError, RuntimeError, WorkflowError) as exc:
+            raise HTTPException(502, 'Không chọn được playbook: ' + str(exc)[:300])
+
+    @app.post('/api/alerts/{alert_id}/response/plan', status_code=201)
+    async def response_plan(alert_id: str):
+        """Analyst-triggered: AI drafts a response plan from the completed investigation.
+
+        D3FEND mode: actions come from D3FEND only; the AI-selected playbook is shown
+        to the analyst beside the plan. Playbook mode: actions come from that playbook.
+        """
+        return await tracked_response(alert_id, 'plan', lambda: draft_response_plan(alert_id))
+
+    async def draft_response_plan(alert_id):
+        record, source_record, current, verdict, review = response_context(alert_id)
+        audit = app.state.investigation_store
         from agents.response_planner import plan_response, prepare_guidance, response_guidance_mode
+        from agents.investigation_schema import WorkflowError
         try:
             guidance_mode = response_guidance_mode()
         except ValueError as exc:
             raise HTTPException(503, str(exc))
         evidence = (audit.evidence_references(current['id']) if guidance_mode == 'd3fend'
                     else audit.evidence(current['id']))
-        playbook = None
-        if guidance_mode == 'playbook':
-            from agents.playbook_agent import propose_playbook, playbook_compatible
-            playbook = source_record.get('playbook_proposal') or {}
-            try:
-                prepare_guidance(playbook)
-                usable = playbook_compatible(source_record, playbook)
-            except ValueError:
-                usable = False
-            if not usable:
+        proposal, playbook = {'status': 'disabled'}, None
+        if playbooks_enabled():
+            proposal = current_playbook(source_record, current)
+            if proposal is None:
                 try:
-                    playbook = await asyncio.wait_for(asyncio.to_thread(propose_playbook, current['report'],
-                        alert=source_record, allow_inconclusive=True), timeout=15)
-                except Exception:
-                    raise HTTPException(503, 'Không thể tra cứu playbook trong kho tri thức; hãy kiểm tra kho rồi thử lại.')
-            if playbook.get('status') == 'matched' and not playbook_compatible(source_record, playbook):
-                raise HTTPException(409, 'Playbook được tìm thấy chưa phù hợp với loại cảnh báo; hãy kiểm tra kho tri thức.')
-            try:
-                prepare_guidance(playbook)
-            except ValueError as exc:
-                raise HTTPException(409, str(exc))
-        from agents.investigation_schema import WorkflowError
+                    proposal = await choose_playbook(source_record, current, verdict)
+                except (ValueError, RuntimeError, WorkflowError) as exc:
+                    if guidance_mode == 'playbook':
+                        raise HTTPException(502, 'Không chọn được playbook: ' + str(exc)[:300])
+                    # D3FEND remains a complete source on its own.
+                    logger.warning('Playbook selection unavailable (%s)', type(exc).__name__)
+                    proposal = {'status': 'failed', 'error': type(exc).__name__}
+            if proposal.get('status') == 'matched' and guidance_mode == 'playbook':
+                try:
+                    prepare_guidance(proposal)
+                    playbook = proposal
+                except ValueError as exc:
+                    raise HTTPException(409, str(exc))
+        if guidance_mode == 'playbook' and playbook is None:
+            raise HTTPException(409, 'Chưa có playbook phù hợp trong kho tri thức cho cuộc điều tra này.')
         client = getattr(app.state, 'response_client', None)
         try:
             async with app.state.ai_slots:
@@ -517,8 +613,13 @@ def create_app(db_path=None, workers=True):
                     model=AGENT_MODEL, timeout=float(os.getenv('OLLAMA_TIMEOUT', '900')))
         except (ValueError, WorkflowError) as exc:
             raise HTTPException(502, 'Không tạo được kế hoạch phản ứng: ' + str(exc)[:300])
+        plan['playbook_selection'] = {'status': proposal.get('status'), 'playbook_id': proposal.get('playbook_id'),
+                                      'reason': (proposal.get('selection') or {}).get('reason')}
         plan['verdict_source'] = 'analyst_review' if review.get('decision') else 'model_report'
-        return app.state.response_store.create(alert_id, current['id'], plan)
+        saved = app.state.response_store.create(alert_id, current['id'], plan)
+        from agents.response_safety import safe_plan_view
+        # Same view as GET, so the plan shown right after drafting matches the one shown after a reload.
+        return safe_plan_view(saved, app.state.store.get(alert_id))
 
     @app.get('/api/alerts/{alert_id}/response/plan')
     def response_plan_latest(alert_id: str):

@@ -523,20 +523,24 @@ def test_api_detail_limits_and_no_raw_model_prompts(lab):
 def test_playbook_failure_keeps_completed_investigation(lab,monkeypatch):
     store,audit,trigger,_=lab
     monkeypatch.setenv('AI_PLAYBOOK_ENABLED','true')
+    monkeypatch.setenv('SOC_AI_AUTO_RESPONSE_PLAN','true')
+    monkeypatch.setenv('RESPONSE_GUIDANCE_MODE','playbook')
     expected=InvestigationGraph(store,audit,client=client_for(audit,trigger)).run_alert(trigger)
-    with patch('agents.playbook_agent.propose_playbook',side_effect=RuntimeError('offline')):
-        result,proposal=analyze(trigger,store=store,audit=audit)
+    with patch('agents.playbook_agent.select_playbook',side_effect=RuntimeError('offline')), \
+         patch('common.ollama_client.chat_messages') as model:
+        result,_=analyze(trigger,store=store,audit=audit)
     expected={k:v for k,v in expected.items() if k not in {'timeline','verification_checks'}}
     expected['tool_outcomes']=[{k:v for k,v in item.items() if k!='authentication_summary'} for item in expected.get('tool_outcomes',[])]
-    assert result==expected and proposal['status']=='failed'
+    assert result==expected and not model.called
     assert audit.current(trigger['id'])['status']=='completed'
-    assert trigger['grounded_response']['status']=='no_source'
+    assert trigger['grounded_response']['status']=='error'
 
 
 def test_analyze_creates_audited_source_backed_response_preview(lab,monkeypatch):
     store,audit,trigger,_=lab
     monkeypatch.setenv('SOC_AI_AUTO_RESPONSE_PLAN','true')
     monkeypatch.setenv('AI_PLAYBOOK_ENABLED','true')
+    monkeypatch.setenv('RESPONSE_GUIDANCE_MODE','playbook')
     original=InvestigationGraph(store,audit,client=client_for(audit,trigger)).run_alert(trigger)
     source={'status':'matched','playbook_id':'PB-SSH','playbook_name':'SSH authentication',
         'playbook_source':'ssh.txt','playbook_text':'SSH brute force\nRESPONSE:\n1. Preserve authentication evidence.\n'}
@@ -544,7 +548,7 @@ def test_analyze_creates_audited_source_backed_response_preview(lab,monkeypatch)
         {'action':'collect_forensics','target':'007','reason':'Giữ log xác thực.',
          'evidence_ids':[],'guidance_ids':['G1']}]})},'done_reason':'stop'}
     progress=[]
-    with patch('agents.playbook_agent.propose_playbook',return_value=source) as retrieve, \
+    with patch('agents.playbook_agent.select_playbook',return_value=source) as retrieve, \
          patch('common.ollama_client.chat_messages',return_value=model_response) as model:
         result,proposal=analyze(trigger,on_progress=lambda stage,step:progress.append(stage),store=store,audit=audit)
     preview=trigger['grounded_response']
@@ -554,7 +558,9 @@ def test_analyze_creates_audited_source_backed_response_preview(lab,monkeypatch)
     assert preview['actions'][0]['guidance_ids']==['G1'] and preview['actions'][0]['status']=='proposed'
     assert trigger['_automatic_response_plan']['actions'] == preview['actions']
     assert trigger['_automatic_response_plan']['verdict_source'] == 'model_report'
-    assert retrieve.call_args.kwargs['allow_inconclusive'] is True
+    # The AI choice runs through the audited model client and is tied to this investigation run.
+    assert retrieve.call_args.kwargs['alert'] is trigger and retrieve.call_args.kwargs['client'] is not None
+    assert proposal['incident_id']==original['incident_id']
     assert 'grounding_response' in progress and model.call_count==1
     assert trigger['investigation']['response_model_calls']==1
     activity=audit.detail(original['incident_id'],'activity',limit=100)
@@ -565,10 +571,11 @@ def test_invalid_source_backed_preview_does_not_reuse_unverified_suggestions(lab
     store,audit,trigger,_=lab
     monkeypatch.setenv('AI_PLAYBOOK_ENABLED','true')
     monkeypatch.setenv('SOC_AI_AUTO_RESPONSE_PLAN','true')
+    monkeypatch.setenv('RESPONSE_GUIDANCE_MODE','playbook')
     InvestigationGraph(store,audit,client=client_for(audit,trigger)).run_alert(trigger)
     source={'status':'matched','playbook_id':'PB-SSH','playbook_name':'SSH authentication',
         'playbook_source':'ssh.txt','playbook_text':'SSH brute force\nRESPONSE:\n1. Preserve authentication evidence.\n'}
-    with patch('agents.playbook_agent.propose_playbook',return_value=source), \
+    with patch('agents.playbook_agent.select_playbook',return_value=source), \
          patch('common.ollama_client.chat_messages',side_effect=RuntimeError('model offline')):
         result,_=analyze(trigger,store=store,audit=audit)
     assert result['recommendations']  # Kept in the audit record, not shown as sourced suggestions.
@@ -728,10 +735,11 @@ def test_explicit_legacy_rollback_and_playbook_isolation(lab,monkeypatch):
     monkeypatch.setenv('AI_WORKFLOW','legacy')
     report={'incident_type':'Legacy test report'}
     with patch('agents.investigation_agent.investigate',return_value=report), \
-         patch('agents.playbook_agent.propose_playbook',side_effect=RuntimeError('unavailable')):
+         patch('agents.playbook_agent.select_playbook') as select:
         saved,proposal=analyze(trigger,store=store,audit=audit)
     assert saved==report and trigger['investigation_report']==report
-    assert proposal['status']=='failed' and audit.current(trigger['id']) is None
+    assert proposal['status']=='not_requested' and not select.called
+    assert audit.current(trigger['id']) is None
 
 
 def test_response_plan_waits_for_analyst_by_default(lab,monkeypatch):
@@ -741,9 +749,10 @@ def test_response_plan_waits_for_analyst_by_default(lab,monkeypatch):
     InvestigationGraph(store,audit,client=client_for(audit,trigger)).run_alert(trigger)
     source={'status':'matched','playbook_id':'PB-SSH','playbook_name':'SSH authentication',
         'playbook_source':'ssh.txt','playbook_text':'SSH brute force\nRESPONSE:\n1. Preserve authentication evidence.\n'}
-    with patch('agents.playbook_agent.propose_playbook',return_value=source) as retrieve, \
+    with patch('agents.playbook_agent.select_playbook',return_value=source) as retrieve, \
          patch('common.ollama_client.chat_messages') as model:
         _,proposal=analyze(trigger,store=store,audit=audit)
-    assert retrieve.called and proposal['playbook_id']=='PB-SSH'  # The playbook is still retrieved.
+    # The AI chooses the playbook only when the analyst presses "Lập kế hoạch phản ứng".
+    assert not retrieve.called and proposal['status']=='not_requested'
     assert trigger['grounded_response']['status']=='analyst_request'
     assert '_automatic_response_plan' not in trigger and not model.called

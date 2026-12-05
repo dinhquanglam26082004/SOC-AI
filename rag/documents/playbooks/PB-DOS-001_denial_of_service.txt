@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-DOS-001
 NAME:
 Ứng phó nghi ngờ từ chối dịch vụ (Suspected Denial of Service Response)
 
+TYPE: response
+SCOPE: Số kết nối, yêu cầu hoặc luồng thất bại tới một dịch vụ tăng bất thường; nghi ngờ DoS/DDoS mạng hoặc cạn kiệt tài nguyên máy chủ, kể cả khi chưa xác nhận tác động.
+NOT FOR: Quét cổng hoặc trinh sát không làm quá tải dịch vụ; DNS tunneling (dùng PB-EXT-DNS-TUNNELING).
+PLATFORM: Mạng, Linux
+DATA SOURCES: Zeek conn.log, http.log, notice.log; số đo sức khỏe dịch vụ từ chủ hệ thống
+ATT&CK: T1498, T1498.001, T1498.002, T1499
+
 Provenance: Tóm tắt tuyển chọn MITRE ATT&CK T1498 (Network Denial of Service;
 các sub-technique Direct Network Flood T1498.001 và Reflection Amplification
 T1498.002), T1499 (Endpoint Denial of Service), biện pháp giảm thiểu M1037

@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-SSH-001
 NAME:
 Ứng phó tấn công dò mật khẩu SSH (SSH Brute Force Response)
 
+TYPE: response
+SCOPE: Nhiều lần xác thực SSH thất bại trên máy Linux (sshd/PAM: Failed password, Invalid user): dò mật khẩu, password spraying, credential stuffing, hoặc đăng nhập SSH thành công sau chuỗi thất bại.
+NOT FOR: Dò mật khẩu RDP hoặc máy Windows (dùng PB-BRU-001); lỗi sudo/su không phải đăng nhập SSH; chỉ có kết nối mạng tới cổng 22 mà không có bản ghi xác thực.
+PLATFORM: Linux
+DATA SOURCES: Wazuh auth (journald/auth.log: sshd, PAM); Zeek ssh.log, conn.log nếu có
+ATT&CK: T1110.001, T1110.003, T1110.004
+
 Provenance: Tóm tắt tuyển chọn MITRE ATT&CK T1110 (Brute Force, các sub-technique
 Password Guessing T1110.001, Password Spraying T1110.003 và Credential Stuffing
 T1110.004), cùng các biện pháp giảm thiểu M1032 (Multi-factor Authentication),

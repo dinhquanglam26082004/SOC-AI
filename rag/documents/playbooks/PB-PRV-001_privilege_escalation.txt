@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-PRV-001
 NAME:
 Ứng phó leo thang đặc quyền (Privilege Escalation Response)
 
+TYPE: response
+SCOPE: Người dùng hoặc tiến trình có thêm quyền cao: dùng sudo/su bất thường, được thêm vào nhóm sudo/wheel/Administrators, sửa /etc/sudoers, thực thi SUID bất thường, hoặc Event ID 4672/4728/4732 trên Windows.
+NOT FOR: Dùng sudo thành công theo công việc quản trị đã được phép; tạo tài khoản hoặc nhóm thường không kèm quyền cao (dùng PB-ACC-001).
+PLATFORM: Linux, Windows
+DATA SOURCES: Wazuh auth (sudo, su, usermod), syscheck cho /etc/sudoers; Windows Security log; EDR nếu có
+ATT&CK: T1548.003, T1098, T1068
+
 TRIGGER:
 Cảnh báo cho biết người dùng hoặc tiến trình đang chiếm quyền cao hơn:
 - Windows: Event ID 4672 (được gán đặc quyền đặc biệt), thêm bất thường

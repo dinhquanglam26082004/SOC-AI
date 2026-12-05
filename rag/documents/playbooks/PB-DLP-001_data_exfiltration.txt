@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-DLP-001
 NAME:
 Ứng phó rò rỉ dữ liệu (Data Exfiltration Response)
 
+TYPE: response
+SCOPE: Lưu lượng dữ liệu ra ngoài bất thường (khối lượng lớn tới IP bên ngoài), cảnh báo DLP khi tải tệp nhạy cảm, hoặc nén dữ liệu rồi truyền ra ngoài.
+NOT FOR: Nghi ngờ DNS tunneling chưa có bằng chứng dữ liệu được đưa ra (dùng PB-EXT-DNS-TUNNELING); sao lưu hoặc đồng bộ đã được phép.
+PLATFORM: Mạng, Windows, Linux
+DATA SOURCES: Proxy, hệ thống DLP, Zeek conn.log hoặc NetFlow, nhật ký endpoint
+ATT&CK: T1041, T1048, T1560
+
 TRIGGER:
 Cảnh báo chỉ ra lưu lượng dữ liệu truyền ra ngoài bất thường, vi phạm chính
 sách DLP hoặc phát hiện hoạt động chuẩn bị/nén dữ liệu:

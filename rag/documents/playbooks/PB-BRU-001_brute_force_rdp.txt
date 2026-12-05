@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-BRU-001
 NAME:
 Ứng phó tấn công dò mật khẩu RDP (RDP Brute Force Response)
 
+TYPE: response
+SCOPE: Nhiều lần xác thực RDP (cổng 3389) thất bại trên máy Windows (Event ID 4625), có thể kèm đăng nhập thành công 4624 sau đó.
+NOT FOR: SSH hoặc máy Linux (dùng PB-SSH-001); dò mật khẩu trang web hoặc ứng dụng.
+PLATFORM: Windows
+DATA SOURCES: Windows Security log (4625, 4624, 4672, 4688), tường lửa biên
+ATT&CK: T1110.001, T1021.001
+
 TRIGGER:
 Cảnh báo có hơn 20 lần xác thực RDP (cổng 3389) thất bại nhắm vào cùng
 một tài khoản hoặc máy chủ trong vòng 5 phút, hoặc xuất hiện các lần

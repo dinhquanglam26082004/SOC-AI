@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-INS-001
 NAME:
 Ứng phó mối đe dọa từ bên trong (Insider Threat Response)
 
+TYPE: response
+SCOPE: Phân tích hành vi hoặc DLP cho thấy người trong tổ chức truy cập dữ liệu ngoài phạm vi công việc, tải hàng loạt tệp nhạy cảm, lạm dụng đặc quyền, hoặc tài khoản vẫn hoạt động sau khi nghỉ việc.
+NOT FOR: Kẻ tấn công bên ngoài dùng tài khoản bị chiếm (dùng playbook theo kỹ thuật cụ thể); cảnh báo kỹ thuật đơn lẻ không có bối cảnh nhân sự.
+PLATFORM: Không phụ thuộc nền tảng
+DATA SOURCES: UEBA/DLP, nhật ký truy cập dữ liệu, VPN, thư điện tử, thông tin nhân sự (HR)
+ATT&CK: T1078, T1567
+
 TRIGGER:
 Phân tích hành vi hoặc cảnh báo DLP cho thấy có thể có mối đe dọa từ bên trong:
 - Nhân viên truy cập dữ liệu ngoài giờ làm việc bình thường hoặc từ vị trí

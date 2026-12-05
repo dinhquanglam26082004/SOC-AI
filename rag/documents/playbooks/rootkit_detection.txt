@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-ROOTKIT-001
 NAME:
 Điều tra Rootkit và cơ chế duy trì hiện diện tàng hình
 
+TYPE: response
+SCOPE: Cảnh báo rootcheck của Wazuh (ví dụ rule 521), tiến trình, tệp, cổng hoặc mô-đun nhân bị che giấu, thay đổi nhị phân hệ thống, mô-đun nhân hoặc LD_PRELOAD trên Linux.
+NOT FOR: Mã độc do AV phát hiện mà không có dấu hiệu che giấu (dùng PB-MAL-001); thay đổi tệp cấu hình thông thường.
+PLATFORM: Linux
+DATA SOURCES: Wazuh rootcheck, syscheck (FIM), auditd; ảnh chụp endpoint của SOC-AI
+ATT&CK: T1014, T1543.002, T1547.006, T1574.006
+
 Provenance: Tóm tắt tuyển chọn MITRE ATT&CK T1014 (Rootkit), chiến lược phát hiện
 DET0377/AN1062 và các kỹ thuật duy trì hiện diện liên quan T1543.002,
 T1547.006, T1574.006; được rà soát 2026-11-19.

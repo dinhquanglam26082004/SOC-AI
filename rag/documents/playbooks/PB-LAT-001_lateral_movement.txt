@@ -3,6 +3,13 @@ PLAYBOOK ID: PB-LAT-001
 NAME:
 Ứng phó di chuyển ngang (Lateral Movement Response)
 
+TYPE: response
+SCOPE: Di chuyển giữa các máy nội bộ: Pass-the-Hash/Pass-the-Ticket, SMB/WMI/PsExec từ máy này sang máy khác, RDP nội bộ bất thường, hoặc công cụ trích xuất thông tin đăng nhập (Mimikatz, secretsdump).
+NOT FOR: Dò mật khẩu từ Internet vào một máy (dùng PB-SSH-001 hoặc PB-BRU-001); quản trị từ xa đã được phép.
+PLATFORM: Windows, Active Directory
+DATA SOURCES: Windows Security log (4624 loại 3, 4656), EDR, lưu lượng SMB/WMI/RDP nội bộ (Zeek conn.log nếu có)
+ATT&CK: T1021, T1550.002, T1550.003, T1003
+
 TRIGGER:
 Cảnh báo chỉ ra hoạt động di chuyển giữa các máy chủ nội bộ:
 - Hoạt động Pass-the-Hash hoặc Pass-the-Ticket (Event ID 4624, loại đăng nhập 3

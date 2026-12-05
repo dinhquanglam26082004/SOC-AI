@@ -682,7 +682,7 @@
       responseHistory=history;
       $('response-history').innerHTML=history.length?history.map(item=>`<article class="response-item"><h3>${esc((item.schema_version===2?item.action:ACTION_LABEL[item.action])||item.action||item.name||'Hành động')}</h3><p>${esc(ACTION_STATUS[item.status]||item.status||'Chưa ghi trạng thái')} · ${esc(date(item.created_at||item.timestamp))}</p>${item.knowledge_guidance?.kind==='d3fend'||item.knowledge_guidance?.playbook_id?`<p>Nguồn: ${esc(item.knowledge_guidance.kind==='d3fend'?'MITRE D3FEND':item.knowledge_guidance.playbook_id)} · ${(item.guidance_ids||[]).map(esc).join(', ')}</p>`:''}<details><summary>Chi tiết</summary><pre class="detail">${esc(JSON.stringify(item,null,2))}</pre></details></article>`).join(''):'<div class="empty">Chưa ghi nhận hành động nào.</div>';
     }
-    const responsePlans={},responseErrors={},responseIncidents={},responseBusy=new Set(),responseLoading=new Set(),responseFetched=new Set(),overviewWorkspaceStates=new Map();
+    const responsePlans={},responsePlaybooks={},responsePlaybookBusy=new Set(),responseErrors={},responseIncidents={},responseBusy=new Set(),responseLoading=new Set(),responseFetched=new Set(),responseLocal=new Set(),responseWatch=new Set(),overviewWorkspaceStates=new Map();
     const ACTION_LABEL={block_domain:'Chặn domain',block_ip:'Chặn IP',isolate_host:'Cô lập host',kill_process:'Dừng tiến trình',disable_service:'Vô hiệu hóa persistence',disable_account:'Khóa tài khoản',collect_forensics:'Bảo toàn chứng cứ',increase_monitoring:'Tăng giám sát'};
     const PHASE_LABEL={preservation:'Bảo toàn chứng cứ',containment:'Ngăn chặn',eradication:'Loại bỏ',recovery:'Phục hồi'};
     const ACTION_STATUS={proposed:'Chờ duyệt',approved:'Đã duyệt',declined:'Analyst từ chối',rejected:'Bị chính sách chặn',simulated:'Đã thực thi (mô phỏng)'};
@@ -734,7 +734,18 @@
         !(Array.isArray(a.reference_issues)&&a.reference_issues.some(issue=>/^Không tìm thấy mã nguồn /i.test(String(issue))));
       return{kb,byId,isD3,validD3,hasSource,grounded};
     }
-    function planHTML(id){
+    function playbookHTML(id){
+      if(responsePlaybookBusy.has(id))return '<p class="muted">AI đang tìm playbook phù hợp trong kho tri thức…</p>';
+      const p=responsePlaybooks[id];if(!p)return '';
+      const why=p.selection?.reason?`<p class="plan-note">Lý do AI chọn: ${esc(p.selection.reason)}</p>`:'';
+      if(p.status==='matched'&&p.playbook_text)return `<details class="response-playbook" open><summary>Playbook AI chọn: ${esc(p.playbook_name||p.playbook_id||'Playbook')}</summary><p class="muted">Mã: ${esc(p.playbook_id||'Chưa ghi nhận')} · Nguồn: ${esc(p.playbook_source||'Chưa ghi nhận')} · Để chuyên viên tham khảo; kế hoạch bên dưới lập từ MITRE D3FEND.</p>${why}<pre class="detail">${esc(p.playbook_text)}</pre></details>`;
+      if(p.status==='not_found')return `<p class="plan-note">AI không tìm thấy playbook phù hợp trong kho tri thức.</p>${why}`;
+      if(p.status==='failed')return '<p class="plan-note">Chưa chọn được playbook.</p>';
+      return '';
+    }
+    function planHTML(id){return playbookHTML(id)+planBodyHTML(id)}
+    function planBodyHTML(id){
+      if(responsePlaybookBusy.has(id))return '';
       if(responseBusy.has(id))return '<p class="muted">AI đang lập kế hoạch phản ứng…</p>';
       if(responseLoading.has(id))return '<p class="muted">Đang tải kế hoạch phản ứng…</p>';
       if(responseErrors[id])return `<p class="logs-error">Không thể tải kế hoạch: ${esc(responseErrors[id])}</p><button class="btn" data-plan-retry="${esc(id)}">Thử tải lại</button>`;
@@ -776,6 +787,30 @@
     function planBox(id){return document.querySelector(`[data-plan-box="${CSS.escape(id)}"]`)}
     function redrawPlan(id){const box=planBox(id);if(box){box.innerHTML=planHTML(id);wirePlans(box)}}
     async function loadPlan(id){if(responseLoading.has(id)||responseFetched.has(id)||responsePlans[id])return;responseLoading.add(id);delete responseErrors[id];redrawPlan(id);try{responsePlans[id]=await api('/api/alerts/'+encodeURIComponent(id)+'/response/plan');responseFetched.add(id)}catch(e){if(e.status===404)responseFetched.add(id);else responseErrors[id]=e.message||'Lỗi kết nối'}finally{responseLoading.delete(id);redrawPlan(id)}}
+    // A playbook choice or plan keeps running on the server when the page reloads.
+    // Follow it via the status endpoint and show the result as soon as it is saved.
+    async function watchResponse(id){
+      if(responseWatch.has(id)||responseLocal.has(id))return;responseWatch.add(id);
+      const enc='/api/alerts/'+encodeURIComponent(id)+'/response/';let lastStage=null,status=null;
+      try{
+        for(;;){
+          try{status=await api(enc+'status')}catch{break}
+          if(!status.running||responseLocal.has(id))break;
+          lastStage=status.stage;delete responseErrors[id];
+          if(status.stage==='playbook'){responsePlaybookBusy.add(id);responseBusy.delete(id)}else{responsePlaybookBusy.delete(id);responseBusy.add(id)}
+          redrawPlan(id);await new Promise(done=>setTimeout(done,4000));
+        }
+      }finally{
+        responseWatch.delete(id);
+        if(lastStage&&!responseLocal.has(id)){
+          responsePlaybookBusy.delete(id);responseBusy.delete(id);
+          try{responsePlaybooks[id]=await api(enc+'playbook')}catch{}
+          try{responsePlans[id]=await api(enc+'plan');responseFetched.add(id)}catch{}
+          if(status?.last_error)toast(status.last_error.error,true);else if(lastStage==='plan')toast('AI đã đề xuất kế hoạch; hãy duyệt từng hành động.');
+          redrawPlan(id);
+        }
+      }
+    }
     function selection(id){
       const p=responsePlans[id],approve=[],decline=[];
       const {grounded}=responseGuidance(p);
@@ -801,7 +836,13 @@
     }
     function wirePlans(root){
       root.querySelectorAll('[data-plan-retry]').forEach(b=>b.onclick=()=>loadPlan(b.dataset.planRetry));
-      root.querySelectorAll('[data-plan-create]').forEach(b=>b.onclick=async()=>{const id=b.dataset.planCreate;responseBusy.add(id);redrawPlan(id);try{responsePlans[id]=await api('/api/alerts/'+encodeURIComponent(id)+'/response/plan',{method:'POST'});toast('AI đã đề xuất kế hoạch; hãy duyệt từng hành động.')}catch(e){toast(e.message,true)}finally{responseBusy.delete(id);redrawPlan(id)}});
+      root.querySelectorAll('[data-plan-create]').forEach(b=>b.onclick=async()=>{const id=b.dataset.planCreate;let conflict=false;responseLocal.add(id);try{
+        // Step 1: the AI's playbook choice is shown as soon as it returns.
+        responsePlaybookBusy.add(id);redrawPlan(id);
+        try{responsePlaybooks[id]=await api('/api/alerts/'+encodeURIComponent(id)+'/response/playbook',{method:'POST'})}catch(e){toast(e.message,true);if(e.status===409)conflict=true}finally{responsePlaybookBusy.delete(id)}
+        if(conflict){redrawPlan(id);return}
+        // Step 2: the plan cites that playbook and MITRE D3FEND.
+        responseBusy.add(id);redrawPlan(id);try{responsePlans[id]=await api('/api/alerts/'+encodeURIComponent(id)+'/response/plan',{method:'POST'});toast('AI đã đề xuất kế hoạch; hãy duyệt từng hành động.')}catch(e){toast(e.message,true);if(e.status===409)conflict=true}finally{responseBusy.delete(id);redrawPlan(id)}}finally{responseLocal.delete(id);if(conflict)watchResponse(id)}});
       root.querySelectorAll('[data-plan-confirm]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-plan-box]').dataset.planBox;setPlanChoice(id,b.dataset.planConfirm,true);redrawPlan(id)});
       root.querySelectorAll('[data-plan-remove]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-plan-box]').dataset.planBox;setPlanChoice(id,b.dataset.planRemove,false);redrawPlan(id)});
       root.querySelectorAll('[data-plan-restore]').forEach(b=>b.onclick=()=>{const id=b.dataset.planRestore;restoreRemovedChoices(id);redrawPlan(id)});
@@ -1258,10 +1299,11 @@
       const report=data.report||a.investigation_report;
       if(!report)return '';
       const incident=data.id||report.incident_id||a.investigation?.incident_id;
-      if(incident&&responseIncidents[a.id]!==incident){delete responsePlans[a.id];delete responseErrors[a.id];responseFetched.delete(a.id);responseIncidents[a.id]=incident;}
+      if(incident&&responseIncidents[a.id]!==incident){delete responsePlans[a.id];delete responsePlaybooks[a.id];delete responseErrors[a.id];responseFetched.delete(a.id);responseIncidents[a.id]=incident;}
       const complete=data.status==='completed'||(!data.status&&a.ai_status==='completed'),p=a.playbook_proposal||{};
-      const playbook=p.status==='matched'&&p.playbook_text?`<details class="response-playbook"><summary>Playbook tham chiếu: ${esc(p.playbook_name||p.playbook_id||'Playbook')}</summary><p class="muted">Mã: ${esc(p.playbook_id||'Chưa ghi nhận')} · Nguồn: ${esc(p.playbook_source||'Chưa ghi nhận')}</p><pre class="detail">${esc(p.playbook_text)}</pre></details>`:'';
-      return `<details class="response-workspace" data-overview-workspace="response"><summary>Kế hoạch phản ứng</summary>${playbook}${complete?`<div data-plan-box="${esc(a.id)}">${planHTML(a.id)}</div>`:'<p>Hoàn tất điều tra trước khi lập kế hoạch phản ứng.</p>'}</details>`;
+      // Only an AI choice made for this investigation run is shown.
+      if(p.incident_id&&p.incident_id===incident&&!responsePlaybooks[a.id])responsePlaybooks[a.id]=p;
+      return `<details class="response-workspace" data-overview-workspace="response"><summary>Kế hoạch phản ứng</summary>${complete?`<div data-plan-box="${esc(a.id)}">${planHTML(a.id)}</div>`:'<p>Hoàn tất điều tra trước khi lập kế hoạch phản ứng.</p>'}</details>`;
     }
     function wireInvestigationOverview(box,data,a){
       box.querySelectorAll('details[data-overview-workspace]').forEach(section=>{
@@ -1273,7 +1315,7 @@
       if($('investigation-source'))$('investigation-source').onclick=()=>goSourceLog(a);
       if($('investigation-evidence'))$('investigation-evidence').onclick=()=>{dossierSection='evidence';loadDossier(a,false,true)};
       const plan=box.querySelector('[data-plan-box]');
-      if(plan){wirePlans(plan);loadPlan(String(a.id))}
+      if(plan){wirePlans(plan);loadPlan(String(a.id));watchResponse(String(a.id))}
     }
     function analystPanel(data){
       const s=data.summary,r=data.report||{},review=s.analyst_review;

@@ -151,11 +151,12 @@ console.log('Analyst and hypothesis UI render checks passed.');
 const responseSource=html.slice(html.indexOf('    function renderResponse('),html.indexOf('    async function loadKnowledge('));
 const elements={'response-history':{innerHTML:''}};
 scope.alerts=[{id:'alert-1',rule:{description:'SSH brute force'},agent:{name:'host-1'},timestamp:1,
-  investigation_report:{verdict:'malicious'},
-  playbook_proposal:{status:'matched',playbook_id:'PB-SSH-001',playbook_name:'SSH Brute Force Response',
-    playbook_source:'ssh_bruteforce.txt',playbook_text:'PLAYBOOK ID: PB-SSH-001\n<script>untrusted</script>'}}];
+  investigation_report:{verdict:'malicious',incident_id:'INV-1'},
+  playbook_proposal:{status:'matched',incident_id:'INV-1',playbook_id:'PB-SSH-001',playbook_name:'SSH Brute Force Response',
+    playbook_source:'ssh_bruteforce.txt',playbook_text:'PLAYBOOK ID: PB-SSH-001\n<script>untrusted</script>',
+    selection:{method:'ai',reason:'SCOPE khớp <b>SSH</b>'}}}];
 scope.responseHistory=[];scope.$=id=>elements[id];scope.goInvestigation=()=>{};
-vm.runInNewContext(responseSource+'\nthis.renderResponse=renderResponse;this.responsePlans=responsePlans;this.planHTML=planHTML;this.loadPlan=loadPlan;this.selection=selection;this.setPlanChoice=setPlanChoice;this.restoreRemovedChoices=restoreRemovedChoices;this.wirePlans=wirePlans;',scope);
+vm.runInNewContext(responseSource+'\nthis.renderResponse=renderResponse;this.responsePlans=responsePlans;this.responsePlaybooks=responsePlaybooks;this.planHTML=planHTML;this.loadPlan=loadPlan;this.selection=selection;this.setPlanChoice=setPlanChoice;this.restoreRemovedChoices=restoreRemovedChoices;this.wirePlans=wirePlans;',scope);
 scope.renderResponse([{action:'block_domain',status:'simulated',timestamp:1,name:'<script>x</script>',
   guidance_ids:['G1'],knowledge_guidance:{playbook_id:'PB-DNS'}}]);
 assert.match(elements['response-history'].innerHTML,/Chặn domain/);
@@ -165,13 +166,18 @@ const responsePanelSource=html.slice(html.indexOf('    function responsePanel(')
 vm.runInNewContext(responsePanelSource+'\nthis.responsePanel=responsePanel;',scope);
 const responseCard=scope.responsePanel({status:'completed',report:scope.alerts[0].investigation_report},scope.alerts[0]);
 assert.match(responseCard,/Kế hoạch phản ứng/);
-// The matched playbook is shown as a reference, with its text escaped.
-assert.match(responseCard,/Playbook tham chiếu: SSH Brute Force Response/);
+// The AI-chosen playbook for this investigation run is shown with its reason, text escaped.
+assert.match(responseCard,/Playbook AI chọn: SSH Brute Force Response/);
 assert.match(responseCard,/PB-SSH-001 · Nguồn: ssh_bruteforce\.txt/);
+assert.match(responseCard,/Lý do AI chọn: SCOPE khớp &lt;b&gt;SSH&lt;\/b&gt;/);
 assert.match(responseCard,/&lt;script&gt;untrusted&lt;\/script&gt;/);
 assert.doesNotMatch(responseCard,/<script>untrusted/);
-assert.doesNotMatch(scope.responsePanel({status:'completed',report:{verdict:'benign'}},
-  {...scope.alerts[0],playbook_proposal:{status:'no_match'}}),/Playbook tham chiếu/);
+// A choice made for an earlier investigation run is not shown.
+assert.doesNotMatch(scope.responsePanel({status:'completed',report:{verdict:'malicious',incident_id:'INV-2'}},
+  {...scope.alerts[0],id:'alert-2'}),/Playbook AI chọn/);
+scope.responsePlaybooks['alert-3']={status:'not_found',incident_id:'INV-3',selection:{reason:'Không playbook nào khớp'}};
+assert.match(scope.planHTML('alert-3'),/AI không tìm thấy playbook phù hợp trong kho tri thức/);
+delete scope.responsePlaybooks['alert-3'];
 assert.match(responseCard,/AI lập kế hoạch phản ứng/);
 assert.doesNotMatch(responseCard,/Duyệt từng đề xuất; hệ thống chỉ ghi nhận mô phỏng/);
 assert.doesNotMatch(responseCard,/Gợi ý có sẵn từ điều tra/);

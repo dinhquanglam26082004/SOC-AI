@@ -1,5 +1,6 @@
 PLAYBOOK ID: PB-EXT-CICIDS
 NAME: Tài liệu tham chiếu bộ dữ liệu công khai CICIDS2017 và CSE-CIC-IDS2018 (CICIDS2017 and CSE-CIC-IDS2018 public dataset reference)
+TYPE: reference
 Provenance: Tóm tắt tuyển chọn, rà soát 2026-11-02. Sources: https://www.unb.ca/cic/datasets/ids-2017.html và https://www.unb.ca/cic/datasets/ids-2018.html . Chỉ là hướng dẫn tham chiếu; đây là bộ dữ liệu nghiên cứu lịch sử, không phải sự kiện của SOC hiện hành.
 CICIDS2017 bao gồm hoạt động hợp lệ, tấn công dò mật khẩu SSH/FTP, DoS, DDoS, tấn công web, xâm nhập và kịch bản botnet. Nhà phát hành cung cấp bản bắt gói và dữ liệu CSV luồng có nhãn. CSE-CIC-IDS2018 cũng bao gồm dò mật khẩu, DoS/DDoS, tấn công web và các kịch bản khác.
 Local application guidance: dùng mô tả kịch bản để tổ chức câu hỏi điều tra. Nhãn luồng không chứng minh lý do một cảnh báo địa phương cụ thể được kích hoạt. Các cột đặc trưng CICFlowMeter không ánh xạ một-một sang trường conn của Zeek hoặc sự kiện xác thực Wazuh. Quan sát chỉ ở lớp mạng không thể xác định ai đã đăng nhập thành công hoặc lệnh nào đã được thực thi. Phải tách IP, mốc thời gian và nhãn của bộ dữ liệu khỏi bằng chứng vận hành. Kiểm tra điều khoản truy cập và trích dẫn của nhà phát hành trước khi tải hoặc phân phối bản bắt thô. Mục kiến thức này không chứa bản ghi PCAP/CSV thô và không huấn luyện hoặc tinh chỉnh Qwen3.
