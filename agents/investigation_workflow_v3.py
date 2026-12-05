@@ -1,7 +1,9 @@
 """V3: one evidence loop around a shared board of hypotheses and questions.
 
-The AI writes the hypotheses and questions, chooses every tool call, judges the
-evidence and decides when to conclude. Code only runs the chosen read-only
+The AI forms initial hypotheses from the supplied context, derives questions,
+chooses every tool call, judges the evidence and decides when to conclude.
+Initial hypotheses stay on the board; evidence-driven questions can be added.
+Their tentative kinds do not constrain the final verdict. Code runs the read-only
 calls, limits citations to evidence the model was actually shown, and applies
 one generic stop rule: a round that brought no new information is followed by a
 final round that must conclude. There is no rule-to-tool or alert-type mapping:
@@ -18,7 +20,7 @@ import time
 from copy import deepcopy
 from typing import Annotated, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from agents.investigation_context import bounded
 from agents.investigation_evidence_rank import pack_ranked, size
@@ -74,6 +76,7 @@ EvidenceRefs = Annotated[list[Reference], Field(max_length=4)]
 
 class PlannedHypothesis(StructuredOutput):
     id: Label
+    # Initial interpretation only, retained for audit/dashboard compatibility.
     kind: Literal['malicious', 'benign', 'uncertain']
     statement: Statement
 
@@ -92,9 +95,18 @@ class ChosenAction(StructuredOutput):
 
 
 class InvestigationPlanV3(StructuredOutput):
-    hypotheses: list[PlannedHypothesis] = Field(min_length=1, max_length=4)
+    hypotheses: list[PlannedHypothesis] = Field(min_length=2, max_length=4)
     questions: list[PlannedQuestion] = Field(min_length=1, max_length=4)
     actions: list[ChosenAction] = Field(min_length=1, max_length=4)
+
+    @model_validator(mode='after')
+    def require_competing_hypotheses(self):
+        if len({h.id for h in self.hypotheses}) != len(self.hypotheses):
+            raise ValueError('Initial hypothesis IDs must be unique.')
+        kinds = {h.kind for h in self.hypotheses}
+        if 'malicious' not in kinds or not kinds.intersection({'benign', 'uncertain'}):
+            raise ValueError('Initial plan requires a malicious and a benign or uncertain hypothesis.')
+        return self
 
 
 class QuestionStatus(StructuredOutput):
@@ -205,7 +217,7 @@ def assessment_grammar(tools, question_ids, hypothesis_ids, visible, new_ids, *,
     return {'$defs': defs, **(branches[0] if len(branches) == 1 else {'anyOf': branches})}
 
 
-# --- Request identity and verdict consistency (generic; no tool or rule knowledge) ---
+# --- Request identity (generic; no tool or rule knowledge) ---
 
 def request_key(tool, arguments):
     """What the AI asked for: the tool and its given arguments, without the page size."""
@@ -225,25 +237,6 @@ def duplicate_outcome(action, prior, origin_round, key):
             'returned_count': prior.get('returned_count'), 'observations': deepcopy(prior.get('observations') or {}),
             'call_id': prior.get('call_id'), 'cache_hit': True, 'executed': False, 'request_key': key,
             'duplicate_of_status': prior.get('status')}
-
-
-def verdict_conflict(verdict, hypotheses, statuses):
-    """Why a verdict does not follow from the hypothesis board, or None when it does."""
-    if verdict == 'inconclusive':
-        return None
-    state = {h['id']: (statuses.get(h['id']) or {}).get('status', 'open') for h in hypotheses}
-    kinds = {h['id']: h['kind'] for h in hypotheses}
-    supported = {kinds[i] for i, s in state.items() if s == 'supported'}
-    if {'malicious', 'benign'} <= supported:
-        return 'Competing malicious and benign hypotheses are both marked supported; the verdict is not determined.'
-    if verdict == 'malicious' and 'malicious' not in supported:
-        return 'The malicious verdict has no supported malicious hypothesis on the investigation board.'
-    if verdict == 'benign':
-        if 'benign' not in supported:
-            return 'The benign verdict has no supported benign hypothesis on the investigation board.'
-        if any(kinds[i] == 'malicious' and s != 'refuted' for i, s in state.items()):
-            return 'The benign verdict leaves a malicious hypothesis unrefuted.'
-    return None
 
 
 def resolve_refs(assessment, aliases):
@@ -575,7 +568,8 @@ class LoopWorkflow(InvestigationGraph):
             if allowance < 900:
                 continue
             packed = pack_ranked(evidence, allowance, question=' '.join(q['text'] for q in board['questions']),
-                                 preferred=preferred, guidance_budget=240, first=self._query_order(rounds))
+                                 preferred=preferred, guidance_budget=min(768, allowance // 3),
+                                 first=self._query_order(rounds))
             counts = packed.pop('context_coverage', {})
             packed.pop('allowed_factual_evidence_ids', None)
             packed['shown_of_total'] = [counts.get('factual_evidence_items_in_context', 0),
@@ -739,7 +733,8 @@ class LoopWorkflow(InvestigationGraph):
             item = hyp_status.get(h['id'])
             refs = item['evidence_ids'] if item else []
             state = item['status'] if item else 'open'
-            hypotheses.append({'id': h['id'], 'statement': item['rationale'] if item else h['statement'],
+            # Preserve the starting hypothesis; its assessment rationale is journaled on the board.
+            hypotheses.append({'id': h['id'], 'statement': h['statement'],
                                'status': state, 'evidence_ids': refs,
                                'supporting': refs if state == 'supported' else [],
                                'refuting': refs if state == 'refuted' else [],
@@ -769,13 +764,6 @@ class LoopWorkflow(InvestigationGraph):
                  'unresolved': conclusion is None,
                  'observations': observations, 'review_checks': [], 'context_truncated': False}
         report = self._verify(state)['report']
-        conflict = board and conclusion and verdict_conflict(conclusion.verdict, board['hypotheses'],
-                                                             board['hypothesis_status'])
-        if conflict:
-            # The AI's own board does not support its verdict: keep model_verdict, hold the decision.
-            report.update(verdict='inconclusive', confidence=None, needs_analyst=True, review_status='pending')
-            report['policy_adjustments'] = list(dict.fromkeys(report.get('policy_adjustments', []) + [conflict]))
-            report['review_reasons'] = list(dict.fromkeys(report.get('review_reasons', []) + [conflict]))
         report['investigation_engine'] = ENGINE
         report['stop_reason'] = stop
         self.progress('saving', 6)

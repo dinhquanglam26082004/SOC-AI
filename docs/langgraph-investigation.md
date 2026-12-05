@@ -11,6 +11,45 @@ The workflow uses one local Ollama model (Qwen3:8b). No endpoint shell, arbitrar
 SQL, live process inspection, public threat-intelligence lookup or response
 execution tool is provided. Recommendations require analyst review.
 
+## Adaptive V3: initial hypotheses and evidence-driven questions
+
+With `SOC_AI_INVESTIGATION_ENGINE=adaptive_v3`, the initial planning call receives
+the supplied alert context (rule, entities and available raw-log excerpt), granted
+scope, tool capabilities and partial source samples. The prompt requests
+**2–4 competing hypotheses**, with at least one `malicious` and one `benign`
+or `uncertain` explanation, matching the original prompt. The transport grammar requires at least two entries; local
+validation rejects missing kinds and duplicate hypothesis IDs. The initial
+`kind` remains tentative, not a verdict; final conclusions still follow evidence.
+
+The AI derives concrete questions from these hypotheses and context gaps, then
+chooses read-only tool calls to answer them. Later assessments keep the initial
+hypothesis statements, update their evidence-based status, retain answered
+questions, and may add questions for new evidence-driven gaps needed to conclude.
+There is no separate hypothesis-rewriting stage or extra model call. The report
+preserves the initial statements; assessment rationales remain in the audit and
+question/task assessments.
+
+The original assessment prompt requests malicious only with a supported malicious
+hypothesis, benign only with a supported benign hypothesis and all malicious
+hypotheses refuted, otherwise inconclusive. Answering every question does not
+itself establish maliciousness or safety. Evidence-reference, corroboration,
+authorization, source-limit and analyst-review checks still apply; insufficient
+evidence remains `inconclusive`. This changes new planning/assessment calls, not
+historical reports or stored hypothesis statements.
+
+The active planning, assessment, brevity and final-round prompt constants
+exactly match original commit `2794f89`: Vietnamese prose and `Text<=150 chars.`.
+The 15:10-based prompt with a competing pair is a discussion-only version, not
+the active prompt. The later pretrained/MITRE additions, English-only output
+and 40-word target are not active. Evidence ordering, provenance display and
+runtime records are retained. Local pair validation allows `benign` or
+`uncertain` so it does not reject output permitted by the original prompt.
+
+Reference packing allows at most 768 bytes and one third of the remaining
+evidence allowance, so a guidance excerpt plus metadata can fit without taking
+over the factual evidence budget. Prompt/context regression checks use mocked
+models; passing them does not establish live-model reasoning quality.
+
 ## Workflow
 
 New investigations default to `AI_GRAPH_PROGRESS_MODE=true`: there is no fixed
@@ -255,6 +294,13 @@ available for controlled rollback.
 Investigations shows the recorded stage, elapsed time, model/tool counters,
 verdict, stop reason, hypotheses and unknowns. Evidence, tool history and model
 call metadata load on selection in pages of 20, not on every timer tick.
+The evidence list and its numbered links follow the earliest completed tool
+return containing each ID, preserving that return's item order. Cached/repeated
+returns do not duplicate or move an existing ID. Records without a matching
+completed return remain inspectable at the end in collection insertion order.
+An ordering revision keeps pagination and numbered links on one snapshot while
+tools finish. Event timestamps remain visible; workflow evidence readers and
+report timelines retain event chronology. No stored evidence IDs are changed.
 The default **AI activity** tab appears above the report. It combines persisted
 workflow steps and model/tool calls in chronological order. Expand an entry to
 see a tool's documented purpose, query parameters, outcome, returned record

@@ -1,0 +1,68 @@
+<div id="soc-log-preview" class="viz-dotted-background">
+  <style>
+    #soc-log-preview {padding:20px 0;color-scheme:dark}
+    #soc-log-preview .soc-window {background:#0c1726;color:#dce5f1;font:14px/1.55 system-ui,sans-serif;border:1px solid #26384e;border-radius:12px;overflow:hidden}
+    #soc-log-preview .soc-top {padding:20px 24px;border-bottom:1px solid #26384e;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    #soc-log-preview .soc-brand {color:#92acc7;font-size:12px;letter-spacing:.08em}
+    #soc-log-preview h2 {font-size:20px;margin:4px 0 0;font-weight:600}
+    #soc-log-preview .soc-muted {color:#9aadc4;font-size:12px}
+    #soc-log-preview .soc-tabs {display:flex;gap:24px;padding:0 24px;border-bottom:1px solid #26384e;flex-wrap:wrap}
+    #soc-log-preview .soc-tabs span {padding:12px 0;color:#9aadc4}
+    #soc-log-preview .soc-tabs .soc-active {color:#8cd5e8;border-bottom:2px solid #6cbad1}
+    #soc-log-preview .soc-content {padding:22px 24px}
+    #soc-log-preview .soc-log > summary {font-size:16px;font-weight:600;cursor:pointer;padding:0 0 14px}
+    #soc-log-preview .soc-count {font-size:12px;font-weight:400;color:#9aadc4;margin-left:8px}
+    #soc-log-preview .soc-table-wrap {overflow-x:auto}
+    #soc-log-preview table {width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+    #soc-log-preview th {color:#9aadc4;font-size:12px;font-weight:500;background:#101e2f}
+    #soc-log-preview th,#soc-log-preview td {padding:13px 10px;border-bottom:1px solid #26384e;vertical-align:top}
+    #soc-log-preview .soc-num {color:#8196ae;width:25px}
+    #soc-log-preview .soc-step {background:transparent;border:0;color:#e0e9f5;font:inherit;text-align:left;padding:0;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+    #soc-log-preview .soc-step:hover {color:#8cd5e8}
+    #soc-log-preview button:focus-visible {outline:2px solid #8cd5e8;outline-offset:5px}
+    #soc-log-preview .soc-badge {white-space:nowrap;display:inline-block;border-radius:5px;padding:2px 7px;font-size:11px;background:#152c2a;color:#98d7bc}
+    #soc-log-preview .soc-running {background:#153044;color:#9bd7f2}
+    #soc-log-preview .soc-result {background:#172b3b;color:#a6c9e7}
+    #soc-log-preview .soc-time {font-variant-numeric:tabular-nums;white-space:nowrap;color:#b2c1d3}
+    #soc-log-preview .soc-detail td {background:#101e2e;padding:16px 22px 20px}
+    #soc-log-preview .soc-detail dl {margin:0;display:grid;grid-template-columns:125px 1fr;gap:8px 16px}
+    #soc-log-preview dt {color:#9aadc4}
+    #soc-log-preview dd {margin:0;overflow-wrap:anywhere}
+    #soc-log-preview code {color:#9bd7f2;font:12px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+    #soc-log-preview .soc-evidence {color:#8cd5e8;text-decoration:underline;text-underline-offset:3px}
+    #soc-log-preview .soc-bottom {margin-top:14px;color:#9aadc4;font-size:12px}
+    @media(max-width:600px){#soc-log-preview .soc-content{padding:16px 10px}#soc-log-preview .soc-top{padding:16px}#soc-log-preview th,#soc-log-preview td{padding:11px 7px}#soc-log-preview .soc-detail dl{grid-template-columns:1fr;gap:4px}#soc-log-preview dd{margin-bottom:8px}}
+  </style>
+  <section class="soc-window" aria-label="Mẫu nhật ký điều tra dạng bảng">
+    <header class="soc-top"><div><div class="soc-brand">SOC-AI / ĐIỀU TRA</div><h2>Điều tra cảnh báo Rootcheck</h2><div class="soc-muted">Agent 007 · PID 6778 · 05/12/2026 · GMT+7</div></div><span class="soc-muted">Bản xem trước · dữ liệu minh họa</span></header>
+    <nav class="soc-tabs" aria-label="Vị trí trong hồ sơ"><span>Tổng quan</span><span>Bằng chứng</span><span class="soc-active">Hoạt động điều tra</span></nav>
+    <div class="soc-content">
+      <details class="soc-log" open><summary>Nhật ký điều tra <span class="soc-count">7 bước đã ghi nhận</span></summary>
+        <div class="soc-table-wrap"><table aria-label="Các bước điều tra theo thời gian"><thead><tr><th scope="col">#</th><th scope="col">Bước thực hiện</th><th scope="col">Trạng thái</th><th scope="col">Bắt đầu</th><th scope="col">Thời lượng</th></tr></thead><tbody id="soc-preview-rows"></tbody></table></div>
+        <div class="soc-bottom">Thời gian thực thi có thể chồng lấp giữa bước điều phối và lượt gọi AI; không cộng các dòng thành tổng thời gian.</div>
+      </details>
+    </div>
+  </section>
+  <script>
+    (()=>{
+      const root=document.getElementById('soc-log-preview');
+      const rows=[
+        ['Kiểm tra phạm vi cảnh báo','Hoàn thành','11:46:31','0 giây','stage','Phạm vi đã được xác định cho Agent 007 và cảnh báo đang điều tra.'],
+        ['Đọc cảnh báo gốc','Có kết quả','11:46:31','0 giây','get_alert','Đã đọc cảnh báo gốc để khởi tạo hồ sơ. Kết quả này chưa xác nhận có rootkit.'],
+        ['AI lập kế hoạch','Hoàn thành','11:46:31','1 phút 19 giây','stage','Xây giả thuyết ban đầu và câu hỏi từ ngữ cảnh cảnh báo.'],
+        ['AI chọn công cụ điều tra','Đã nhận phản hồi','11:46:31','1 phút 19 giây','v3_planner','Đã nhận phản hồi từ model; trạng thái này không đồng nghĩa đã có kết quả truy vấn.'],
+        ['Ghi nhận kế hoạch ban đầu','Hoàn thành','11:47:51','0 giây','v3_planner','Lưu giả thuyết và các câu hỏi ban đầu để theo dõi trong quá trình điều tra.'],
+        ['Điều tra bằng chứng hiện có','Hoàn thành','11:47:51','2 phút 12 giây','stage','Đã hoàn thành bước điều phối này; kết luận sự cố vẫn phụ thuộc bằng chứng và kiểm chứng.'],
+        ['Kiểm tra dấu hiệu ẩn tiến trình','Đang chạy','11:50:03','Đang cập nhật','search_rootkit_evidence','Q1 · Tiến trình 6778 có thực sự bị ẩn không?']
+      ];
+      const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      root.querySelector('#soc-preview-rows').innerHTML=rows.map((r,i)=>`<tr><td class="soc-num">${i+1}</td><td><button class="soc-step" aria-expanded="${i===3}" aria-controls="soc-step-${i}"><span aria-hidden="true">${i===3?'▾':'▸'}</span>${esc(r[0])}</button></td><td><span class="soc-badge ${i===6?'soc-running':i===1||i===3?'soc-result':''}">${r[1]}</span></td><td class="soc-time">${r[2]}</td><td class="soc-time">${r[3]}</td></tr><tr class="soc-detail" id="soc-step-${i}" ${i===3?'':'hidden'}><td colspan="5"><dl><dt>Nội dung</dt><dd>${esc(r[5])}</dd><dt>Loại bản ghi</dt><dd>${i===3?'Lượt gọi AI':i===4?'Lưu kế hoạch':i===1||i===6?'Công cụ':'Bước điều phối'}</dd><dt>Tên gốc</dt><dd><code>${r[4]}</code></dd>${i===3?'<dt>Kết quả</dt><dd>Phản hồi lập kế hoạch đã được ghi nhận. Mở dòng công cụ tương ứng để xem tham số, kết quả và bằng chứng.</dd>':''}</dl></td></tr>`).join('');
+      root.querySelectorAll('.soc-step').forEach(b=>b.addEventListener('click',()=>{
+        const open=b.getAttribute('aria-expanded')!=='true';
+        b.setAttribute('aria-expanded',String(open));
+        root.querySelector('#'+b.getAttribute('aria-controls')).hidden=!open;
+        b.querySelector('span').textContent=open?'▾':'▸';
+      }));
+    })();
+  </script>
+</div>

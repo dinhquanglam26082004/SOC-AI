@@ -1,0 +1,137 @@
+<div id="soc-reasoning-review">
+  <style>
+    #soc-reasoning-review{color-scheme:dark;--sr-bg:#0c1726;--sr-surface:#080f1a;--sr-head:#111e30;--sr-line:#26384e;--sr-text:#e0e9f5;--sr-muted:#9aadc4;--sr-link:#71d5ec;--sr-selected:#15273b;font:13px/1.6 Inter,Segoe UI,sans-serif;color:var(--sr-text)}
+    #soc-reasoning-review *{box-sizing:border-box}
+    #soc-reasoning-review [hidden]{display:none!important}
+    #soc-reasoning-review .sr-app{background:var(--sr-bg);border:1px solid var(--sr-line);border-radius:10px;overflow:hidden}
+    #soc-reasoning-review .sr-header{padding:20px 24px 16px;border-bottom:1px solid var(--sr-line)}
+    #soc-reasoning-review .sr-eyebrow{font-size:11px;color:var(--sr-muted);letter-spacing:.06em}
+    #soc-reasoning-review h2{margin:5px 0;font-size:18px;line-height:1.45;font-weight:600;color:var(--sr-text)}
+    #soc-reasoning-review h3{font-size:13px;margin:0;font-weight:600;color:var(--sr-text)}
+    #soc-reasoning-review p{margin:0;color:var(--sr-text)}
+    #soc-reasoning-review .sr-meta{display:flex;gap:8px 20px;flex-wrap:wrap;color:var(--sr-muted);font-size:12px}
+    #soc-reasoning-review .sr-meta span{color:var(--sr-muted)}
+    #soc-reasoning-review .sr-meta strong{font-weight:500;color:#f1cc87}
+    #soc-reasoning-review .sr-tabs{display:flex;border-bottom:1px solid var(--sr-line);padding:0 24px;gap:24px;font-size:12px;color:var(--sr-muted)}
+    #soc-reasoning-review .sr-tabs span{padding:11px 0}
+    #soc-reasoning-review .sr-tabs .sr-active{color:var(--sr-link);border-bottom:2px solid var(--sr-link)}
+    #soc-reasoning-review .sr-main{padding:20px 24px}
+    #soc-reasoning-review .sr-hypothesis{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding-bottom:20px}
+    #soc-reasoning-review .sr-hid{height:30px;display:flex;align-items:center;justify-content:center;background:var(--sr-head);border:1px solid var(--sr-line);border-radius:5px;color:var(--sr-link);font:12px/1.5 Consolas,monospace}
+    #soc-reasoning-review .sr-hlabel{display:flex;gap:8px 16px;align-items:baseline;flex-wrap:wrap;margin-bottom:5px;color:var(--sr-muted);font-size:12px}
+    #soc-reasoning-review .sr-hstatus{font-size:11px;color:#a0dbbf}
+    #soc-reasoning-review .sr-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px}
+    #soc-reasoning-review .sr-small{font-size:12px;color:var(--sr-muted)}
+    #soc-reasoning-review .sr-table-shell{border:1px solid var(--sr-line);border-radius:7px;overflow:hidden}
+    #soc-reasoning-review table{width:100%;border-collapse:collapse;table-layout:fixed;color:var(--sr-text);text-align:left;font:inherit}
+    #soc-reasoning-review col.sr-c-question{width:40%}
+    #soc-reasoning-review col.sr-c-answer{width:42%}
+    #soc-reasoning-review col.sr-c-evidence{width:18%}
+    #soc-reasoning-review th{background:var(--sr-head);color:var(--sr-muted);padding:11px 14px;font-size:11px;font-weight:500;text-align:left;letter-spacing:.03em}
+    #soc-reasoning-review td{border-top:1px solid var(--sr-line);padding:13px 14px;vertical-align:top;font-size:12px;color:var(--sr-text);overflow-wrap:anywhere}
+    #soc-reasoning-review button{font:inherit;color:var(--sr-text);cursor:pointer}
+    #soc-reasoning-review button:focus-visible,#soc-reasoning-review summary:focus-visible{outline:2px solid var(--sr-link);outline-offset:3px}
+    #soc-reasoning-review .sr-question{display:flex;gap:10px;align-items:baseline;border:0;background:transparent;padding:0;text-align:left;width:100%;line-height:1.6}
+    #soc-reasoning-review .sr-question:hover{color:var(--sr-link)}
+    #soc-reasoning-review .sr-question[aria-expanded="true"]{color:var(--sr-link)}
+    #soc-reasoning-review .sr-qid{font:11px/1.6 Consolas,monospace;color:var(--sr-muted);flex:none}
+    #soc-reasoning-review .sr-answer{margin-bottom:5px}
+    #soc-reasoning-review .sr-status{font-size:11px;color:#a0dbbf}
+    #soc-reasoning-review .sr-unresolved{color:#f1cc87}
+    #soc-reasoning-review .sr-evidence-links{display:flex;gap:5px 10px;flex-wrap:wrap}
+    #soc-reasoning-review .sr-evidence{border:0;background:transparent;padding:0;color:var(--sr-link);font-size:12px;text-align:left;line-height:1.6}
+    #soc-reasoning-review .sr-evidence:hover{text-decoration:underline}
+    #soc-reasoning-review .sr-detail-cell{padding:0;background:var(--sr-surface)}
+    #soc-reasoning-review .sr-method{padding:16px 18px 18px}
+    #soc-reasoning-review .sr-method-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    #soc-reasoning-review .sr-close{border:1px solid var(--sr-line);border-radius:4px;background:var(--sr-head);padding:3px 9px;color:var(--sr-muted);font-size:11px}
+    #soc-reasoning-review .sr-action{padding:12px 14px;border:1px solid var(--sr-line);border-radius:6px;background:var(--sr-bg)}
+    #soc-reasoning-review .sr-action+.sr-action{margin-top:10px}
+    #soc-reasoning-review .sr-action-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:9px}
+    #soc-reasoning-review .sr-action-title strong{font-size:12px;font-weight:500;color:var(--sr-text)}
+    #soc-reasoning-review dl{margin:0;display:grid;grid-template-columns:minmax(110px,22%) minmax(0,1fr);gap:8px 16px;font-size:12px}
+    #soc-reasoning-review dt{color:var(--sr-muted)}
+    #soc-reasoning-review dd{color:var(--sr-text);margin:0;overflow-wrap:anywhere;font-weight:400}
+    #soc-reasoning-review code{font:11px/1.6 Consolas,monospace;color:var(--sr-link)}
+    #soc-reasoning-review details{margin-top:10px}
+    #soc-reasoning-review summary{cursor:pointer;color:var(--sr-muted);font-size:12px}
+    #soc-reasoning-review pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;padding:12px;background:var(--sr-surface);border:1px solid var(--sr-line);border-radius:5px;color:var(--sr-text);font:11px/1.6 Consolas,monospace}
+    #soc-reasoning-review .sr-explanation{margin:10px 0 18px;font-size:11px;color:var(--sr-muted)}
+    #soc-reasoning-review .sr-evidence-panel{border:1px solid var(--sr-line);border-radius:7px;background:var(--sr-surface);margin-top:14px;padding:16px}
+    #soc-reasoning-review .sr-audit{margin-top:18px;border-top:1px solid var(--sr-line);padding-top:13px}
+    #soc-reasoning-review .sr-audit>summary{font-size:13px;font-weight:600;color:var(--sr-text)}
+    #soc-reasoning-review .sr-audit-line{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--sr-line);font-size:12px;color:var(--sr-muted)}
+    #soc-reasoning-review .sr-audit-line span:nth-child(2){color:var(--sr-text)}
+    @media(max-width:700px){#soc-reasoning-review .sr-header{padding:16px}#soc-reasoning-review .sr-main{padding:16px 10px}#soc-reasoning-review .sr-tabs{padding:0 16px;gap:16px}#soc-reasoning-review th,#soc-reasoning-review td{padding:10px 8px}#soc-reasoning-review col.sr-c-question{width:44%}#soc-reasoning-review col.sr-c-answer{width:38%}#soc-reasoning-review col.sr-c-evidence{width:18%}#soc-reasoning-review .sr-question{display:block}#soc-reasoning-review .sr-qid{display:block;margin-bottom:3px}#soc-reasoning-review dl{grid-template-columns:1fr;gap:3px}#soc-reasoning-review dd{margin-bottom:7px}}
+    @media(pointer:coarse){#soc-reasoning-review .sr-question,#soc-reasoning-review .sr-evidence,#soc-reasoning-review .sr-close{min-height:44px}}
+  </style>
+  <section class="sr-app" aria-label="Mẫu bố cục liên kết giả thuyết, câu hỏi và bằng chứng">
+    <header class="sr-header">
+      <div class="sr-eyebrow">SOC-AI · MẪU BỐ CỤC ĐỀ XUẤT</div>
+      <h2>Possible kernel level rootkit</h2>
+      <div class="sr-meta"><span>Luồng điều tra: Đã kết thúc</span><span>Kết luận: <strong>Chưa đủ cơ sở</strong></span></div>
+    </header>
+    <nav class="sr-tabs" aria-label="Vị trí trong hồ sơ"><span>Tổng quan</span><span class="sr-active">Quá trình điều tra</span><span>Bằng chứng</span></nav>
+    <div class="sr-main">
+      <section class="sr-hypothesis" aria-label="Giả thuyết ban đầu">
+        <span class="sr-hid">H1</span>
+        <div><div class="sr-hlabel"><span>Giả thuyết ban đầu</span><span class="sr-hstatus">Đánh giá của AI: Được ủng hộ</span></div><p>Tiến trình 6778 bị ẩn khỏi /proc, chỉ ra khả năng rootkit kernel.</p></div>
+      </section>
+      <div class="sr-section-heading"><h3>Kiểm chứng H1</h3><span class="sr-small">4/5 câu hỏi đã được AI trả lời</span></div>
+      <div class="sr-table-shell"><table aria-label="Câu hỏi, câu trả lời của AI và bằng chứng liên quan">
+        <colgroup><col class="sr-c-question"><col class="sr-c-answer"><col class="sr-c-evidence"></colgroup>
+        <thead><tr><th scope="col">Câu hỏi kiểm chứng</th><th scope="col">Trả lời của AI</th><th scope="col">Bằng chứng</th></tr></thead>
+        <tbody id="sr-question-rows"></tbody>
+      </table></div>
+      <p class="sr-explanation">Câu trả lời và đánh giá giả thuyết là nhận định của AI trong hồ sơ, không đồng nghĩa sự cố đã được xác nhận. Nhấn câu hỏi để xem cách kiểm tra.</p>
+      <section class="sr-evidence-panel" id="sr-evidence-panel" aria-label="Bằng chứng được chọn" aria-live="polite" hidden></section>
+      <details class="sr-audit"><summary>Nhật ký điều tra <span class="sr-small">· các bước theo thời gian</span></summary>
+        <div class="sr-audit-line"><span>11:46:31</span><span>AI lập kế hoạch</span><span>Hoàn thành</span></div>
+        <div class="sr-audit-line"><span>11:47:51</span><span>Tra cứu Kernel &amp; Host</span><span>Có kết quả</span></div>
+        <div class="sr-audit-line"><span>11:47:51</span><span>Tra cứu sự kiện xác thực</span><span>Bị giới hạn</span></div>
+        <div class="sr-audit-line"><span>11:48:46</span><span>Tra cứu thay đổi tệp</span><span>Không có bản ghi khớp</span></div>
+        <div class="sr-audit-line"><span>11:50:03</span><span>Lưu kết quả điều tra</span><span>Hoàn thành</span></div>
+        <p class="sr-explanation">Trích một số bước để minh họa vị trí nhật ký. Khi triển khai vẫn giữ toàn bộ các bước.</p>
+      </details>
+    </div>
+  </section>
+  <script>
+    (()=>{
+      const root=document.getElementById('soc-reasoning-review');
+      const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const commonEvidence=[['#22','EV-886d6086c01205fc13f3a609'],['#24','EV-2ac267f008692d83d18c937c'],['#25','EV-04bb9c6527c7bebf53ef6f0c']];
+      const questions=[
+        {id:'Q1',question:'Tiến trình 6778 có thực sự bị ẩn không?',answer:'Tiến trình 6778 có thực sự bị ẩn.',done:true,evidence:commonEvidence,actions:[{round:1,tool:'Tra cứu Kernel & Host',name:'search_rootkit_evidence',why:'Kiểm tra xem tiến trình 6778 có bị ẩn thực sự không.',result:'4 mục trả về',reuse:false}]},
+        {id:'Q2',question:'Có module kernel nào lạ không?',answer:'Không có module kernel lạ.',done:true,evidence:[['Xem 1 bản ghi','EV-69df54634b51177ebfce6377']],actions:[{round:1,tool:'Tra cứu Kernel & Host',name:'search_rootkit_evidence',why:'Xác định các module kernel lạ.',result:'Dùng lại kết quả truy vấn trước',reuse:true}]},
+        {id:'Q3',question:'Có sự thay đổi nào trong /proc không?',answer:'Có sự thay đổi trong /proc.',done:true,evidence:commonEvidence,actions:[{round:1,tool:'Tra cứu Kernel & Host',name:'search_rootkit_evidence',why:'Phát hiện thay đổi trong /proc.',result:'Dùng lại kết quả truy vấn trước',reuse:true}]},
+        {id:'Q4',question:'Có kết quả auth nào đáng ngờ không?',answer:'Không có kết quả auth đáng ngờ.',done:true,evidence:[['Xem 1 bản ghi','EV-144f012ae7c76f4f1b491b9e']],actions:[{round:1,tool:'Tra cứu sự kiện xác thực',name:'search_auth_events',why:'Kiểm tra kết quả auth đáng ngờ.',result:'20 bản ghi trả về · Kết quả bị giới hạn',reuse:false}]},
+        {id:'Q5',question:'Có sự thay đổi nào trong /etc/hosts.allow hoặc /etc/hosts.deny không?',answer:'',done:false,evidence:[],actions:[{round:2,tool:'Tra cứu thay đổi tệp',name:'search_file_changes',why:'Kiểm tra các thay đổi trong các tệp cấu hình có thể chỉ ra rootkit.',result:'0 bản ghi khớp',reuse:false},{round:3,tool:'Tra cứu thay đổi tệp',name:'search_file_changes',why:'Xác định sự thay đổi trong các tệp cấu hình có thể liên quan đến rootkit.',result:'Dùng lại kết quả đã lưu · Không truy vấn mới',reuse:true}]}
+      ];
+      const dataState={selected:'Q1'};
+      const argsFor=q=>({agent_id:'002',ip:null,limit:20,since:'2026-12-03T10:39:03.872000Z',until:'2026-12-03T11:09:03.872000Z',...(q.id==='Q4'?{username:'root'}:q.id==='Q5'?{file_path:'/etc/hosts.allow,/etc/hosts.deny'}:{pid:6778})});
+      const method=q=>`<div class="sr-method"><div class="sr-method-title"><h3>Cách kiểm tra · ${q.id}</h3><button type="button" class="sr-close" data-close-method="${q.id}">Thu gọn</button></div>${q.actions.map(a=>`<article class="sr-action"><div class="sr-action-title"><strong>${esc(a.tool)}</strong><span class="sr-small">Lượt ${a.round} · ${a.reuse?'Dùng lại':'Thực thi'}</span></div><dl><dt>Lý do lựa chọn</dt><dd>${esc(a.why)}</dd><dt>Kết quả công cụ</dt><dd>${esc(a.result)}</dd>${a.reuse?'<dt>Thực thi</dt><dd>Không gọi công cụ mới; dùng kết quả đã lưu cho câu hỏi này.</dd>':''}</dl><details><summary>Tên công cụ và tham số đã lưu</summary><pre>${esc(JSON.stringify({tool:a.name,arguments:argsFor(q)},null,2))}</pre></details></article>`).join('')}</div>`;
+      root.querySelector('#sr-question-rows').innerHTML=questions.map(q=>`<tr><td><button type="button" class="sr-question" data-question="${q.id}" aria-expanded="${q.id===dataState.selected}" aria-controls="sr-method-${q.id}"><span class="sr-qid">${q.id}</span><span>${esc(q.question)}</span></button></td><td>${q.answer?`<p class="sr-answer">${esc(q.answer)}</p>`:''}<span class="sr-status ${q.done?'':'sr-unresolved'}">${q.done?'Đã trả lời':'Chưa đủ cơ sở trả lời'}</span></td><td><div class="sr-evidence-links">${q.evidence.length?q.evidence.map((e,i)=>`<button type="button" class="sr-evidence" data-evidence-q="${q.id}" data-evidence-index="${i}">${esc(e[0])}</button>`).join(''):'<span class="sr-small">Chưa có bằng chứng được dẫn</span>'}</div></td></tr><tr id="sr-method-${q.id}" ${q.id===dataState.selected?'':'hidden'}><td colspan="3" class="sr-detail-cell">${method(q)}</td></tr>`).join('');
+      function selectQuestion(id){
+        dataState.selected=dataState.selected===id?null:id;
+        root.querySelectorAll('[data-question]').forEach(button=>{
+          const selected=button.dataset.question===dataState.selected;
+          button.setAttribute('aria-expanded',String(selected));
+          root.querySelector('#sr-method-'+button.dataset.question).hidden=!selected;
+        });
+      }
+      root.querySelectorAll('[data-question]').forEach(button=>button.addEventListener('click',()=>selectQuestion(button.dataset.question)));
+      root.querySelectorAll('[data-close-method]').forEach(button=>button.addEventListener('click',()=>{
+        selectQuestion(button.dataset.closeMethod);
+        root.querySelector('[data-question="'+button.dataset.closeMethod+'"]').focus();
+      }));
+      const panel=root.querySelector('#sr-evidence-panel');
+      root.querySelectorAll('[data-evidence-q]').forEach(button=>button.addEventListener('click',()=>{
+        const q=questions.find(q=>q.id===button.dataset.evidenceQ),e=q.evidence[Number(button.dataset.evidenceIndex)];
+        const related=questions.filter(q=>q.evidence.some(ref=>ref[1]===e[1])).map(q=>q.id);
+        panel.hidden=false;
+        panel.innerHTML=`<div class="sr-method-title"><h3>Bằng chứng liên quan · ${esc(e[0])}</h3><button type="button" class="sr-close" data-close-evidence>Đóng</button></div><dl><dt>ID đã lưu</dt><dd><code>${esc(e[1])}</code></dd><dt>Được AI dẫn tại</dt><dd>${related.join(', ')}</dd></dl><p class="sr-explanation">Mẫu liên kết tới đúng ID trong hồ sơ. Nội dung đầy đủ vẫn thuộc mục Bằng chứng, không nhân bản thành một kết luận mới.</p>`;
+        panel.querySelector('[data-close-evidence]').addEventListener('click',()=>{panel.hidden=true;button.focus()});
+      }));
+    })();
+  </script>
+</div>

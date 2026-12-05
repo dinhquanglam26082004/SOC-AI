@@ -11,6 +11,25 @@ from common.event_store import EventStore
 from wazuh_integration.mapper import map_wazuh_alert
 
 
+@pytest.mark.parametrize('name', ['v3_planner', 'v3_assessor'])
+def test_activity_projects_structured_model_tool_requests(name):
+    row = dict(id='model-test', kind='model', name=name, state='completed', started=1, finished=2,
+               result=json.dumps({'message': {'content': json.dumps({'actions': [
+                   {'tool': 'search_auth_events', 'question_id': 'Q2', 'why': 'Check source',
+                    'arguments': {'limit': 0}}]})}}))
+    item = InvestigationStore.activity_item(row)
+    assert item['selected_tools'] == [{'name': 'search_auth_events', 'question_id': 'Q2',
+                                       'reason': 'Check source', 'arguments': {'limit': 0}}]
+    row['result'] = json.dumps({'message': {'content': '{incomplete'}})
+    assert InvestigationStore.activity_item(row)['selected_tools'] == []
+    row['result'] = json.dumps({'message': {'content': '{}', 'tool_calls': [
+        {'function': {'name': 'get_alert', 'arguments': {}}}]}})
+    assert InvestigationStore.activity_item(row)['selected_tools'] == [{'name': 'get_alert', 'arguments': {}}]
+    row['result'] = json.dumps({'message': {'content': json.dumps({'decision': 'conclude'})}})
+    assert InvestigationStore.activity_item(row)['model_decision'] == 'conclude'
+    assert InvestigationStore.activity_item(row)['selected_tools'] == []
+
+
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_GRAPH_PROGRESS_MODE', 'false')
@@ -125,6 +144,170 @@ def test_every_granted_tool_is_offered_without_rule_mapping(lab):
         assert set(packet['tools']) == (set(MODELS) | {'search_knowledge'}) - {'get_alert'}
 
 
+def test_english_model_output_is_preserved_without_translation_call(lab):
+    plan = plan_reply()
+    plan['hypotheses'][0]['statement'] = 'Repeated failures may indicate credential guessing.'
+    plan['hypotheses'][1]['statement'] = 'The failures may be legitimate authentication errors.'
+    plan['questions'][0]['text'] = 'How many authentication failures were retained?'
+    plan['actions'][0]['why'] = 'Count recorded outcomes for the account.'
+    answer = 'Repeated authentication failures were recorded; intent remains unverified.'
+    summary = 'The retained events do not establish unauthorized activity.'
+
+    def close(schema):
+        reply = conclude(schema)
+        reply['questions']['Q1']['answer'] = answer
+        for hypothesis in reply['hypotheses'].values():
+            hypothesis.update(rationale='The available observations do not resolve the explanation.',
+                              evidence_ids=[], status='open')
+        reply['conclusion'].update(incident_type='Authentication activity', summary=summary,
+                                   recommendations=['Verify authorization with the account owner.'])
+        return reply
+
+    seen = []
+    report, audit, trigger = run(lab, [plan, close], seen)
+    assert len(seen) == 2
+    assert report['findings'][0]['statement'] == answer
+    assert report['reasoning'] == summary
+    stored = audit.current(trigger['id'])['report']
+    assert stored['reasoning'] == summary and stored['findings'][0]['statement'] == answer
+
+
+def test_guidance_and_facts_fit_configured_context(lab, monkeypatch):
+    from agents.investigation_evidence_rank import size
+    monkeypatch.setenv('OLLAMA_NUM_CTX', '6144')
+    monkeypatch.setenv('OLLAMA_NUM_PREDICT', '1024')
+    # Exercise conservative packing rather than the mock's artificial token count.
+    monkeypatch.setattr(LoopWorkflow, '_bytes_per_token', lambda self: 1.5)
+    store, audit, trigger = lab
+    seen = []
+    workflow = LoopWorkflow(store, audit, client=model([plan_reply(), conclude], seen))
+    initialize = workflow._initialize
+    guide = 'MITRE ATT&CK guidance: identify observable behavior and required telemetry; reference only. ' * 7
+
+    def initialize_with_guidance():
+        stop = initialize()
+        audit.add_evidence(workflow.id, 'prompt-guidance', 'guidance', {'text': guide},
+                           'search_knowledge', {'corpus': 'mitre', 'question': 'Which observations distinguish the behavior?'})
+        return stop
+
+    workflow._initialize = initialize_with_guidance
+    report = workflow.run_alert(trigger, force_new=True)
+    assert report['stop_reason'] == 'ai_concluded' and len(seen) == 2
+    packet = json.loads(seen[1]['messages'][1]['content'])
+    assert packet['evidence'] and packet['guidance']
+    assert 'MITRE ATT&CK guidance' in packet['guidance'][0]['text']
+    assert {e['evidence_id'] for e in packet['evidence']}.isdisjoint(
+        g['guidance_id'] for g in packet['guidance'])
+    assert size(packet) <= workflow._budget(seen[1]['messages'][0]['content'])
+
+
+def test_answer_sources_follow_original_tool_not_empty_question_query(lab):
+    plan = plan_reply()
+    plan['questions'].append({'id': 'Q2', 'text': 'Có sự kiện tiến trình liên quan không?', 'hypotheses': ['H1']})
+    plan['actions'].append({'question_id': 'Q2', 'tool': 'search_process_events', 'arguments': {},
+                            'why': 'Kiểm tra log tiến trình liên quan.'})
+    seen = []
+
+    def close(schema):
+        reply = conclude(schema)
+        packet = json.loads(seen[-1]['messages'][1]['content'])
+        ref = packet['queries'][0]['result_id']
+        reply['questions']['Q2'] = {'answer': 'Dẫn lại dữ liệu xác thực đã có; chưa xác minh tiến trình.',
+                                    'evidence_ids': [ref], 'status': 'answered'}
+        return reply
+
+    _, audit, trigger = run(lab, [plan, close], seen)
+    detail = add_adaptive_detail(audit, audit.detail(audit.current(trigger['id'])['id'], 'activity'))
+    question = next(t for t in detail['adaptive']['tasks'] if t['id'] == 'Q2')
+    action, = question['batches'][0]['actions']
+    assert action['tool'] == 'search_process_events' and action['returned_count'] == 0
+    source, = question['answer_evidence_sources']
+    assert source['tool'] == 'search_auth_events'
+    retrieval, = source['retrievals']
+    assert (retrieval['round'], retrieval['question_id']) == (1, 'Q1')
+    assert retrieval['reason'] == plan['actions'][0]['why']
+    assert retrieval['arguments']['username'] == 'victim'
+    assert source['query']['username'] == 'victim'
+    assert source['evidence_id'] in question['assessment']['findings'][0]['evidence_ids']
+
+
+def test_activity_recovers_historical_reasons_without_overwriting_with_reuse(lab):
+    def repeat(schema):
+        reply = conclude(schema)
+        reply.update(decision='investigate', actions=[{**plan_reply()['actions'][0],
+                     'why': 'Xác minh lại số lần thất bại cho câu hỏi còn mở.'}])
+        reply.pop('conclusion')
+        reply['questions']['Q1'].update(status='open', evidence_ids=[])
+        return reply
+
+    report, audit, trigger = run(lab, [plan_reply(), repeat, conclude], [])
+    incident = audit.current(trigger['id'])['id']
+    raw = audit.detail(incident, 'activity', limit=100)
+    tool = next(i for i in raw['items'] if i['name'] == 'search_auth_events' and i['kind'] == 'tool')
+    assert tool['model_explanation']['reason'] == plan_reply()['actions'][0]['why']
+    # Simulate the historical format, without the new per-call metadata.
+    args = dict(tool['query'])
+    args.pop('model_explanation')
+    with audit.connect() as db:
+        db.execute('UPDATE calls SET args=? WHERE incident_id=? AND id=?',
+                   (json.dumps(args), incident, tool['id']))
+    # The page contains only this tool: the matching round can be outside it.
+    offset = next(i for i, item in enumerate(raw['items']) if item['id'] == tool['id'])
+    page = add_adaptive_detail(audit, audit.detail(incident, 'activity', limit=1, offset=offset))
+    item, = page['items']
+    assert item['model_explanation'] == {'task_id': 'Q1', 'question': plan_reply()['questions'][0]['text'],
+                                         'reason': plan_reply()['actions'][0]['why']}
+    original, reused = item['action_contexts']
+    assert original['executed'] is True and reused['cache_hit'] is True
+    assert reused['reason'] == 'Xác minh lại số lần thất bại cho câu hỏi còn mở.'
+    assert reused['question'] == plan_reply()['questions'][0]['text']
+    # Enrichment is read-only; the stored tool has not been backfilled.
+    unchanged = audit.detail(incident, 'activity', limit=1, offset=offset)['items'][0]
+    assert unchanged['model_explanation'] == {}
+
+
+@pytest.mark.parametrize('kinds', [('malicious',), ('benign',), ('uncertain',),
+                                  ('malicious', 'malicious'), ('benign', 'uncertain')])
+def test_initial_plan_requires_malicious_and_nonmalicious_hypotheses(kinds):
+    from agents.investigation_workflow_v3 import InvestigationPlanV3
+    plan = plan_reply()
+    plan['hypotheses'] = [{'id': f'H{i}', 'kind': kind, 'statement': 'Initial explanation.'}
+                           for i, kind in enumerate(kinds, 1)]
+    with pytest.raises(ValueError):
+        InvestigationPlanV3.model_validate(plan)
+
+
+def test_initial_pair_has_distinct_ids_and_allows_extra_uncertain_hypothesis():
+    from agents.investigation_workflow_v3 import InvestigationPlanV3
+    plan = plan_reply()
+    plan['hypotheses'][1]['id'] = 'H1'
+    with pytest.raises(ValueError, match='must be unique'):
+        InvestigationPlanV3.model_validate(plan)
+    plan = plan_reply()
+    plan['hypotheses'].append({'id': 'H3', 'kind': 'uncertain', 'statement': 'Another unresolved explanation.'})
+    assert len(InvestigationPlanV3.model_validate(plan).hypotheses) == 3
+    plan = plan_reply()
+    plan['hypotheses'][1]['kind'] = 'uncertain'
+    assert len(InvestigationPlanV3.model_validate(plan).hypotheses) == 2
+
+
+def test_competing_initial_pair_can_share_one_useful_tool_read(lab):
+    plan = plan_reply()
+    def start(schema):
+        assert schema['properties']['hypotheses']['minItems'] == 2
+        return plan
+
+    seen = []
+    report, audit, trigger = run(lab, [start, conclude], seen)
+    assert len(seen) == 2 and report['stop_reason'] == 'ai_concluded'
+    incident = audit.current(trigger['id'])['id']
+    assert audit.counts(incident)['tool'] == 2  # trigger + the one chosen search
+    detail = add_adaptive_detail(audit, audit.detail(incident, 'activity'))
+    assert {h['kind'] for h in detail['adaptive']['hypotheses']} == {'malicious', 'benign'}
+    assert report['hypotheses'][0]['statement'] == plan['hypotheses'][0]['statement']
+    assert len(detail['adaptive']['tasks']) == 1
+
+
 def test_a_round_without_new_information_is_followed_by_a_round_that_must_conclude(lab):
     def repeat(schema):
         reply = conclude(schema)
@@ -184,13 +367,15 @@ def test_request_identity_ignores_page_size_and_empty_arguments():
 
 
 def test_answered_questions_are_not_reassessed(lab):
+    plan = plan_reply()
+
     def answer_and_ask(schema):
         ref = visible(schema)[0]
         return {'questions': {'Q1': {'answer': 'Có 4 lần thất bại từ 198.51.100.8.', 'evidence_ids': [ref],
                                      'status': 'answered'}},
                 'hypotheses': {'H1': {'rationale': 'Bốn lần thất bại liên tiếp', 'evidence_ids': [ref],
                                       'status': 'supported'},
-                               'H2': {'rationale': 'Chưa có dữ kiện', 'evidence_ids': [], 'status': 'open'}},
+                               'H2': {'rationale': 'Explanation remains unresolved.', 'evidence_ids': [], 'status': 'open'}},
                 'new_questions': [{'id': 'Q2', 'text': 'Nguồn này có đăng nhập thành công không?',
                                    'hypotheses': ['H1']}],
                 'decision': 'investigate',
@@ -204,45 +389,70 @@ def test_answered_questions_are_not_reassessed(lab):
                                      'status': 'unanswerable'}},
                 'hypotheses': {'H1': {'rationale': 'Bốn lần thất bại liên tiếp', 'evidence_ids': [],
                                       'status': 'open'},
-                               'H2': {'rationale': 'Chưa có dữ kiện', 'evidence_ids': [], 'status': 'open'}},
+                               'H2': {'rationale': 'Explanation remains unresolved.', 'evidence_ids': [], 'status': 'open'}},
                 'new_questions': [], 'decision': 'conclude',
                 'conclusion': {'verdict': 'inconclusive', 'incident_type': 'SSH brute force',
                                'summary': 'Cần chuyên viên xác minh.', 'recommendations': []}}
 
     seen = []
-    report, _, _ = run(lab, [plan_reply(), answer_and_ask, close], seen)
+    report, audit, trigger = run(lab, [plan, answer_and_ask, close], seen)
     assert len(seen) == 3
     # Q1 stays answered from round 1; only Q2 was asked about again.
     assert report['findings'][0]['statement'] == 'Có 4 lần thất bại từ 198.51.100.8.'
     packet = json.loads(seen[2]['messages'][1]['content'])
     assert {q['id']: q['status'] for q in packet['questions']} == {'Q1': 'answered', 'Q2': 'open'}
+    assert packet['hypotheses'][0]['text'] == plan['hypotheses'][0]['statement']
+    assert packet['hypotheses'][0]['kind'] == 'malicious'
+    assert report['hypotheses'][0]['statement'] == plan['hypotheses'][0]['statement']
+    detail = add_adaptive_detail(audit, audit.detail(audit.current(trigger['id'])['id'], 'activity'))
+    assert [h['explanation'] for h in detail['adaptive']['hypotheses']] == [h['statement'] for h in plan['hypotheses']]
+    assert [q['id'] for q in detail['adaptive']['tasks']] == ['Q1', 'Q2']
+    assert [q['introduced_round'] for q in detail['adaptive']['tasks']] == [0, 1]
+    assert all(h['introduced_round'] == 0 for h in detail['adaptive']['hypotheses'])
 
 
-def test_a_verdict_that_contradicts_the_board_is_held_for_review(lab):
-    def benign(schema):
+def test_a_verdict_without_cited_findings_is_still_held_for_review(lab):
+    def unsupported(schema):
         reply = conclude(schema)
-        reply['conclusion']['verdict'] = 'benign'  # but H1 (malicious) is supported and H2 open
+        reply['questions']['Q1'].update(status='open', evidence_ids=[])
+        reply['conclusion']['verdict'] = 'malicious'
         return reply
 
     seen = []
-    report, _, _ = run(lab, [plan_reply(), benign], seen)
-    assert report['model_verdict'] == 'benign' and report['verdict'] == 'inconclusive'
-    assert any('no supported benign hypothesis' in r for r in report['policy_adjustments'])
+    report, _, _ = run(lab, [plan_reply(), unsupported], seen)
+    assert report['model_verdict'] == 'malicious' and report['verdict'] == 'inconclusive'
+    assert report['findings'] == []
+    assert any('No cited corroborating observation' in r for r in report['policy_adjustments'])
     assert report['needs_analyst'] is True
 
 
-def test_verdict_conflict_rules():
-    from agents.investigation_workflow_v3 import verdict_conflict
-    board = [{'id': 'H1', 'kind': 'malicious'}, {'id': 'H2', 'kind': 'benign'}]
+@pytest.mark.parametrize('verdict', ['malicious', 'benign'])
+def test_verdict_verification_uses_evidence_not_initial_kind(lab, verdict):
+    outcomes = []
+    for kind in ('malicious', 'benign', 'uncertain'):
+        plan = plan_reply()
+        plan['hypotheses'][0]['kind'] = kind
+        plan['hypotheses'][1]['kind'] = 'malicious' if kind == 'benign' else 'benign'
+        if kind == 'uncertain':
+            plan['hypotheses'].append({'id': 'H3', 'kind': 'malicious', 'statement': 'Another possible malicious explanation.'})
+        plan['questions'][0]['hypotheses'] = ['H1']
 
-    def status(**values):
-        return {k: {'status': v} for k, v in values.items()}
-    assert verdict_conflict('malicious', board, status(H1='supported', H2='refuted')) is None
-    assert verdict_conflict('benign', board, status(H1='refuted', H2='supported')) is None
-    assert verdict_conflict('inconclusive', board, {}) is None
-    assert 'both marked supported' in verdict_conflict('malicious', board, status(H1='supported', H2='supported'))
-    assert verdict_conflict('malicious', board, status(H1='open', H2='open'))
-    assert 'unrefuted' in verdict_conflict('benign', board, status(H1='open', H2='supported'))
+        def close(schema):
+            reply = conclude(schema)
+            if kind == 'uncertain':
+                reply['hypotheses']['H3'] = {'rationale': 'Unresolved.', 'evidence_ids': [], 'status': 'open'}
+            reply['conclusion']['verdict'] = verdict
+            return reply
+
+        seen = []
+        report, _, _ = run(lab, [plan, close], seen)
+        assert len(seen) == 2 and report['model_verdict'] == verdict
+        outcomes.append((report['verdict'], report['policy_adjustments']))
+    assert outcomes[0] == outcomes[1] == outcomes[2]
+    if verdict == 'benign':
+        # Removing the initial-label gate does not remove authorization policy.
+        assert outcomes[0][0] == 'inconclusive'
+        assert any('positive authorization' in r for r in outcomes[0][1])
 
 
 def test_counted_summaries_corroborate_but_empty_ones_do_not():

@@ -15,6 +15,30 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
 
 
+# Display order is separate from event chronology used by workflow/report readers.
+# An ID belongs to its earliest completed returning call, even if later reused.
+DISPLAY_EVIDENCE_SQL = '''
+    WITH completed AS (
+        SELECT rowid AS call_sequence,finished,
+               CASE WHEN json_valid(result) THEN result ELSE '{}' END AS result
+        FROM calls WHERE incident_id=? AND kind='tool' AND state='completed' AND finished IS NOT NULL
+    ), returned AS (
+        SELECT c.call_sequence,c.finished,CAST(j.key AS INTEGER) AS position,
+               COALESCE(json_extract(j.value,'$.evidence_id'),json_extract(j.value,'$.guidance_id')) AS evidence_id
+        FROM completed c,json_each(c.result,'$.items') j WHERE j.type='object'
+        UNION ALL
+        SELECT call_sequence,finished,2147483647,json_extract(result,'$.aggregate_evidence_id')
+        FROM completed WHERE json_extract(result,'$.aggregate_evidence_id') IS NOT NULL
+    ), ranked AS (
+        SELECT *,ROW_NUMBER() OVER (PARTITION BY evidence_id ORDER BY finished,call_sequence,position) AS occurrence
+        FROM returned WHERE evidence_id IS NOT NULL
+    )
+    SELECT e.payload FROM evidence e LEFT JOIN ranked r ON r.evidence_id=e.id AND r.occurrence=1
+    WHERE e.incident_id=?
+    ORDER BY CASE WHEN r.finished IS NULL THEN 1 ELSE 0 END,r.finished,r.call_sequence,r.position,e.rowid
+'''
+
+
 class InvestigationStore:
     def __init__(self, path):
         self.path = str(path)
@@ -274,6 +298,7 @@ class InvestigationStore:
         if section not in {'evidence','tools','models','activity'}:
             raise ValueError('Unknown investigation section')
         with self.connect() as db:
+            db.execute('BEGIN')  # one read snapshot for rows, counts and ordering revision
             row=db.execute('SELECT * FROM investigations WHERE id=?',(incident_id,)).fetchone()
             if not row:
                 return None
@@ -285,8 +310,8 @@ class InvestigationStore:
                 items=[self.activity_item(r,terminal=row['status'] in {'failed','completed'}) for r in rows[:limit]]
                 total=db.execute('SELECT (SELECT COUNT(*) FROM workflow_steps WHERE incident_id=?)+(SELECT COUNT(*) FROM calls WHERE incident_id=?)',(incident_id,incident_id)).fetchone()[0]
             elif section=='evidence':
-                rows=db.execute('SELECT payload FROM evidence WHERE incident_id=? ORDER BY event_time,id LIMIT ? OFFSET ?',
-                                (incident_id,limit+1,offset)).fetchall()
+                rows=db.execute(DISPLAY_EVIDENCE_SQL + ' LIMIT ? OFFSET ?',
+                                (incident_id,incident_id,limit+1,offset)).fetchall()
                 items=[json.loads(r[0]) for r in rows[:limit]]
                 total=db.execute('SELECT COUNT(*) FROM evidence WHERE incident_id=?',(incident_id,)).fetchone()[0]
             else:
@@ -296,7 +321,12 @@ class InvestigationStore:
                 items=[{**dict(r),'args':json.loads(r['args']),'result':json.loads(r['result']) if r['result'] else None} for r in rows[:limit]]
                 total=db.execute('SELECT COUNT(*) FROM calls WHERE incident_id=? AND kind=?',(incident_id,kind)).fetchone()[0]
             evidence_total=db.execute('SELECT COUNT(*) FROM evidence WHERE incident_id=?',(incident_id,)).fetchone()[0]
+            order_revision=db.execute("""SELECT COUNT(*),COALESCE(MAX(finished),0) FROM calls
+                WHERE incident_id=? AND kind='tool' AND state='completed' AND finished IS NOT NULL""",
+                (incident_id,)).fetchone()
             result = {**self._row(row),'section':section,'items':items,'total':total,'evidence_total':evidence_total,
+                      'evidence_order':'tool_return',
+                      'evidence_order_revision':f'tool-return:{order_revision[0]}:{order_revision[1]:.6f}',
                       'next_offset':offset+limit if len(rows)>limit else None}
             if section == 'activity' and offset == 0:
                 report = result.get('report') or {}
@@ -326,11 +356,12 @@ class InvestigationStore:
             item['state']='interrupted'
         result=json.loads(row['result']) if row['result'] else {}
         if row['kind']=='tool':
-            item.update(query=json.loads(row['args']),outcome=result.get('status'),
+            query=json.loads(row['args'])
+            item.update(query=query,outcome=result.get('status'),
                         result_count=len(result.get('items',[])),error=result.get('error'),
                         scope_adjustment=result.get('scope_adjustment'),
                         scope_interpretation=result.get('scope_interpretation'),
-                        model_explanation=result.get('model_explanation') or {},
+                        model_explanation=result.get('model_explanation') or query.get('model_explanation') or {},
                         evidence_ids=[e['evidence_id'] for e in result.get('items',[]) if 'evidence_id' in e])
             if result.get('authentication_summary'):
                 summary=result['authentication_summary']
@@ -341,6 +372,19 @@ class InvestigationStore:
             item.update(selected_tools=[{'name':(c.get('function') or {}).get('name'),
                         'arguments':(c.get('function') or {}).get('arguments',{})} for c in message.get('tool_calls',[])],
                         error=result.get('detail') if row['state']=='error' else None)
+            # V3 returns structured actions in content, not native tool_calls.
+            if not item['selected_tools'] and row['name'] in {'v3_planner', 'v3_assessor'}:
+                try:
+                    content = json.loads(message.get('content') or '{}')
+                except (ValueError, TypeError):
+                    content = {}
+                actions = content.get('actions', []) if isinstance(content, dict) else []
+                if isinstance(content, dict) and content.get('decision') in {'investigate', 'conclude'}:
+                    item['model_decision'] = content['decision']
+                if isinstance(actions, list):
+                    item['selected_tools'] = [{'name': a['tool'], 'arguments': a.get('arguments', {}),
+                                              'question_id': a.get('question_id'), 'reason': a.get('why')}
+                                             for a in actions if isinstance(a, dict) and isinstance(a.get('tool'), str)]
         elif row['kind']=='task_batch':
             item.update(task_id=result.get('task_id'), metrics=result.get('metrics'), outcome=result.get('status'))
         return item

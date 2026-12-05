@@ -174,6 +174,8 @@ class TaskToolExecutor:
         call_id = "task-tool-" + uuid4().hex
         audit_args = {"task_id": action.task_id, "action_id": action.id, "hypothesis_ids": action.hypothesis_ids,
                       "plan_version": self.checkpoint["plan_version"], "batch_id": self.batch_id,
+                      "model_explanation": {"task_id": action.task_id, "question": action.question,
+                                            "reason": action.rationale},
                       "arguments": args, "task_query_fingerprint": fingerprint}
         started = time.monotonic()
         dispatch_started = False
