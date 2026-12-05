@@ -67,6 +67,7 @@ assert.doesNotMatch(out,/Các lượt kiểm tra câu hỏi/);
 const q1Details=out.slice(out.indexOf('id="soc-question-Q1"'),out.indexOf('data-soc-question="Q2"'));
 assert.match(q1Details,/data-investigation-evidence="EV-1"/);
 assert.match(q1Details,/data-investigation-evidence="EV-2"/);
+assert.doesNotMatch(out,/data-soc-question-close|Cơ sở trả lời/);
 assert.doesNotMatch(out,/Lượt 3|Lượt 6|Lý do dùng lại khác|0 mục trả về|Đối chiếu &lt;dấu hiệu&gt;/);
 assert.match(out,/không tìm thấy bản ghi phù hợp trong phạm vi đã truy vấn/);
 assert.deepEqual(Array.from(scope.rows(data.adaptive.tasks[1]),r=>r.round),[3,6]);
@@ -91,10 +92,11 @@ origins.adaptive.hypotheses.push({id:'H3',explanation:'Additional hypothesis.',i
 origins.adaptive.tasks[0].introduced_round=0;
 origins.adaptive.tasks[1].introduced_round=1;
 let originOutput=scope.render(origins);
-assert.match(originOutput,/Giả thuyết ban đầu/);
-assert.match(originOutput,/Giả thuyết bổ sung · Vòng 2/);
-assert.match(originOutput,/Câu hỏi bổ sung · Vòng 1/);
-assert.equal((originOutput.match(/Câu hỏi bổ sung/g)||[]).length,1);
+assert.doesNotMatch(originOutput,/Giả thuyết ban đầu|Nguồn hình thành/);
+assert.match(originOutput,/Additional hypothesis\. \(Bổ sung sau V2\)<\/p>/);
+assert.match(originOutput,/Có thay đổi tệp không\? \(Bổ sung sau V1\)<\/span><\/button>/);
+assert.equal((originOutput.match(/Bổ sung sau V1/g)||[]).length,1);
+assert.doesNotMatch(originOutput,/Câu hỏi bổ sung/);
 assert.doesNotMatch(scope.render(data),/bổ sung|Giả thuyết ban đầu/); // unknown provenance is not guessed
 assert.match(scope.render({status:'completed',adaptive:{engine:'legacy',tasks:[],hypotheses:[]}}),/Kế hoạch điều tra/);
 if(process.argv[2]){

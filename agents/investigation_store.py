@@ -368,6 +368,9 @@ class InvestigationStore:
                 item['authentication_summary']={**summary,'groups':summary['groups'][:10],
                     'display_truncated':len(summary['groups'])>10}
         elif row['kind']=='model':
+            prefix, _, number = str(row['id']).rpartition('-')
+            if row['name'] == 'v3_assessor' and prefix == 'v3-assess' and number.isdigit():
+                item['investigation_round'] = int(number)
             message=result.get('message') or {}
             item.update(selected_tools=[{'name':(c.get('function') or {}).get('name'),
                         'arguments':(c.get('function') or {}).get('arguments',{})} for c in message.get('tool_calls',[])],
@@ -385,6 +388,19 @@ class InvestigationStore:
                     item['selected_tools'] = [{'name': a['tool'], 'arguments': a.get('arguments', {}),
                                               'question_id': a.get('question_id'), 'reason': a.get('why')}
                                              for a in actions if isinstance(a, dict) and isinstance(a.get('tool'), str)]
+        elif row['kind']=='v3_plan':
+            item['v3_record'] = {'hypotheses': len(result.get('hypotheses', [])),
+                                 'questions': len(result.get('questions', []))}
+        elif row['kind']=='v3_round':
+            actions = result.get('actions') or []
+            item['investigation_round'] = result.get('round')
+            item['v3_record'] = {'decision': result.get('decision'),
+                'executed_tools': sum(a.get('executed') is True for a in actions),
+                'reused_tools': sum(bool(a.get('cache_hit') or a.get('status') == 'duplicate') for a in actions),
+                'new_evidence': len(result.get('new_evidence_ids') or []),
+                'added_questions': result.get('added_questions') or []}
+            if result.get('error'):
+                item.update(outcome='error', error=result['error'])
         elif row['kind']=='task_batch':
             item.update(task_id=result.get('task_id'), metrics=result.get('metrics'), outcome=result.get('status'))
         return item

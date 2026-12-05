@@ -11,6 +11,16 @@ from common.event_store import EventStore
 from wazuh_integration.mapper import map_wazuh_alert
 
 
+def test_v3_activity_round_validation_error_is_not_success():
+    row = dict(id='v3-round-2', kind='v3_round', name='v3_loop', state='completed', started=1, finished=2,
+               result=json.dumps({'round': 2, 'error': 'invalid_assessment', 'actions': []}))
+    item = InvestigationStore.activity_item(row)
+    assert item['outcome'] == 'error'
+    assert item['error'] == 'invalid_assessment'
+    assert item['investigation_round'] == 2
+    assert item['v3_record']['executed_tools'] == 0
+
+
 @pytest.mark.parametrize('name', ['v3_planner', 'v3_assessor'])
 def test_activity_projects_structured_model_tool_requests(name):
     row = dict(id='model-test', kind='model', name=name, state='completed', started=1, finished=2,
@@ -134,6 +144,21 @@ def test_ai_plans_reads_and_concludes_in_two_model_calls(lab):
     detail = add_adaptive_detail(audit, audit.detail(incident, 'activity'))
     task, = detail['adaptive']['tasks']
     assert task['status'] == 'completed' and task['batches'][0]['actions'][0]['tool'] == 'search_auth_events'
+    full = add_adaptive_detail(audit, audit.detail(incident, 'activity', limit=100))['items']
+    assert all(x['investigation_engine'] == 'adaptive_v3' for x in full)
+    assert [x['started'] for x in full] == sorted(x['started'] for x in full)
+    call_ids = [x['id'] for x in full if x['kind'] != 'stage']
+    assert call_ids.index('v3-plan') < call_ids.index('v3-board-0') < call_ids.index('v3-round-0')
+    assert call_ids.index('v3-round-0') < call_ids.index('v3-assess-1') < call_ids.index('v3-round-1')
+    records = {x['id']: x for x in full if x['kind'] in {'v3_plan', 'v3_round'}}
+    assert records['v3-board-0']['v3_record'] == {'hypotheses': 2, 'questions': 1}
+    assert records['v3-round-0']['investigation_round'] == 0
+    assert records['v3-round-1']['v3_record']['decision'] == 'conclude'
+    assert 'board' not in records['v3-round-1']['v3_record']
+    paged = []
+    for offset in range(0, len(full), 3):
+        paged.extend(audit.detail(incident, 'activity', limit=3, offset=offset)['items'])
+    assert [(x['kind'], x['id']) for x in paged] == [(x['kind'], x['id']) for x in full]
 
 
 def test_every_granted_tool_is_offered_without_rule_mapping(lab):

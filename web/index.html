@@ -163,7 +163,7 @@
     #view-investigations .investigation-view-controls:empty{display:none}
     #investigation-rail .card-head{display:flex;align-items:center;gap:7px;padding:10px 12px}
     #investigation-rail .card-head h2{margin-right:auto;min-width:0;font-size:13px;gap:5px;white-space:nowrap}
-    #investigation-rail #ai-toggle-investigation{padding:6px 8px;font-size:11px;white-space:nowrap}
+    .top-actions #ai-toggle-investigation{padding:6px 8px;font-size:11px;white-space:nowrap}
     /* Two-line rows, consistent with the log table. */
     #view-investigations #investigation-list{padding:0;min-height:0;overscroll-behavior:contain}
     #view-investigations #investigation-list>button[data-investigation]{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:start;width:100%;margin:0;padding:12px 12px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;text-align:left;min-width:0;box-shadow:none;transform:none}
@@ -387,10 +387,43 @@
     .soc-overview-compact .soc-ref-label{display:none}
     .soc-overview-compact .soc-overview-findings .soc-ref-label{display:inline}
     .soc-overview-table-wrap{max-width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:6px}
-    .soc-overview-table{width:100%;min-width:420px;table-layout:fixed;border-collapse:collapse}
-    .soc-overview-table th{padding:9px 12px;color:var(--muted);font:600 12px/1.5 Inter,Segoe UI,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;background:var(--panel)}
-    .soc-overview-table td{padding:10px 12px;vertical-align:top;font-size:13px;line-height:1.65;overflow-wrap:anywhere;white-space:normal}
-    .soc-overview-table tbody tr{cursor:default}.soc-overview-table .soc-overview-id{width:52px;text-align:center}
+    .response-actions-wrap{margin:12px 0 16px}
+    .d3-reference-table-wrap{margin-top:12px}
+    .soc-overview-table.d3-reference-table{min-width:860px}
+    .d3-id-col{width:88px}.d3-title-col{width:24%}.d3-tactic-col{width:100px}.d3-source-col{width:130px}
+    .d3-reference-table tr>:first-child{padding-right:6px}
+    .d3-reference-table tr>:nth-child(2){padding-left:6px}
+    .d3-reference-table .d3-reference-definition{margin:0;font-size:13px;line-height:1.65}
+    .d3-reference-table .d3-reference-tactic{padding:0;border:0;border-radius:0;background:transparent;color:var(--muted);font:inherit}
+    .d3-reference-table .d3-reference-id{font:inherit;color:inherit}
+    #investigation-dossier .d3-reference-table .d3-reference-link{display:inline;margin:0;padding:0;border:0;border-radius:0;background:transparent;font-size:12px;font-weight:500;line-height:1.5}
+    .soc-overview-table.response-actions-table{min-width:820px}
+    .response-action-col{width:24%}.response-source-col{width:19%}.response-controls-col{width:88px}
+    .response-actions-table .plan-action{padding:0;border:0;border-radius:0;background:transparent}
+    .response-actions-table .plan-action details{margin:0}
+    .response-actions-table .plan-action details>summary,
+    .response-mitre-references>summary{display:block;list-style:none;cursor:pointer;text-decoration:none;text-underline-offset:3px}
+    .response-actions-table .plan-action details>summary::-webkit-details-marker,
+    .response-mitre-references>summary::-webkit-details-marker{display:none}
+    .response-actions-table .plan-action details>summary::marker,
+    .response-mitre-references>summary::marker{content:''}
+    .response-actions-table .plan-action details>summary:hover,
+    .response-actions-table .plan-action details>summary:focus-visible,
+    .response-mitre-references>summary:hover,
+    .response-mitre-references>summary:focus-visible{text-decoration:underline}
+    .response-actions-table tr>:last-child{text-align:center}
+    .response-actions-table .plan-action-controls{justify-content:center;gap:6px}
+    .plan-checkbox{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:16px;height:16px;margin:2px;border:1px solid var(--muted);border-radius:3px;background-color:transparent;cursor:pointer}
+    .plan-checkbox:checked{border-color:var(--green);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='%2340d69d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:center;background-repeat:no-repeat;background-size:14px 14px}
+    .plan-checkbox:disabled{cursor:default;opacity:.55}
+    .response-actions-table .plan-action-controls .btn{font-size:12px;padding:6px 9px}
+    .response-actions-table .plan-action-controls .status{font-size:11px}
+    .response-actions-table .plan-action-head b{font:inherit;color:inherit}
+    .response-actions-table .plan-action .plan-reason{margin:0;font-size:13px;line-height:1.65}
+    :is(.soc-overview-table,.soc-reasoning-table){width:100%;min-width:420px;table-layout:fixed;border-collapse:collapse;background:transparent;color:var(--text);font-size:13px;font-weight:400;line-height:1.65}
+    :is(.soc-overview-table,.soc-reasoning-table) th{padding:9px 12px;color:var(--muted);font:600 12px/1.5 Inter,Segoe UI,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;background:var(--panel)}
+    :is(.soc-overview-table,.soc-reasoning-table) td{padding:10px 12px;vertical-align:top;text-align:left;font-size:13px;font-weight:400;line-height:1.65;overflow-wrap:anywhere;white-space:normal}
+    :is(.soc-overview-table,.soc-reasoning-table) tbody tr{cursor:default}.soc-overview-table .soc-overview-id{width:52px;text-align:center}
     .soc-overview-table .soc-overview-evidence-col{width:170px}.soc-overview-table .soc-ref-list{margin:0}
     .soc-overview-hyp-table{min-width:580px}.soc-overview-hyp-table .soc-overview-status-col{width:120px}
     .soc-overview-table .soc-overview-assessment{display:block;margin-top:5px;color:var(--muted);font-size:12px;line-height:1.6}
@@ -431,13 +464,15 @@
     #investigation-dossier .audit-detail-layout .log-field dd{color:var(--text);font-size:12px;font-weight:400;white-space:normal;font-family:inherit}
     #investigation-dossier .audit-info-content{padding:12px 14px}
     #investigation-dossier .audit-step-detail .audit-brief{margin:0;font-size:11px;line-height:1.5;color:var(--muted)}
-    #investigation-dossier .audit-model-tool{padding:8px 0;border-bottom:1px solid var(--border)}
-    #investigation-dossier .audit-model-tool:last-child{border-bottom:0}
-    #investigation-dossier .audit-model-tool p{margin:4px 0}
     #investigation-dossier .audit-info-content>.ai-action>summary{display:none}
     #investigation-dossier .audit-auth>div,#investigation-dossier .audit-auth>small{display:block;margin:12px 14px}
     #investigation-dossier .audit-detail-layout .log-fold>summary{background:var(--card);color:var(--text);font-size:12px}
     #investigation-dossier .audit-detail-layout .detail{font-weight:400}
+    #investigation-dossier .audit-detail-layout .audit-parameters{margin:0;border:0;background:transparent}
+    #investigation-dossier .audit-detail-layout .audit-parameters>summary{padding:0;background:transparent;color:var(--muted);font-size:12px;font-weight:400;cursor:pointer}
+    #investigation-dossier .soc-question-technical>summary:hover,
+    #investigation-dossier .soc-question-technical>summary:focus-visible{color:#60a5fa}
+    #investigation-dossier .audit-parameters .detail{margin:10px 0 0}
     @media(max-width:600px){#investigation-dossier .audit-detail-layout .log-field{grid-template-columns:minmax(0,1fr);gap:4px}}
     #investigation-dossier .audit-step-detail .ai-action{border:0;padding:0;margin:0;background:transparent;color:var(--text);text-align:left}
     #investigation-dossier .audit-step-detail>td>.ai-action>summary{display:none}
@@ -459,20 +494,24 @@
     #investigation-dossier .audit-steps th{font-size:var(--ui-caption-text)}
     /* V3: one hypothesis -> linked questions, answers and factual citations. */
     .soc-reasoning-plan{font-weight:400}
-    .soc-reasoning-hypothesis{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:0 0 18px}
+    .soc-hypotheses-wrap{margin-bottom:22px;overflow-x:auto}
+    .soc-hypotheses-table{width:100%;min-width:760px}
+    .soc-hyp-id-col{width:52px}.soc-hyp-content-col{width:29%}.soc-hyp-state-col{width:120px}
+    .soc-hypotheses-table .soc-hypothesis-id{display:inline;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit}
     .soc-hypothesis-id{align-self:start;text-align:center;padding:5px;border:1px solid var(--border);border-radius:5px;background:var(--card);color:var(--cyan);font:12px/1.5 Consolas,monospace}
-    .soc-reasoning-hypothesis .soc-section-title{margin-bottom:4px}
-    .soc-reasoning-hypothesis p{margin:0}
-    .soc-reasoning-table-wrap{border:1px solid var(--border);border-radius:7px;overflow:hidden;min-width:0}
-    .soc-reasoning-table{min-width:0;table-layout:fixed;text-align:left;background:transparent}
+    .soc-reasoning-table-wrap{border:1px solid var(--border);border-radius:6px;overflow-x:auto;min-width:0}
     .soc-reasoning-question-col{width:40%}.soc-reasoning-answer-col{width:42%}.soc-reasoning-evidence-col{width:18%}
-    .soc-reasoning-table th{background:var(--panel);color:var(--muted);padding:11px 14px;font:500 11px/1.5 Inter,Segoe UI,sans-serif;text-transform:none;letter-spacing:normal}
-    .soc-reasoning-table td{padding:13px 14px;vertical-align:top;color:var(--text);font-size:12px;overflow-wrap:anywhere;text-align:left}
-    .soc-reasoning-table tbody tr{cursor:default}
-    #investigation-dossier .soc-reasoning-table td p{margin:0 0 6px;font-size:12px;font-weight:400;line-height:1.6}
+    #investigation-dossier .soc-reasoning-table td p{margin:0 0 6px;font-size:13px;font-weight:400;line-height:1.65}
     .soc-question-toggle{display:flex;gap:10px;align-items:baseline;width:100%;padding:0;border:0;background:transparent;color:var(--text);font:inherit;line-height:1.6;text-align:left;cursor:pointer}
     .soc-question-toggle:hover,.soc-question-toggle[aria-expanded=true]{color:var(--cyan)}
-    .soc-question-id{flex:none;color:var(--muted);font:11px/1.6 Consolas,monospace}
+    .soc-question-id-col{width:52px}
+    .soc-hypotheses-table tr>:first-child,.soc-questions-table tr>:first-child:not([colspan]){text-align:center;white-space:nowrap}
+    .soc-questions-wrap{overflow-x:auto}
+    .soc-questions-table{width:100%;min-width:580px}
+    .soc-questions-table .soc-reasoning-question-col{width:auto}
+    .soc-questions-table .soc-reasoning-answer-col{width:36%}
+    .soc-questions-table .soc-reasoning-evidence-col{width:18%}
+    .soc-questions-table td.soc-question-id{display:table-cell;color:inherit;font:inherit;white-space:nowrap}
     .soc-question-hyp-links{display:block;margin-top:5px;color:var(--muted)}
     .soc-reasoning-table .soc-ref-list{margin:0;gap:4px 7px}
     .soc-reasoning-table .soc-ref-label{display:none}
@@ -495,9 +534,31 @@
     .soc-question-technical>summary{font-size:12px;color:var(--muted);cursor:pointer}
     .soc-question-technical .detail{margin:10px 0 0}
     #investigation-dossier .soc-reasoning-note{font-size:11px;color:var(--muted);margin:10px 0 18px}
-    @media(max-width:700px){.soc-reasoning-table th,.soc-reasoning-table td{padding:10px 8px}.soc-question-toggle{display:block}.soc-question-id{display:block;margin-bottom:3px}.soc-question-action .log-field{grid-template-columns:minmax(0,1fr);gap:4px}.soc-reasoning-question-col{width:44%}.soc-reasoning-answer-col{width:38%}.soc-reasoning-evidence-col{width:18%}}
+    @media(max-width:700px){.soc-question-toggle{display:block}.soc-question-action .log-field{grid-template-columns:minmax(0,1fr);gap:4px}}
     @media(pointer:coarse){.soc-question-toggle,.soc-reasoning-table .soc-ref,.soc-question-method .btn{min-height:44px}}
-    .soc-plan-added{display:inline-block;margin:5px 0;color:var(--amber);font-size:11px;font-weight:600}
+    /* Overview typography: scoped to this report, including nested response plans. */
+    #investigation-dossier .soc-overview-compact{font-size:13px;line-height:1.65;font-weight:400}
+    #investigation-dossier .soc-overview-compact>h3{font-size:16px;line-height:1.5;font-weight:600}
+    #investigation-dossier .soc-overview-compact .soc-overview-block>h4,
+    #investigation-dossier .soc-overview-compact .assessment-section>h3{font-size:14px;line-height:1.5;font-weight:600}
+    #investigation-dossier .soc-overview-compact .response-workspace{font-size:13px;line-height:1.65}
+    #investigation-dossier .soc-overview-compact .response-workspace .plan{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+    #investigation-dossier .soc-overview-compact .plan>details>summary{font-size:13px;font-weight:500;line-height:1.5;color:var(--text)}
+    .response-mitre-references>summary{margin-left:20px}
+    #investigation-dossier .soc-overview-compact .response-workspace>summary,
+    #investigation-dossier .soc-overview-compact .assessment-section>details>summary{font-size:14px;line-height:1.5;font-weight:600;cursor:pointer}
+    #investigation-dossier .soc-overview-compact .plan-action-head b{font-size:13px;line-height:1.65;font-weight:400;color:var(--text)}
+    #investigation-dossier .soc-overview-compact .d3-reference-title{font-size:14px;line-height:1.5;font-weight:600}
+    #investigation-dossier .soc-overview-compact :is(p,li,td,input,select,textarea,.plan-reason,.plan-citation,.d3-reference-definition){font-size:13px;line-height:1.65}
+    #investigation-dossier .soc-overview-compact :is(.plan-target,.plan-note,.plan-removed){font-size:12px;line-height:1.6}
+    #investigation-dossier .soc-overview-compact .plan-action details>summary,
+    #investigation-dossier .soc-overview-compact :is(.btn,.link,.d3-reference-link){font-size:12px;line-height:1.5;font-weight:500}
+    #investigation-dossier .soc-overview-compact .btn,
+    #investigation-dossier .soc-overview-compact .d3-reference-link{padding:7px 10px}
+    #investigation-dossier .soc-overview-compact :is(small,.status,.soc-overview-stop,.d3-reference-note,.d3-reference-tactic,.d3-reference-id){font-size:11px;line-height:1.5}
+    #investigation-dossier .soc-overview-compact .d3-reference-table :is(.d3-reference-id,.d3-reference-tactic){font:inherit;color:var(--text)}
+    #investigation-dossier .soc-overview-compact .soc-overview-kpis strong,
+    #investigation-dossier .soc-overview-compact .soc-overview-kpis .soc-severity{font-size:14px;line-height:1.5;font-weight:600}
   </style>
   <style>
     .dashboard-right{display:grid;gap:16px;align-content:start;min-width:0}
@@ -518,7 +579,7 @@
       </nav>
     </aside>
     <main class="content">
-      <header class="topbar"><div style="display:flex;align-items:center;gap:10px"><button id="menu" class="icon-btn menu" aria-label="Mở menu"><svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"></use></svg></button><div><h1 id="page-label" class="title">Tổng quan</h1><div id="page-description" class="crumb">Ưu tiên vận hành</div></div></div><div class="top-actions"><span class="pill"><i id="top-dot" class="dot"></i><span id="top-status">Đang kết nối</span></span><button id="clear-logs-open" class="icon-btn" title="Xóa log và cảnh báo" aria-label="Xóa log và cảnh báo"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button><span class="avatar">SOC</span></div></header>
+      <header class="topbar"><div style="display:flex;align-items:center;gap:10px"><button id="menu" class="icon-btn menu" aria-label="Mở menu"><svg class="ui-icon" aria-hidden="true"><use href="#icon-menu"></use></svg></button><div><h1 id="page-label" class="title">Tổng quan</h1><div id="page-description" class="crumb">Ưu tiên vận hành</div></div></div><div class="top-actions"><button id="ai-toggle-investigation" class="btn" type="button" disabled>Đang tải…</button><span class="pill"><i id="top-dot" class="dot"></i><span id="top-status">Đang kết nối</span></span><button id="clear-logs-open" class="icon-btn" title="Xóa log và cảnh báo" aria-label="Xóa log và cảnh báo"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button><span class="avatar">SOC</span></div></header>
       <div class="page">
         <section id="view-dashboard">
           <div class="metrics"><article class="card metric"><div class="metric-top"><span>Tổng cảnh báo</span><span class="metric-icon" style="color:var(--cyan)"><svg class="ui-icon" aria-hidden="true"><use href="#icon-alert"></use></svg></span></div><div id="total" class="metric-value">0</div></article><article class="card metric"><div class="metric-top"><span>Nghiêm trọng</span><span class="metric-icon" style="color:var(--red)"><svg class="ui-icon" aria-hidden="true"><use href="#icon-alert"></use></svg></span></div><div id="critical" class="metric-value" style="color:#ffc0cb">0</div><p>Cần ưu tiên xem xét</p></article><article class="card metric"><div class="metric-top"><span>Mức độ cao</span><span class="metric-icon" style="color:var(--orange)"><svg class="ui-icon" aria-hidden="true"><use href="#icon-shield"></use></svg></span></div><div id="high" class="metric-value" style="color:#fed0a6">0</div></article><article class="card metric"><div class="metric-top"><span>Vụ việc đang mở</span><span class="metric-icon" style="color:var(--violet)"><svg class="ui-icon" aria-hidden="true"><use href="#icon-case"></use></svg></span></div><div id="case-count" class="metric-value" style="color:#d7c9ff">0</div><p>Các vụ việc đang theo dõi</p></article></div>
@@ -554,7 +615,7 @@
           </div>
           <footer class="card logs-pagination"><span id="logs-page-info">Trang 1</span><div class="buttons"><label>Số dòng mỗi trang <select id="logs-limit"><option value="25">25</option><option value="50">50</option><option value="100" selected>100</option></select></label><button id="logs-latest" class="btn"><svg class="ui-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>Mới nhất</button><button id="logs-back" class="btn" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-left"></use></svg>Trước</button><button id="logs-more" class="btn" disabled><svg class="ui-icon" aria-hidden="true"><use href="#icon-right"></use></svg>Cũ hơn</button></div></footer>
         </section>
-        <section id="view-investigations" class="hidden"><div class="workspace"><section id="investigation-rail" class="card"><div class="card-head"><h2><svg class="ui-icon" aria-hidden="true"><use href="#icon-cpu"></use></svg>Điều tra AI</h2><button id="ai-toggle-investigation" class="btn" type="button" disabled>Đang tải…</button></div><div id="investigation-list" class="list"></div></section><section class="card"><div class="investigation-view-controls"><button id="investigation-back" class="btn" type="button" hidden>← Trở lại cảnh báo</button></div><div id="investigation-progress"></div><div id="investigation-context"></div><pre id="investigation-detail" class="detail">Chọn cảnh báo để xem kết quả.</pre></section></div><details class="card response-history"><summary>Lịch sử phản ứng</summary><div id="response-history"></div></details></section>
+        <section id="view-investigations" class="hidden"><div class="workspace"><section id="investigation-rail" class="card"><div class="card-head"><h2><svg class="ui-icon" aria-hidden="true"><use href="#icon-cpu"></use></svg>Điều tra AI</h2></div><div id="investigation-list" class="list"></div></section><section class="card"><div class="investigation-view-controls"><button id="investigation-back" class="btn" type="button" hidden>← Trở lại cảnh báo</button></div><div id="investigation-progress"></div><div id="investigation-context"></div><pre id="investigation-detail" class="detail">Chọn cảnh báo để xem kết quả.</pre></section></div><details class="card response-history"><summary>Lịch sử phản ứng</summary><div id="response-history"></div></details></section>
         <section id="view-intel" class="hidden">
           <section class="card knowledge-browser"><form id="knowledge-filters" class="knowledge-filters"><label>Loại tài liệu<select id="knowledge-type"><option value="">Tất cả loại</option><option value="cve">CVE</option><option value="mitre">MITRE ATT&amp;CK</option><option value="d3fend">MITRE D3FEND</option><option value="playbooks">Playbooks</option><option value="policies">Chính sách</option></select></label><label>Tìm nội dung đã lập chỉ mục<input id="knowledge-search" type="search" maxlength="200" placeholder="Văn bản chính xác, phân biệt chữ hoa/thường"></label><button class="btn" type="submit">Tìm kiếm</button><button class="link" type="button" id="knowledge-clear">Xóa</button></form><div class="knowledge-browser-meta"><span id="knowledge-count" role="status">Đang tải kho tri thức…</span><span class="muted">Chỉ đọc · không gọi AI</span></div><div class="knowledge-split"><div id="knowledge-list" aria-label="Các đoạn tri thức đã lập chỉ mục"></div><section id="knowledge-detail" aria-label="Nội dung tri thức đã chọn"><div class="empty">Chọn một đoạn đã lập chỉ mục để xem nội dung.</div></section></div><footer class="knowledge-pagination"><button class="btn" id="knowledge-prev" disabled>Trước</button><span id="knowledge-page">Trang 1</span><button class="btn" id="knowledge-next" disabled>Tiếp</button></footer></section>
           <details class="card knowledge-health"><summary>Trạng thái kho tri thức và mô hình</summary><div id="knowledge-status" class="knowledge-status">Đang tải trạng thái nguồn…</div></details>
@@ -713,7 +774,7 @@
       const retrieval=ref?.retrieval_method==='attack_mapping'&&Array.isArray(ref.matched_attack_ids)&&ref.matched_attack_ids.length
         ?`<p class="d3-reference-note">Quan hệ ATT&amp;CK suy diễn: ${ref.matched_attack_ids.map(esc).join(', ')}. Cần đối chiếu với sự cố.</p>`:'';
       const defHTML=defVi?`<p class="d3-reference-definition">${esc(defVi).replace(/\n/g,'<br>')}</p>`:`<p class="d3-reference-definition">Chưa có định nghĩa tiếng Việt.</p>`;
-      return `<article class="d3-reference"><div class="d3-reference-head"><div class="d3-reference-title"><span class="d3-reference-id">${esc(ref?.id)}</span> · ${esc(title)}</div>${tacticLabel?`<span class="d3-reference-tactic">${esc(tacticLabel)}</span>`:''}</div>${retrieval}${defHTML}${safeSource?`<a class="d3-reference-link" href="${esc(safeSource)}" target="_blank" rel="noopener noreferrer">Xem nguồn MITRE ↗</a>`:''}</article>`;
+      return `<tr><td><span class="d3-reference-id">${esc(ref?.id)}</span></td><td>${esc(title)}</td><td>${tacticLabel?`<span class="d3-reference-tactic">${esc(tacticLabel)}</span>`:'<span class="soc-muted">Chưa ghi nhận</span>'}</td><td>${defHTML}${retrieval}</td><td>${safeSource?`<a class="d3-reference-link" href="${esc(safeSource)}" target="_blank" rel="noopener noreferrer">Nguồn</a>`:'<span class="soc-muted">Chưa có liên kết hợp lệ</span>'}</td></tr>`;
     }
     function removedPlanActions(plan){
       const removed=new Set((plan.actions||[]).filter(a=>a.status==='declined').map(a=>a.id));
@@ -753,11 +814,9 @@
       if(!p)return `<p class="muted">Chưa có kế hoạch phản ứng cho lượt điều tra này.</p><div class="buttons">${make}</div>`;
       const done=p.status==='executed',{kb,byId,isD3,validD3,hasSource,grounded}=responseGuidance(p);
       const sourcedActions=(p.actions||[]).filter(grounded);
-      const removed=removedPlanActions(p),pendingRemoved=sourcedActions.filter(a=>p._sel?.[a.id]===false&&!removed.has(a.id));
-      const renderAction=a=>{
-        const saved=a.status==='approved',selected=p._sel?.[a.id]===true;
-        const canConfirm=!done&&grounded(a)&&['proposed','approved'].includes(a.status)&&!saved;
-        const canRemove=!done&&['proposed','approved','rejected'].includes(a.status);
+      const renderAction=(a,index)=>{
+        const saved=a.status==='approved',selected=p._sel?.[a.id]??saved;
+        const canSelect=!done&&grounded(a)&&['proposed','approved','declined'].includes(a.status);
         const title=p.schema_version===2?a.action:(ACTION_LABEL[a.action]||a.action),refs=(a.guidance_ids||[]).filter(ref=>byId.has(ref));
         const citations=refs.map(ref=>{const passage=byId.get(ref);const description=isD3?(passage.display_definition_vi||d3DefinitionText(passage.text)):passage.text;
           const link=isD3&&validD3(passage)?` <a href="${esc(passage.source_url)}" target="_blank" rel="noopener noreferrer">Xem MITRE ↗</a>`:'';
@@ -765,24 +824,22 @@
         const evidence=(a.evidence_ids||[]).length?`<p class="plan-citation">Bằng chứng: ${(a.evidence_ids||[]).map(esc).join(', ')}</p>`:'';
         const review=a.source_review_reason?`<p class="plan-citation">AI đối chiếu: ${esc(a.source_review_reason)}</p>`:'';
         const issues=[...(a.reference_issues||[]),...(a.policy_reasons||[])],status=selected?'':p.schema_version===2&&a.status==='rejected'?'Nguồn cần kiểm tra':a.status==='proposed'?'':(ACTION_STATUS[a.status]||a.status);
-        const confirmText=selected?'Đã chọn':saved?'Đã xác nhận':'Xác nhận';
         const statusBadge=status?`<span class="status">${esc(status)}</span>`:'';
-        const controls=done?statusBadge:`<div class="plan-action-controls">${statusBadge}<button type="button" class="btn plan-confirm" data-plan-confirm="${esc(a.id)}" aria-pressed="${selected||saved?'true':'false'}" ${canConfirm?'':'disabled'}>${confirmText}</button><button type="button" class="btn plan-remove" data-plan-remove="${esc(a.id)}" ${canRemove?'':'disabled'}>Xóa</button></div>`;
-        return `<li class="plan-action"><div class="plan-action-head"><b>${esc(title||'Đề xuất của AI')}</b>${controls}</div>${a.target?`<p class="plan-target">Đối tượng: <code>${esc(a.target)}</code></p>`:''}<p class="plan-reason">${esc(a.reason||'')}</p>${issues.length?`<p class="logs-error">${issues.map(esc).join(' ')}</p>`:''}${citations||evidence?`<details><summary>Nguồn và bằng chứng</summary>${citations}${evidence}${review}</details>`:'<p class="logs-error">Chưa có nguồn hướng dẫn hợp lệ.</p>'}</li>`;
+        const controls=`<div class="plan-action-controls">${statusBadge}<input type="checkbox" class="plan-checkbox" data-plan-check="${esc(a.id)}" aria-label="Chọn hành động: ${esc(title||a.id)}" ${selected?'checked':''} ${canSelect?'':'disabled'}></div>`;
+        return `<tr class="plan-action"><td class="soc-overview-id">${index+1}</td><td><div class="plan-action-head"><b>${esc(title||'Đề xuất của AI')}</b></div>${a.target?`<p class="plan-target">Đối tượng: <code>${esc(a.target)}</code></p>`:''}</td><td><p class="plan-reason">${esc(a.reason||'')}</p>${issues.length?`<p class="logs-error">${issues.map(esc).join(' ')}</p>`:''}</td><td>${citations||evidence?`<details><summary>Nguồn và bằng chứng</summary>${citations}${evidence}${review}</details>`:'<p class="logs-error">Chưa có nguồn hướng dẫn hợp lệ.</p>'}</td><td>${controls}</td></tr>`;
       };
-      const rows=sourcedActions.filter(a=>!removed.has(a.id)&&p._sel?.[a.id]!==false).map(renderAction).join('');
+      const rows=sourcedActions.map(renderAction).join('');
       const refs=Array.isArray(kb.d3fend_references)?kb.d3fend_references:[];
-      const d3source=refs.length?`<details><summary>Xem tài liệu MITRE tham khảo (${refs.length})</summary><div class="d3-reference-list">${refs.map(d3ReferenceHTML).join('')}</div></details>`:'';
+      const d3source=refs.length?`<details class="response-mitre-references"><summary>Tài liệu MITRE tham khảo (${refs.length})</summary><div class="soc-overview-table-wrap d3-reference-table-wrap"><table class="soc-overview-table d3-reference-table" aria-label="Tài liệu MITRE tham khảo"><colgroup><col class="d3-id-col"><col class="d3-title-col"><col class="d3-tactic-col"><col><col class="d3-source-col"></colgroup><thead><tr><th scope="col">ID</th><th scope="col">Tên kỹ thuật</th><th scope="col">Chiến thuật</th><th scope="col">Nội dung tham khảo</th><th scope="col">Nguồn</th></tr></thead><tbody>${refs.map(d3ReferenceHTML).join('')}</tbody></table></div></details>`:'';
       const legacy=p.schema_version===2?'':`<p class="plan-note">Kế hoạch cũ; lập lại để nhận đề xuất theo cách mới.</p>`;
       const coverage=p.evidence_context||{},contextNote=coverage.adjusted_for_model?`<p class="plan-note">Bằng chứng gửi cho AI đã được rút gọn (${esc(coverage.factual_evidence_items_in_context)}/${esc(coverage.factual_evidence_items_available)}). Xem bằng chứng gốc để đối chiếu.</p>`:'';
       const reportNote=p.report_context?.truncated?'<p class="plan-note">Báo cáo điều tra đã được rút gọn cho AI; xem báo cáo đầy đủ để đối chiếu.</p>':'';
       const empty=p.source_review==='unavailable'?'Chưa thể xác minh nguồn cho đề xuất.':!(p.actions||[]).length?'Chưa có đề xuất phù hợp.':!sourcedActions.length?'Chưa có đề xuất có nguồn hợp lệ.':'Không còn đề xuất trong danh sách.';
-      const canDecide=sourcedActions.some(a=>!removed.has(a.id)&&['proposed','approved','rejected'].includes(a.status));
+      const canDecide=sourcedActions.some(a=>['proposed','approved','declined'].includes(a.status));
       const choices=selection(id),hasPending=choices.approve.length+choices.decline.length>0;
-      const hasApproved=sourcedActions.some(a=>a.status==='approved'&&!removed.has(a.id));
-      const removedNote=pendingRemoved.length?`<div class="plan-removed">Đã chọn xóa ${pendingRemoved.length} đề xuất. <button type="button" class="btn" data-plan-restore="${esc(id)}">Hoàn tác</button></div>`:'';
+      const hasApproved=sourcedActions.some(a=>a.status==='approved');
       const planStatus=p.source_review==='unavailable'?'Chưa đối chiếu được':!sourcedActions.length?'Không có đề xuất':(PLAN_STATUS[p.status]||(p.status==='proposed'?'':p.status));
-      return `<div class="plan">${planStatus?`<div class="plan-head"><span class="status">${esc(planStatus)}</span></div>`:''}${contextNote}${reportNote}${hasSource?'':'<p class="logs-error">Chưa có nguồn hợp lệ.</p>'}${legacy}${d3source}<ol class="plan-actions">${rows||`<li>${esc(empty)}</li>`}</ol>${removedNote}<div class="buttons">${done||(!canDecide&&!hasPending)?'':`<button class="btn live" data-plan-save="${esc(id)}" ${hasPending?'':'disabled'}>Ghi nhận</button>`}${done||!hasApproved?'':`<button class="btn" data-plan-exec="${esc(id)}" ${hasPending?'disabled':''}>Ghi nhận mô phỏng</button>`}${make}</div></div>`;
+      return `<div class="plan">${planStatus?`<div class="plan-head"><span class="status">${esc(planStatus)}</span></div>`:''}${contextNote}${reportNote}${hasSource?'':'<p class="logs-error">Chưa có nguồn hợp lệ.</p>'}${legacy}${d3source}<div class="soc-overview-table-wrap response-actions-wrap"><table class="soc-overview-table response-actions-table" aria-label="Hành động phản ứng"><colgroup><col class="soc-overview-id"><col class="response-action-col"><col><col class="response-source-col"><col class="response-controls-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">#</th><th scope="col">Hành động</th><th scope="col">Lý do đề xuất</th><th scope="col">Nguồn và bằng chứng</th><th scope="col">Chọn</th></tr></thead><tbody>${rows||`<tr><td colspan="5">${esc(empty)}</td></tr>`}</tbody></table></div><div class="buttons">${done||(!canDecide&&!hasPending)?'':`<button class="btn live" data-plan-save="${esc(id)}" ${hasPending?'':'disabled'}>Thực hiện</button>`}${done||!hasApproved?'':`<button class="btn" data-plan-exec="${esc(id)}" ${hasPending?'disabled':''}>Ghi nhận mô phỏng</button>`}${make}</div></div>`;
     }
     function planBox(id){return document.querySelector(`[data-plan-box="${CSS.escape(id)}"]`)}
     function redrawPlan(id){const box=planBox(id);if(box){box.innerHTML=planHTML(id);wirePlans(box)}}
@@ -824,10 +881,10 @@
     function setPlanChoice(id,actionId,value){
       const p=responsePlans[id],action=(p?.actions||[]).find(a=>a.id===actionId);
       if(!p||p.status==='executed'||!action||action.status==='simulated'||!responseGuidance(p).grounded(action))return;
-      if(value===true&&!['proposed','declined'].includes(action.status))return;
-      if(value===false&&!['proposed','approved','rejected'].includes(action.status))return;
+      if(!['proposed','approved','declined'].includes(action.status))return;
       const next={...(p._sel||{})};
-      if(value===true&&next[actionId]===true)delete next[actionId];else next[actionId]=value;
+      if(value===true){if(action.status==='approved'||next[actionId]===true)delete next[actionId];else next[actionId]=true;}
+      else if(action.status==='approved')next[actionId]=false;else delete next[actionId];
       p._sel=next;
     }
     function restoreRemovedChoices(id){
@@ -843,9 +900,7 @@
         if(conflict){redrawPlan(id);return}
         // Step 2: the plan cites that playbook and MITRE D3FEND.
         responseBusy.add(id);redrawPlan(id);try{responsePlans[id]=await api('/api/alerts/'+encodeURIComponent(id)+'/response/plan',{method:'POST'});toast('AI đã đề xuất kế hoạch; hãy duyệt từng hành động.')}catch(e){toast(e.message,true);if(e.status===409)conflict=true}finally{responseBusy.delete(id);redrawPlan(id)}}finally{responseLocal.delete(id);if(conflict)watchResponse(id)}});
-      root.querySelectorAll('[data-plan-confirm]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-plan-box]').dataset.planBox;setPlanChoice(id,b.dataset.planConfirm,true);redrawPlan(id)});
-      root.querySelectorAll('[data-plan-remove]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-plan-box]').dataset.planBox;setPlanChoice(id,b.dataset.planRemove,false);redrawPlan(id)});
-      root.querySelectorAll('[data-plan-restore]').forEach(b=>b.onclick=()=>{const id=b.dataset.planRestore;restoreRemovedChoices(id);redrawPlan(id)});
+      root.querySelectorAll('[data-plan-check]').forEach(b=>b.onchange=()=>{const id=b.closest('[data-plan-box]').dataset.planBox;setPlanChoice(id,b.dataset.planCheck,b.checked);redrawPlan(id);const box=planBox(id);const next=[...(box?.querySelectorAll('[data-plan-check]')||[])].find(x=>x.dataset.planCheck===b.dataset.planCheck);next?.focus({preventScroll:true});});
       root.querySelectorAll('[data-plan-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.planSave,choices=selection(id);if(!choices.approve.length&&!choices.decline.length)return;b.disabled=true;try{responsePlans[id]=await api('/api/response/plans/'+encodeURIComponent(responsePlans[id].id)+'/decision',{method:'POST',body:JSON.stringify(choices)});toast('Đã ghi nhận lựa chọn.');redrawPlan(id)}catch(e){toast(e.message,true);b.disabled=false}});
       root.querySelectorAll('[data-plan-exec]').forEach(b=>b.onclick=async()=>{const id=b.dataset.planExec,choices=selection(id);if(choices.approve.length||choices.decline.length){toast('Hãy ghi nhận lựa chọn trước khi mô phỏng.',true);return}b.disabled=true;try{const out=await api('/api/response/execute',{method:'POST',body:JSON.stringify({plan_id:responsePlans[id].id})});responsePlans[id]=out.plan;redrawPlan(id);toast(`Đã thực thi mô phỏng ${out.executed.length} hành động.`);const h=await api('/api/response/history');renderResponse(h.history||[])}catch(e){toast(e.message,true);b.disabled=false}});
     }
@@ -921,7 +976,7 @@
         box.querySelectorAll('[data-review-alert]').forEach(button=>button.onclick=async()=>{try{const id=button.dataset.reviewAlert;if(!alerts.some(a=>a.id===id))alerts.unshift(await api('/api/alerts/'+encodeURIComponent(id)));dossierKey='';investigate(id)}catch(e){toast(e.message,true)}});
       }catch(e){box.textContent='Không thể tải hàng đợi đánh giá: '+e.message}finally{reviewQueueBusy=false}
     }
-    const toolPurposes={get_alert:'Đọc cảnh báo gốc và xác định phạm vi sự cố.',search_auth_events:'Tìm các sự kiện đăng nhập thành công và thất bại đã thu thập.',search_related_alerts:'Tìm cảnh báo khác trên cùng agent trong khoảng thời gian sự cố.',search_zeek_connections:'Xem kết nối mạng Zeek đã ghi nhận.',search_zeek_http:'Xem yêu cầu và phản hồi HTTP; một yêu cầu chưa chứng minh khai thác thành công.',search_zeek_dns:'Xem truy vấn và phản hồi DNS; tên bất thường chưa chứng minh mất dữ liệu.',search_file_changes:'Xem thay đổi tệp và thông tin quy thuộc hiện có.',search_privilege_events:'Xem sự kiện sudo và su, phân biệt tài khoản yêu cầu và tài khoản đích.',search_account_events:'Tìm cảnh báo tạo tài khoản hoặc thay đổi nhóm Linux trong phạm vi sự cố.',get_event_details:'Đọc dữ liệu gốc của bằng chứng đã thu thập trong phạm vi cho phép.',search_runbook:'Tìm hướng dẫn phản ứng nội bộ; đây không phải bằng chứng sự cố.'};
+    const toolPurposes={get_alert:'Đọc cảnh báo gốc và xác định phạm vi sự cố.',search_auth_events:'Tìm các sự kiện đăng nhập thành công và thất bại đã thu thập.',search_related_alerts:'Tìm cảnh báo khác trên cùng agent trong khoảng thời gian sự cố.',search_zeek_connections:'Xem kết nối mạng Zeek đã ghi nhận.',search_zeek_http:'Xem yêu cầu và phản hồi HTTP; một yêu cầu chưa chứng minh khai thác thành công.',search_zeek_dns:'Xem truy vấn và phản hồi DNS; tên bất thường chưa chứng minh mất dữ liệu.',search_file_changes:'Xem thay đổi tệp và thông tin quy thuộc hiện có.',search_privilege_events:'Xem sự kiện sudo và su, phân biệt tài khoản yêu cầu và tài khoản đích.',search_account_events:'Tìm cảnh báo tạo tài khoản hoặc thay đổi nhóm Linux trong phạm vi sự cố.',get_event_details:'Đọc dữ liệu gốc của bằng chứng đã thu thập trong phạm vi cho phép.',search_runbook:'Tìm hướng dẫn phản ứng nội bộ; đây không phải bằng chứng sự cố.',search_process_events:'Tra cứu lịch sử lệnh và sự kiện tiến trình từ log audit đã lưu; không kiểm tra trực tiếp PID trong /proc.',search_file_access:'Tra cứu các lần đọc tệp đã được audit ghi nhận theo đường dẫn.',search_rootkit_evidence:'Tra cứu bằng chứng module kernel, kernel taint và ảnh chụp khả năng hiển thị tiến trình đã lưu; không quét trực tiếp máy chủ.',summarize_zeek_flows:'Tổng hợp số liệu luồng TCP Zeek trong phạm vi truy vấn; không đo tác động dịch vụ.',summarize_dns_activity:'Tổng hợp số lượng truy vấn DNS của domain và các subdomain trong khoảng thời gian được chọn.',compare_dns_baseline:'So sánh số lượng truy vấn DNS với cửa sổ thời gian nền trước đó, cùng độ dài và không chồng lấn.',search_knowledge:'Tra cứu tài liệu MITRE, CVE hoặc playbook tham khảo; không phải bằng chứng sự cố.'};
     function shortAssessment(text){
       const cleaned=String(text||'').replace(/\b(?:WAZUH-[a-f0-9]{16,}|EV-[a-f0-9]{16,})\b/gi,'').replace(/\(\s*[,\s]*\)/g,'').replace(/\(\s*,/g,'(').replace(/,\s*,/g,',').replace(/\s+([,.!?])/g,'$1').replace(/\s{2,}/g,' ').trim();
       return cleaned.split(/(?<=[.!?])\s+/u).slice(0,2).join(' ')||'Chưa có tóm tắt từ mô hình.';
@@ -936,7 +991,7 @@
       const accountRule=['5901','101200','101201','101202'].includes(String(a?.rule?.id));
       if((!s.needs_analyst&&!accountRule&&!r?.needs_analyst)||!['completed','failed'].includes(data.status))return '';
       const ids=[...new Set((r.findings||[]).flatMap(f=>f.evidence_ids||[]))];
-      return `<section class="assessment-section"><details><summary>Ghi nhận đánh giá của chuyên viên</summary><form id="analyst-review-form"><p><label>Đánh giá <select name="decision"><option value="inconclusive">Chưa đủ kết luận</option><option value="benign">Lành tính — đã xác minh được phép</option><option value="malicious">Độc hại — đã xác minh bằng chứng</option></select></label></p><p><label>ID bằng chứng (cách nhau bằng dấu phẩy)<input name="evidence_ids" required value="${esc(ids.join(', '))}" style="width:100%"></label></p><p><label>Ghi chú xác minh <textarea name="notes" required minlength="20" maxlength="4000" rows="4"></textarea></label></p><button class="btn" type="submit">Lưu đánh giá</button><p id="analyst-review-message" role="status"></p></form></details></section>`;
+      return `<section class="assessment-section"><details><summary>Đánh giá của chuyên viên</summary><form id="analyst-review-form"><p><label>Đánh giá <select name="decision"><option value="inconclusive">Chưa đủ kết luận</option><option value="benign">Lành tính — đã xác minh được phép</option><option value="malicious">Độc hại — đã xác minh bằng chứng</option></select></label></p><p><label>ID bằng chứng (cách nhau bằng dấu phẩy)<input name="evidence_ids" required value="${esc(ids.join(', '))}" style="width:100%"></label></p><p><label>Ghi chú xác minh <textarea name="notes" required minlength="20" maxlength="4000" rows="4"></textarea></label></p><button class="btn" type="submit">Lưu đánh giá</button><p id="analyst-review-message" role="status"></p></form></details></section>`;
     }
     function recordedEvidence(outcomes,a,canViewEvidence=true){
       const cards=[],number=v=>typeof v==='number'&&Number.isFinite(v),scopeText=s=>{
@@ -1094,7 +1149,8 @@
         ${section('Tóm tắt điều tra',`<p>${r.reasoning?socText(r.reasoning):'Chưa có tóm tắt được ghi nhận.'}</p>`)}
         ${hypotheses.length?section('Giả thuyết điều tra',`<div class="soc-overview-table-wrap" role="region" aria-label="Giả thuyết điều tra" tabindex="0"><table class="soc-overview-table soc-overview-hyp-table" aria-label="Giả thuyết điều tra"><colgroup><col class="soc-overview-id"><col><col class="soc-overview-status-col"><col class="soc-overview-evidence-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">ID</th><th scope="col">Nội dung giả thuyết</th><th scope="col">Trạng thái</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${hypotheses.map(h=>`<tr><td class="soc-overview-id">${esc(h.id||'—')}</td><td>${socText(hypothesisContent(h))}${hypothesisAssessment(h)?`<details class="soc-overview-assessment"><summary>Nhận định điều tra</summary><div>${socText(hypothesisAssessment(h))}</div></details>`:''}</td><td>${esc(investigationLabel(h.status))}</td><td>${socList(h.supporting).length?`<div class="soc-overview-evidence-group"><span>Ủng hộ:</span>${socEvidenceButtons(h.supporting)}</div>`:''}${socList(h.refuting).length?`<div class="soc-overview-evidence-group"><span>Phản bác:</span>${socEvidenceButtons(h.refuting)}</div>`:''}${!socList(h.supporting).length&&!socList(h.refuting).length?(socEvidenceButtons(h.evidence_ids)||'<span class="soc-muted">Chưa có</span>'):''}</td></tr>`).join('')}</tbody></table></div>`):''}
         ${section('Phát hiện chính',findingMap.size?`<div class="soc-overview-table-wrap" role="region" aria-label="Phát hiện chính" tabindex="0"><table class="soc-overview-table" aria-label="Phát hiện chính"><colgroup><col class="soc-overview-id"><col><col class="soc-overview-evidence-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">#</th><th scope="col">Nội dung phát hiện</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${[...findingMap.values()].map((f,i)=>`<tr><td class="soc-overview-id">${i+1}</td><td>${socText(f.statement)}</td><td>${socEvidenceButtons(f.evidence_ids)||'<span class="soc-muted">Chưa có</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="soc-muted">Chưa có phát hiện được ghi nhận.</p>')}
-        ${section('Phản ứng sự cố',`${checks.length?`<details class="soc-overview-checks"><summary>Cần xác minh thêm (${checks.length})</summary>${items(checks)}</details>`:''}${response}${analystReviewControl(data,r,a)}`,'soc-overview-response')}
+        ${analystReviewControl(data,r,a)}
+        ${section('Phản ứng sự cố',`${checks.length?`<details class="soc-overview-checks"><summary>Cần xác minh thêm (${checks.length})</summary>${items(checks)}</details>`:''}${response}`,'soc-overview-response')}
         <div class="buttons soc-report-links"><button type="button" class="btn" id="investigation-source">Xem log gốc</button><button type="button" class="btn" id="download-report">Tải báo cáo</button></div>
       </section>`;
     }
@@ -1191,30 +1247,30 @@
           limits.push(`${name}: ${investigationLabel(a.status)}.`);
       }
       const open=socUniqueText(t.assessment?.open_questions).filter(q=>socTextKey(q)!==socTextKey(t.question||t.objective));
-      return `<div class="soc-question-method"><div class="soc-section-title"><h4>Cơ sở trả lời · ${esc(t.id)}</h4><button type="button" class="btn" data-soc-question-close="${esc(t.id)}">Thu gọn</button></div>${sources||'<p class="soc-muted">Chưa có bằng chứng được AI dẫn để xác lập câu trả lời.</p>'}${socUniqueText(limits).length?`<div class="soc-question-limits"><h4>Giới hạn dữ liệu</h4>${socUniqueText(limits).map(limit=>`<p class="soc-muted">${esc(limit)}</p>`).join('')}<small>Không có bản ghi khớp không đồng nghĩa hoạt động không xảy ra. Xem từng lượt thực thi trong Nhật ký điều tra.</small></div>`:''}${open.length?`<div class="soc-section"><h4>Còn cần làm rõ</h4><ul class="soc-plain-list">${open.map(q=>`<li>${socText(q)}</li>`).join('')}</ul></div>`:''}</div>`;
+      return `<div class="soc-question-method">${sources||'<p class="soc-muted">Chưa có bằng chứng được AI dẫn để xác lập câu trả lời.</p>'}${socUniqueText(limits).length?`<div class="soc-question-limits"><h4>Giới hạn dữ liệu</h4>${socUniqueText(limits).map(limit=>`<p class="soc-muted">${esc(limit)}</p>`).join('')}<small>Không có bản ghi khớp không đồng nghĩa hoạt động không xảy ra. Xem từng lượt thực thi trong Nhật ký điều tra.</small></div>`:''}${open.length?`<div class="soc-section"><h4>Còn cần làm rõ</h4><ul class="soc-plain-list">${open.map(q=>`<li>${socText(q)}</li>`).join('')}</ul></div>`:''}</div>`;
     }
-    function socPlanOrigin(item,hypothesis=false){
+    function socPlanOrigin(item){
       const round=item.introduced_round;
-      if(Number.isInteger(round)&&round>0)return `<small class="soc-plan-added">${hypothesis?'Giả thuyết bổ sung':'Câu hỏi bổ sung'} · Vòng ${esc(round)}</small>`;
-      return hypothesis?`<span class="soc-muted">${round===0?'Giả thuyết ban đầu':'Giả thuyết'}</span>`:'';
+      return Number.isInteger(round)&&round>0?` (Bổ sung sau V${esc(round)})`:'';
     }
     function socV3PlanPanel(data){
       const v=data.adaptive,tasks=socList(v.tasks),hypotheses=socList(v.hypotheses);
       const answered=tasks.filter(t=>socQuestionFindings(t).length).length;
       const heading=hypotheses.length===1?'Kiểm chứng '+hypotheses[0].id:'Câu hỏi kiểm chứng';
-      return `<section class="soc-plan soc-reasoning-plan">${hypotheses.map(h=>{
+      const hypothesisRows=hypotheses.map(h=>{
         const report=socList(data.report?.hypotheses).find(x=>x.id===h.id);
         const assessments=socList(v.tasks).flatMap(t=>socList(t.assessment?.hypotheses)).filter(x=>x.hypothesis_id===h.id);
         const reasons=socUniqueText(assessments.map(x=>x.rationale)).filter(x=>socTextKey(x)!==socTextKey(h.explanation));
         const state=report?.status||assessments[assessments.length-1]?.status;
-        return `<div class="soc-reasoning-hypothesis"><span class="soc-hypothesis-id">${esc(h.id)}</span><div><div class="soc-section-title">${socPlanOrigin(h,true)}${state?`<small>Đánh giá AI: ${esc(investigationLabel(state))}</small>`:''}</div><p>${socText(h.explanation)}</p>${reasons.length?`<details class="soc-secondary"><summary>Nhận định AI đã lưu</summary>${reasons.map(reason=>`<p>${socText(reason)}</p>`).join('')}</details>`:''}</div></div>`;
-      }).join('')}<div class="soc-section-title"><h3>${esc(heading)}</h3><small>${answered}/${tasks.length} câu hỏi có câu trả lời</small></div><div class="soc-reasoning-table-wrap"><table class="soc-reasoning-table" aria-label="Câu hỏi, câu trả lời của AI và bằng chứng"><colgroup><col class="soc-reasoning-question-col"><col class="soc-reasoning-answer-col"><col class="soc-reasoning-evidence-col"></colgroup><thead><tr><th scope="col">Câu hỏi kiểm chứng</th><th scope="col">Trả lời của AI</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${tasks.map(t=>{
+        return `<tr><td><span class="soc-hypothesis-id">${esc(h.id)}</span></td><td><p>${socText(h.explanation)}${socPlanOrigin(h)}</p></td><td>${reasons.length?reasons.map(reason=>`<p>${socText(reason)}</p>`).join(''):'<span class="soc-muted">Chưa có nhận định được lưu</span>'}</td><td>${state?esc(investigationLabel(state)):'<span class="soc-muted">Chưa ghi nhận</span>'}</td></tr>`;
+      }).join('');
+      return `<section class="soc-plan soc-reasoning-plan">${hypotheses.length?`<div class="soc-section-title"><h3>Giả thuyết điều tra</h3></div><div class="soc-reasoning-table-wrap soc-hypotheses-wrap"><table class="soc-reasoning-table soc-hypotheses-table" aria-label="Giả thuyết điều tra"><colgroup><col class="soc-hyp-id-col"><col class="soc-hyp-content-col"><col><col class="soc-hyp-state-col"></colgroup><thead><tr><th scope="col">ID</th><th scope="col">Nội dung giả thuyết</th><th scope="col">Nhận định của AI</th><th scope="col">Đánh giá AI</th></tr></thead><tbody>${hypothesisRows}</tbody></table></div>`:''}<div class="soc-section-title"><h3>${esc(heading)}</h3><small>${answered}/${tasks.length} câu hỏi có câu trả lời</small></div><div class="soc-reasoning-table-wrap soc-questions-wrap"><table class="soc-reasoning-table soc-questions-table" aria-label="Câu hỏi, câu trả lời của AI và bằng chứng"><colgroup><col class="soc-question-id-col"><col class="soc-reasoning-question-col"><col class="soc-reasoning-answer-col"><col class="soc-reasoning-evidence-col"></colgroup><thead><tr><th scope="col">ID</th><th scope="col">Câu hỏi kiểm chứng</th><th scope="col">Trả lời của AI</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${tasks.map(t=>{
         const findings=socQuestionFindings(t),refs=[...new Set(findings.flatMap(f=>f.evidence_ids))],expanded=socWorkspaceState.question===t.id,target='soc-question-'+encodeURIComponent(t.id);
         const reason=t.assessment?.outcome_reason;
         const substantive=typeof reason==='string'&&reason.trim()&&![t.question,t.objective,socTaskStatus(t,data)].some(x=>socTextKey(x)===socTextKey(reason));
         const pending=['pending','in_progress'].includes(t.status)&&!['completed','failed'].includes(data.status);
-        return `<tr><td><button type="button" class="soc-question-toggle" data-soc-question="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${esc(target)}"><span class="soc-question-id">${esc(t.id)}</span><span>${socText(t.question||t.objective)}</span></button>${socPlanOrigin(t)}${hypotheses.length>1?`<small class="soc-question-hyp-links">Liên quan: ${investigationRefs(t.hypotheses)}</small>`:''}</td><td>${findings.length?findings.map(f=>`<p>${socText(f.statement)}</p>`).join(''):`<span class="soc-muted">${pending?esc(socTaskStatus(t,data)):'Chưa đủ cơ sở trả lời'}</span>${substantive?`<p>${socText(reason)}</p>`:''}`}</td><td>${socEvidenceButtons(refs)||'<span class="soc-muted">Chưa có bằng chứng được dẫn</span>'}</td></tr><tr class="soc-question-detail" id="${esc(target)}" ${expanded?'':'hidden'}><td colspan="3">${socQuestionMethod(t)}</td></tr>`;
-      }).join('')||'<tr><td colspan="3">Chưa có câu hỏi được ghi nhận.</td></tr>'}</tbody></table></div><p class="soc-reasoning-note">Câu trả lời và đánh giá giả thuyết là nhận định của AI; không đồng nghĩa sự cố đã được xác nhận. Nhấn câu hỏi để xem cơ sở trả lời.</p>${v.projection_truncated?'<p class="soc-muted">Một phần lịch sử chưa được tải trong bản trình bày này.</p>':''}</section>`;
+        return `<tr><td class="soc-question-id">${esc(t.id)}</td><td><button type="button" class="soc-question-toggle" data-soc-question="${esc(t.id)}" aria-expanded="${expanded}" aria-controls="${esc(target)}"><span>${socText(t.question||t.objective)}${socPlanOrigin(t)}</span></button>${hypotheses.length>1?`<small class="soc-question-hyp-links">Liên quan: ${investigationRefs(t.hypotheses)}</small>`:''}</td><td>${findings.length?findings.map(f=>`<p>${socText(f.statement)}</p>`).join(''):`<span class="soc-muted">${pending?esc(socTaskStatus(t,data)):'Chưa đủ cơ sở trả lời'}</span>${substantive?`<p>${socText(reason)}</p>`:''}`}</td><td>${socEvidenceButtons(refs)||'<span class="soc-muted">Chưa có bằng chứng được dẫn</span>'}</td></tr><tr class="soc-question-detail" id="${esc(target)}" ${expanded?'':'hidden'}><td colspan="4">${socQuestionMethod(t)}</td></tr>`;
+      }).join('')||'<tr><td colspan="4">Chưa có câu hỏi được ghi nhận.</td></tr>'}</tbody></table></div><p class="soc-reasoning-note">Câu trả lời và đánh giá giả thuyết là nhận định của AI; không đồng nghĩa sự cố đã được xác nhận. Nhấn câu hỏi để xem cơ sở trả lời.</p>${v.projection_truncated?'<p class="soc-muted">Một phần lịch sử chưa được tải trong bản trình bày này.</p>':''}</section>`;
     }
     function adaptivePlanPanel(data){
       const v=data.adaptive;if(!v)return '<p class="soc-empty">Hồ sơ chưa có dữ liệu kế hoạch điều tra.</p>';
@@ -1261,12 +1317,11 @@
       if(dossierSection==='activity'){
         const tasks=socList(data.adaptive?.tasks),root=box.querySelector('.soc-plan');
         if(root){root.onclick=event=>{
-          const questionButton=event.target.closest('[data-soc-question]'),closeQuestion=event.target.closest('[data-soc-question-close]');
-          if(questionButton||closeQuestion){
-            const id=questionButton?.dataset.socQuestion||closeQuestion.dataset.socQuestionClose;
-            socWorkspaceState.question=questionButton&&socWorkspaceState.question!==id?id:null;
+          const questionButton=event.target.closest('[data-soc-question]');
+          if(questionButton){
+            const id=questionButton.dataset.socQuestion;
+            socWorkspaceState.question=socWorkspaceState.question!==id?id:null;
             root.querySelectorAll('[data-soc-question]').forEach(button=>{const open=button.dataset.socQuestion===socWorkspaceState.question;button.setAttribute('aria-expanded',String(open));document.getElementById(button.getAttribute('aria-controls')).hidden=!open});
-            if(closeQuestion)root.querySelectorAll('[data-soc-question]').forEach(button=>{if(button.dataset.socQuestion===id)button.focus()});
             return;
           }
           const taskButton=event.target.closest('[data-soc-task]'),actionButton=event.target.closest('[data-soc-action]');
@@ -1375,14 +1430,20 @@
     }
 
     function activityTitle(item){
-      const v2Names={v3_planner:'AI lập kế hoạch và chọn công cụ',v3_assessor:'AI đánh giá bằng chứng và quyết định bước tiếp theo',triage_planner:'Phân tích và lập kế hoạch (One-pass)',triage:'Phân tích cảnh báo (Triage)',planner:'AI lập kế hoạch',task_investigator:'AI đánh giá nhiệm vụ và chọn công cụ',conditional_replanner:'AI điều chỉnh kế hoạch',task_batch:'Kết quả nhóm công cụ',findings_assessment:'AI đánh giá bằng chứng',review_gate:'Quyết định điều phối',plan_patch:'Áp dụng PlanPatch',replan_attempt:'Lần điều chỉnh kế hoạch'};
+      if(item.kind==='v3_plan')return 'Ghi nhận kế hoạch ban đầu';
+      if(item.kind==='v3_round')return item.investigation_round===0?'Ghi nhận kết quả lượt công cụ ban đầu':`Ghi nhận kết quả vòng ${item.investigation_round??'chưa xác định'}`;
+      if(item.kind==='model'&&item.name==='v3_planner')return 'AI lập kế hoạch và chọn công cụ';
+      if(item.kind==='model'&&item.name==='v3_assessor')return 'AI đánh giá bằng chứng và quyết định bước tiếp theo'+(Number.isInteger(item.investigation_round)?` · Vòng ${item.investigation_round}`:'');
+      if(item.kind==='stage'&&item.investigation_engine==='adaptive_v3')return ({triage:'Tiếp nhận cảnh báo và xác định phạm vi',planning:'Lập kế hoạch ban đầu',investigating:'Vòng lặp công cụ và đánh giá bằng chứng',concluding:'Tổng hợp báo cáo điều tra',verifying:'Kiểm tra tính nhất quán và tham chiếu bằng chứng',saving:'Lưu kết quả điều tra',completed:'Kết thúc quy trình điều tra',failed:'Quy trình điều tra thất bại'}[item.name]||item.name);
+      const v2Names={triage_planner:'Phân tích và lập kế hoạch (One-pass)',triage:'Phân tích cảnh báo (Triage)',planner:'AI lập kế hoạch',task_investigator:'AI đánh giá nhiệm vụ và chọn công cụ',conditional_replanner:'AI điều chỉnh kế hoạch',task_batch:'Kết quả nhóm công cụ',findings_assessment:'AI đánh giá bằng chứng',review_gate:'Quyết định điều phối',plan_patch:'Áp dụng PlanPatch',replan_attempt:'Lần điều chỉnh kế hoạch'};
       const title=item.kind==='stage'?(aiStages[item.name]||item.name):item.kind==='tool'?investigationToolTitle(item.name):item.name==='report'?'Tạo kết luận có cấu trúc':item.name==='response_recommendation'?'Đối chiếu playbook và gợi ý phản ứng':item.kind==='model'?(v2Names[item.name]||'Chọn công cụ điều tra'):(v2Names[item.kind]||item.name);
       return title;
     }
     function activityReuseHTML(item){
       const reused=(item.action_contexts||[]).filter(c=>c.cache_hit||c.status==='duplicate');
       if(!reused.length)return '';
-      return `<details class="soc-secondary"><summary>Các hành động dùng lại kết quả (${reused.length})</summary>${reused.map(c=>`<p><b>${esc(c.question_id||'Chưa ghi nhận câu hỏi')} · Vòng ${esc(c.round)}</b><br>Câu hỏi: ${investigationTextValue(c.question)}<br>Lý do AI chọn: ${investigationTextValue(c.reason)}<br>Dùng lại kết quả đã lưu; không thực thi công cụ mới.</p>`).join('')}</details>`;
+      const field=(label,value)=>`<div class="log-field"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
+      return `<details class="soc-secondary"><summary>Các hành động dùng lại kết quả (${reused.length})</summary><div class="audit-detail-layout">${reused.map(c=>`<section class="log-group"><h4>Thông tin dùng lại kết quả</h4><dl>${field('Nhiệm vụ',esc(c.question_id||'Chưa ghi nhận câu hỏi'))}${field('Vòng',esc(c.round??'Chưa ghi nhận'))}${field('Câu hỏi cần xác minh',investigationTextValue(c.question))}${field('Lý do AI chọn',investigationTextValue(c.reason))}${field('Hình thức','Dùng lại kết quả đã lưu; không thực thi công cụ mới.')}</dl></section>`).join('')}</div></details>`;
     }
     function activityHTML(item,index){
       const state=item.outcome||item.adaptive?.status||item.state;
@@ -1399,9 +1460,18 @@
     }
     function activityDetailHTML(item,index){
       const heading=title=>`<h4>${esc(title)}</h4>`;
+      const fieldHTML=(label,value)=>`<div class="log-field"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
+      const parameters=(query,label)=>`<details class="soc-question-technical audit-parameters"><summary>${esc(label)}</summary><pre class="detail">${esc(JSON.stringify(query,null,2))}</pre></details>`;
+      const scopeFields=query=>[['agent_id','Agent ID'],['ip','IP'],['since','Từ thời điểm'],['until','Đến thời điểm'],['limit','Giới hạn']].filter(([key])=>query[key]!==undefined&&query[key]!==null).map(([key,label])=>fieldHTML(label,esc(['since','until'].includes(key)?localTime(query[key]):query[key]))).join('');
+      const questionField=(id,text)=>fieldHTML('Xác minh câu hỏi',`${id?`<b>${esc(id)}</b>${text?' — ':''}`:''}${text?investigationTextValue(text):id?'':'Chưa ghi nhận'}`);
+      if(item.kind==='v3_plan'&&item.v3_record)return `<p class="audit-brief">Đã ghi nhận kế hoạch ban đầu: ${esc(item.v3_record.hypotheses)} giả thuyết · ${esc(item.v3_record.questions)} câu hỏi. Đây là bước lưu kế hoạch, không phải lượt gọi AI mới.</p>`;
+      if(item.kind==='v3_round'&&item.v3_record){
+        const r=item.v3_record,parts=[r.decision==='conclude'?'AI quyết định kết luận':r.decision==='investigate'?'AI đề nghị tiếp tục điều tra':null,`${r.executed_tools} lần thực thi công cụ`,`${r.reused_tools} hành động dùng lại kết quả`,`${r.new_evidence} bằng chứng mới`,r.added_questions?.length?'Câu hỏi bổ sung: '+r.added_questions.join(', '):null,item.error?'Lỗi: '+investigationLabel(item.error):null].filter(Boolean);
+        return `<p class="audit-brief">${esc(parts.join(' · '))}. Bản ghi kết quả vòng đã lưu trong Audit, không phải lượt suy luận mới.</p>`;
+      }
       if(item.kind!=='tool'){
         const tools=Array.isArray(item.selected_tools)?item.selected_tools:[];
-        if(item.kind==='model'&&tools.length)return `<div class="audit-model-tools"><small>Công cụ AI yêu cầu (${tools.length}) · Kết quả thực thi được ghi ở từng bước công cụ.</small>${tools.map(t=>`<div class="audit-model-tool"><b>${esc(t.name)}</b>${t.question_id?` <small>· ${esc(t.question_id)}</small>`:''}${t.reason?`<p>${esc(t.reason)}</p>`:''}<details class="soc-secondary"><summary>Tham số AI yêu cầu</summary><pre class="detail">${esc(JSON.stringify(t.arguments??{},null,2))}</pre></details></div>`).join('')}${item.error?`<p>${esc(item.error)}</p>`:''}</div>`;
+        if(item.kind==='model'&&tools.length)return `<div class="audit-detail-layout"><small>Công cụ AI yêu cầu (${tools.length}) · Kết quả thực thi được ghi ở từng bước công cụ.</small>${tools.map((t,i)=>`<section class="log-group">${heading(tools.length>1?`Công cụ AI yêu cầu · ${i+1}/${tools.length}`:'Thông tin công cụ AI yêu cầu')}<dl>${fieldHTML('Công cụ',esc(t.name))}${toolPurposes[t.name]?fieldHTML('Mục đích công cụ',esc(toolPurposes[t.name])):''}${questionField(t.question_id,t.question)}${scopeFields(t.arguments||{})}${fieldHTML('Trạng thái yêu cầu','AI đề xuất; xem kết quả thực thi ở bước công cụ tương ứng.')}${item.error?fieldHTML('Lỗi / giới hạn',esc(item.error)):''}</dl>${parameters(t.arguments??{},'Tham số AI yêu cầu')}</section>`).join('')}</div>`;
         const meta=item.adaptive||{};
         const note=[meta.task_id,meta.route,meta.reason,meta.outcome_reason,meta.detail,meta.error,item.error].filter(Boolean).map(esc).join(' · ');
         if(!note&&item.kind==='model'&&item.model_decision==='conclude')return '<p class="audit-brief">AI quyết định kết luận điều tra; không yêu cầu thêm công cụ trong phản hồi này. Quyết định đã được ghi trong Audit.</p>';
@@ -1410,31 +1480,27 @@
       }
       const query=item.query?.arguments||item.query||{},why=item.model_explanation||{};
       const fields=[];
-      const field=(label,value)=>fields.push(`<div class="log-field"><dt>${esc(label)}</dt><dd>${value}</dd></div>`);
-      field('Mục đích công cụ',esc(toolPurposes[item.name]||'Xem kết quả công cụ đã ghi nhận.'));
+      const field=(label,value)=>fields.push(fieldHTML(label,value));
+      if(toolPurposes[item.name])field('Mục đích công cụ',esc(toolPurposes[item.name]));
       if(item.name==='get_alert'&&!why.question){
         field('Nguồn yêu cầu','Hệ thống tự đọc cảnh báo để khởi tạo phạm vi.');
       }else{
-        field('Nhiệm vụ',esc(why.task_id||item.query?.task_id||'Chưa ghi nhận'));
-        field('Câu hỏi cần xác minh',investigationTextValue(why.question));
-        field('Lý do AI chọn',investigationTextValue(why.reason));
+        fields.push(questionField(why.task_id||item.query?.task_id,why.question));
       }
-      for(const [key,label] of [['agent_id','Agent ID'],['ip','IP'],['since','Từ thời điểm'],['until','Đến thời điểm'],['limit','Giới hạn']]){
-        if(query[key]!==undefined&&query[key]!==null)field(label,esc(['since','until'].includes(key)?localTime(query[key]):query[key]));
-      }
+      fields.push(scopeFields(query));
       field('Kết quả',item.state==='running'?'Đang chờ kết quả công cụ':`${esc(investigationLabels[item.outcome||item.state]||item.outcome||item.state)} · ${esc(item.result_count??0)} bản ghi trả về`);
       if(item.scope_interpretation)field('Phạm vi',esc(item.scope_interpretation));
       if(item.scope_adjustment){const a=item.scope_adjustment;field('Điều chỉnh phạm vi',esc(`IP ${a.requested_ip} do model yêu cầu không có trong bằng chứng. Hệ thống chuyển sang IP ${a.effective_ip} từ ${a.source}; kết quả không xác minh IP model yêu cầu.`));}
       if(item.error)field('Lỗi / giới hạn',esc(item.error));
       const evidence=item.evidence_ids?.length?`<section class="log-group">${heading('Bằng chứng liên quan')}<dl><div class="log-field"><dt>ID bằng chứng</dt><dd>${investigationRefs(item.evidence_ids)}</dd></div></dl></section>`:'';
-      return `<div class="audit-detail-layout"><section class="log-group">${heading('Thông tin hành động điều tra')}<dl>${fields.join('')}</dl></section>${activityReuseHTML(item)}${item.authentication_summary?`<section class="log-group audit-auth">${authenticationPanel(item.authentication_summary)}</section>`:''}${evidence}<details class="log-fold"><summary>Tham số thực tế đã gửi</summary><pre class="detail">${esc(JSON.stringify(query,null,2))}</pre></details></div>`;
+      return `<div class="audit-detail-layout"><section class="log-group">${heading('Thông tin hành động điều tra')}<dl>${fields.join('')}</dl>${parameters(query,'Tham số thực tế đã gửi')}</section>${activityReuseHTML(item)}${item.authentication_summary?`<section class="log-group audit-auth">${authenticationPanel(item.authentication_summary)}</section>`:''}${evidence}</div>`;
     }
     function activityRowHTML(item,index){
       const state=item.outcome||item.adaptive?.status||item.state;
       const key=String(item.kind)+':'+String(item.id);
       const target='audit-step-'+encodeURIComponent(key);
       const elapsed=Number.isFinite(item.started)&&Number.isFinite(item.finished)?esc(duration(Math.max(0,item.finished-item.started))):state==='running'&&Number.isFinite(item.started)?`<span data-activity-started="${esc(item.started)}">${esc(duration(Date.now()/1000-item.started))}</span>`:'—';
-      const label=item.kind==='model'&&state==='completed'?'Đã nhận phản hồi':investigationLabel(state);
+      const label=item.kind==='model'&&state==='completed'?'Đã nhận phản hồi':['v3_plan','v3_round'].includes(item.kind)&&state==='completed'?'Đã ghi nhận':investigationLabel(state);
       const tone=['error','failed'].includes(state)?'failed':state==='running'?'running':state==='completed'?'completed':'';
       const detail=activityDetailHTML(item,index);
       return `<tr class="audit-step-row"><td>${index+1}</td><td><button type="button" class="audit-step-toggle" data-audit-step="${esc(key)}" aria-expanded="false" aria-controls="${esc(target)}">${esc(activityTitle(item))}</button></td><td><span class="status ${tone}">${esc(label)}</span></td><td class="audit-time">${Number.isFinite(item.started)?esc(date(item.started)):'—'}</td><td class="audit-time">${elapsed}</td></tr><tr class="audit-step-detail" id="${esc(target)}" hidden><td colspan="5">${detail}</td></tr>`;

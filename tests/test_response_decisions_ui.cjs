@@ -51,7 +51,7 @@ const scope = {
     throw Error('Unexpected API: '+url);
   },
 };
-vm.runInNewContext(source+'\nthis.responsePlans=responsePlans;this.planHTML=planHTML;this.selection=selection;this.setPlanChoice=setPlanChoice;this.wirePlans=wirePlans;',scope);
+vm.runInNewContext(source+'\nthis.responsePlans=responsePlans;this.responsePlaybooks=responsePlaybooks;this.planHTML=planHTML;this.selection=selection;this.setPlanChoice=setPlanChoice;this.wirePlans=wirePlans;',scope);
 scope.responsePlans[alertId]=clone(saved);
 
 // Missing or invalid citations are never displayed or submitted for decision.
@@ -69,48 +69,71 @@ assert.match(noSources,/Chưa có đề xuất có nguồn hợp lệ/);
 assert.doesNotMatch(noSources,/Thiếu tài liệu|data-plan-save|data-plan-exec/);
 assert.equal(saved.actions[4].status,'rejected'); // Historical record is not changed.
 
-const button = dataset => ({dataset, disabled:false, closest:()=>({dataset:{planBox:alertId}})});
-const confirm=button({planConfirm:'A1'}),remove=button({planRemove:'A2'}),
-      removeRejected=button({planRemove:'A3'}),restore=button({planRestore:alertId}),
-      record=button({planSave:alertId}),simulate=button({planExec:alertId});
-const controls={
-  '[data-plan-confirm]':[confirm], '[data-plan-remove]':[remove,removeRejected],
-  '[data-plan-restore]':[restore], '[data-plan-save]':[record], '[data-plan-exec]':[simulate],
-};
+const control=dataset=>({dataset,disabled:false,checked:false,closest:()=>({dataset:{planBox:alertId}})});
+const first=control({planCheck:'A1'}),second=control({planCheck:'A2'}),blocked=control({planCheck:'A3'}),
+      record=control({planSave:alertId}),simulate=control({planExec:alertId});
+const controls={'[data-plan-check]':[first,second,blocked],'[data-plan-save]':[record],'[data-plan-exec]':[simulate]};
 scope.wirePlans({querySelectorAll:selector=>controls[selector]||[]});
-
+assert.match(initial,/type="checkbox"/);
+assert.doesNotMatch(initial,/data-plan-confirm|data-plan-remove/);
+assert.match(initial,/data-plan-check="A3"[^>]*disabled/);
+const change=(input,checked)=>{input.checked=checked;input.onchange();};
 (async()=>{
-  confirm.onclick();remove.onclick();
-  assert.deepEqual(clone(scope.selection(alertId)), {approve:['A1'],decline:['A2']});
-  assert.equal(calls.length,0); // Staging choices is not a server decision.
-  assert.doesNotMatch(scope.planHTML(alertId),/Bước cần loại/);
-  assert.match(scope.planHTML(alertId),/Đã chọn xóa 1 đề xuất/);
-  restore.onclick();
-  assert.match(scope.planHTML(alertId),/Bước cần loại/);
-  assert.deepEqual(clone(scope.selection(alertId)), {approve:['A1'],decline:[]});
-  remove.onclick();
+  change(first,true);
+  assert.deepEqual(clone(scope.selection(alertId)),{approve:['A1'],decline:[]});
+  change(first,false);
+  assert.deepEqual(clone(scope.selection(alertId)),{approve:[],decline:[]});
+  assert.match(scope.planHTML(alertId),/data-plan-check="A1"/); // unchecking never hides the row
+  change(blocked,true);
+  assert.deepEqual(clone(scope.selection(alertId)),{approve:[],decline:[]});
+  change(first,true);change(second,true);
+  assert.equal(calls.length,0);
   await record.onclick();
-  assert.equal(calls.length,1);
-  assert.match(calls[0].url,/\/decision$/);
-  assert.deepEqual(JSON.parse(calls[0].options.body), {approve:['A1'],decline:['A2']});
-  assert.equal(saved.actions[3].status,'proposed'); // Unselected actions are untouched.
-  assert.doesNotMatch(scope.planHTML(alertId),/Bước cần loại/);
-  assert.match(scope.planHTML(alertId),/Bước chưa chọn/);
-  assert.match(scope.planHTML(alertId),/data-plan-exec/);
-
-  // An already blocked action can be removed without approving it. Its
-  // original status is kept in the audit, but it is hidden after recording.
-  removeRejected.onclick();
-  assert.match(scope.planHTML(alertId),/data-plan-exec="alert-test" +disabled/);
-  await record.onclick();
-  assert.equal(saved.actions[2].status,'rejected');
-  assert.deepEqual(saved.decisions[1].decline,['A3']);
-  assert.doesNotMatch(scope.planHTML(alertId),/Bước bị chặn/);
-  await simulate.onclick();
-  assert.deepEqual(calls.map(call=>call.url),[
-    '/api/response/plans/RP-test/decision', '/api/response/plans/RP-test/decision',
-    '/api/response/execute', '/api/response/history']);
-  assert.equal(saved.actions[0].status,'simulated');
+  assert.deepEqual(JSON.parse(calls[0].options.body),{approve:['A1','A2'],decline:[]});
+  assert.match(scope.planHTML(alertId),/data-plan-check="A2"[^>]*checked/);
   assert.equal(saved.actions[3].status,'proposed');
-  console.log('Response decision controls passed.');
+  change(second,false);
+  assert.deepEqual(clone(scope.selection(alertId)),{approve:[],decline:['A2']});
+  assert.match(scope.planHTML(alertId),/data-plan-check="A2"/);
+  await simulate.onclick(); // unsaved changes cannot execute
+  assert.equal(calls.length,1);
+  change(second,true); // undo unchecking an approved action
+  assert.deepEqual(clone(scope.selection(alertId)),{approve:[],decline:[]});
+  change(second,false);
+  await record.onclick();
+  assert.equal(saved.actions[1].status,'declined');
+  assert.match(scope.planHTML(alertId),/data-plan-check="A2"/); // declined action can be selected again
+  change(second,true);
+  assert.deepEqual(clone(scope.selection(alertId)),{approve:['A2'],decline:[]});
+  change(second,false);
+  assert.deepEqual(clone(scope.selection(alertId)),{approve:[],decline:[]});
+  await simulate.onclick();
+  assert.equal(saved.actions[0].status,'simulated');
+  assert.equal(saved.actions[1].status,'declined');
+  assert.equal(saved.actions[2].status,'rejected');
+  assert.equal(saved.actions[3].status,'proposed');
+  assert.match(scope.planHTML(alertId),/data-plan-check="A1"[^>]*disabled/);
+  const flowId='alert-playbook-flow',create=control({planCreate:flowId}),flowCalls=[];
+  const flowPlan=clone(saved);flowPlan.id='RP-flow';flowPlan.status='proposed';
+  flowPlan.actions[0].status='proposed';flowPlan.decisions=[];
+  scope.api=async url=>{
+    flowCalls.push(url);
+    if(url.endsWith('/playbook'))return {status:'matched',incident_id:'INV-flow',playbook_id:'PB-flow',
+      playbook_name:'Playbook thử nghiệm',playbook_source:'example.txt',playbook_text:'REFERENCE ONLY',
+      selection:{reason:'Khớp hoạt động đã ghi nhận'}};
+    if(url.endsWith('/plan')){
+      assert.match(planBox.innerHTML,/Playbook AI chọn: Playbook thử nghiệm/); // visible before plan returns
+      return clone(flowPlan);
+    }
+    throw Error('Unexpected flow endpoint '+url);
+  };
+  scope.wirePlans({querySelectorAll:s=>s==='[data-plan-create]'?[create]:[]});
+  await create.onclick();
+  assert.deepEqual(flowCalls,[`/api/alerts/${flowId}/response/playbook`,`/api/alerts/${flowId}/response/plan`]);
+  assert.equal(scope.responsePlaybooks[flowId].playbook_id,'PB-flow');
+  assert.match(scope.planHTML(flowId),/type="checkbox"/);
+  assert.doesNotMatch(scope.planHTML(flowId),/data-plan-confirm|data-plan-remove/);
+  assert.match(scope.planHTML(flowId),/>Thực hiện<\/button>/);
+  console.log('Response checkbox selection, undo, persistence and simulation checks passed.');
+  console.log('AI playbook -> response plan ordering and retained checkbox UI passed.');
 })().catch(error=>{console.error(error);process.exitCode=1});

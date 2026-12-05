@@ -56,6 +56,7 @@ def add_loop_detail(audit, detail):
             contexts.setdefault(action['call_id'], []).append(context)
     if detail.get('section') == 'activity':
         for item in detail.get('items', []):
+            item['investigation_engine'] = 'adaptive_v3'
             if item['kind'] != 'tool':
                 continue
             linked = [c for c in contexts.get(item['id'], []) if c['tool'] == item['name']]
