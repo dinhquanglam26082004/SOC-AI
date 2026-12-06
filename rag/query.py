@@ -8,11 +8,14 @@ import re
 import math
 import logging
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 from collections import Counter
 from pathlib import Path
 import chromadb
 
 from common.config import CHROMA_PATH, EMBEDDING_MODEL, CHROMA_COLLECTION_NAME
+from rag.d3fend_search_index import get_search_index, keyword_tokens, storage_revision
 
 COLLECTION_NAME = CHROMA_COLLECTION_NAME
 
@@ -21,6 +24,10 @@ _collection = None
 _embedder = None
 _embedder_error = None
 _collection_lock = threading.RLock()
+_embedder_lock = threading.RLock()
+_collection_path = None
+_collection_revision = None
+_query_vectors = ContextVar('rag_query_vectors', default=None)
 
 logger = logging.getLogger(__name__)
 
@@ -29,16 +36,26 @@ CVE_KEYWORDS = ["cve", "vulnerability", "lỗ hổng", "lo hong", "exploit", "pa
 
 
 def _get_collection():
-    global _client, _collection
+    global _client, _collection, _collection_path, _collection_revision
     # Status, browsing and retrieval share one initialization. Chroma's process
     # registry can race when separate request threads construct clients together.
     with _collection_lock:
-        if _collection is None:
-            if not (Path(CHROMA_PATH)/'chroma.sqlite3').is_file():
-                raise RuntimeError('Knowledge database is not initialized; run rag.ingest during setup')
+        if not (Path(CHROMA_PATH) / 'chroma.sqlite3').is_file():
+            raise RuntimeError('Knowledge database is not initialized; run rag.ingest during setup')
+        path = str(Path(CHROMA_PATH).resolve())
+        if _client is None or _collection_path != path:
             _client = chromadb.PersistentClient(path=CHROMA_PATH,
                 settings=chromadb.Settings(anonymized_telemetry=False))
+            _collection = None
+            _collection_path = path
+        revision = storage_revision(CHROMA_PATH, str(_collection.id)) if _collection is not None else None
+        if (_collection is None or getattr(_collection, 'name', None) != COLLECTION_NAME or
+                revision is None):
             _collection = _client.get_collection(name=COLLECTION_NAME)
+            revision = storage_revision(CHROMA_PATH, str(_collection.id))
+        # If the pinned Chroma revision cannot be read, searches stay available;
+        # the derived cache fails closed and falls back to uncached reads.
+        _collection_revision = revision
         return _collection
 
 
@@ -59,13 +76,44 @@ class _EmbedderWrapper:
 def _get_embedder():
     global _embedder, _embedder_error
     if _embedder is None:
-        try:
-            _embedder = _EmbedderWrapper()
-            _embedder_error = None
-        except Exception as exc:
-            _embedder_error = str(exc)
-            raise
+        with _embedder_lock:
+            if _embedder is None:
+                try:
+                    _embedder = _EmbedderWrapper()
+                    _embedder_error = None
+                except Exception as exc:
+                    _embedder_error = str(exc)
+                    raise
     return _embedder
+
+
+@contextmanager
+def shared_query_vectors():
+    """Reuse embeddings only within one retrieval request, never across incidents."""
+    token = _query_vectors.set({})
+    try:
+        yield
+    finally:
+        _query_vectors.reset(token)
+
+
+def _query_embedding(query):
+    cache = _query_vectors.get()
+    if cache is not None and query in cache:
+        return cache[query]
+    result = _get_embedder().encode(query)
+    if cache is not None:
+        cache[query] = result
+    return result
+
+
+def prewarm_retrieval():
+    """Prepare local embedding and derived D3FEND indexes without blocking startup."""
+    for prepare in (_get_embedder, lambda: get_search_index(_get_collection(), CHROMA_PATH)):
+        try:
+            prepare()
+        except Exception:
+            logger.warning('RAG prewarm unavailable; retrieval can retry later', exc_info=True)
 
 
 def embedding_status() -> dict:
@@ -184,7 +232,7 @@ def smart_retrieve(query: str, top_k: int | None = 5, doc_type: str = None, *, s
 
         # 4. Semantic Search bo sung
         needed = effective_top_k - len(retrieved_ids)
-        query_embedding = (embedder or _get_embedder()).encode(query)
+        query_embedding = _query_embedding(query)
 
         where_filter = None
         if doc_type:
@@ -245,16 +293,23 @@ def d3fend_related_to_attack(query: str, attack_ids: list[str], top_k: int | Non
     try:
         collection = _get_collection()
         matches = {}
-        for attack_id in ids:
-            found = collection.get(where={'type': 'd3fend'}, where_document={'$contains': attack_id},
-                                   include=['documents', 'metadatas'])
-            pattern = re.compile(r'^- MITRE ATT&CK [^\n]*?\b' + re.escape(attack_id) + r'(?=\s|\||$)', re.M)
-            for doc, meta in zip(found.get('documents', []), found.get('metadatas', [])):
-                if isinstance(meta, dict) and meta.get('d3fend_id') and pattern.search(doc or ''):
-                    matches.setdefault(meta['d3fend_id'], set()).add(attack_id)
+        index = get_search_index(collection, CHROMA_PATH)
+        if index is not None:
+            for attack_id in ids:
+                for defense_id in index['relations'].get(attack_id, []):
+                    matches.setdefault(defense_id, set()).add(attack_id)
+        else:
+            # Fail closed to the original read path if index freshness is uncertain.
+            for attack_id in ids:
+                found = collection.get(where={'type': 'd3fend'}, where_document={'$contains': attack_id},
+                                       include=['documents', 'metadatas'])
+                pattern = re.compile(r'^- MITRE ATT&CK [^\n]*?\b' + re.escape(attack_id) + r'(?=\s|\||$)', re.M)
+                for doc, meta in zip(found.get('documents', []), found.get('metadatas', [])):
+                    if isinstance(meta, dict) and meta.get('d3fend_id') and pattern.search(doc or ''):
+                        matches.setdefault(meta['d3fend_id'], set()).add(attack_id)
         if not matches:
             return empty
-        ranked = collection.query(query_embeddings=[_get_embedder().encode(query)],
+        ranked = collection.query(query_embeddings=[_query_embedding(query)],
             n_results=len(matches) if top_k is None else min(top_k, len(matches)),
             where={'$and': [{'type': 'd3fend'}, {'d3fend_id': {'$in': list(matches)}}]},
             include=['documents', 'metadatas', 'distances'])
@@ -267,15 +322,8 @@ def d3fend_related_to_attack(query: str, attack_ids: list[str], top_k: int | Non
         return empty
 
 
-_KEYWORD_STOPWORDS = frozenset('''a an and are as at be by for from how in into is it of on or
-    that the their these this those through to via was were with do does not what when where
-    incident report observed question analytical need please need hãy cho các của có được để một
-    những như này từ trong và với về việc là theo khi được do hay không đã đang'''.split())
-
-
 def _keyword_tokens(text):
-    return [word for word in re.findall(r'[^\W_]+', str(text or '').casefold(), re.UNICODE)
-            if len(word) >= 3 and not word.isdigit() and word not in _KEYWORD_STOPWORDS]
+    return keyword_tokens(text)
 
 
 def keyword_d3fend(query: str, top_k: int = 32) -> dict:
@@ -290,28 +338,32 @@ def keyword_d3fend(query: str, top_k: int = 32) -> dict:
         return empty
     try:
         collection = _get_collection()
-        entries = collection.get(where={'type': 'd3fend'}, include=['metadatas'])
-        docs = []
-        for item_id, meta in zip(entries.get('ids', []), entries.get('metadatas', [])):
-            if not isinstance(meta, dict):
-                continue
-            # Repeating the title gives it more weight, without rules per attack.
-            title = str(meta.get('title_en') or meta.get('title') or '')
-            tokens = _keyword_tokens((title + ' ') * 2 + str(meta.get('search_summary') or ''))
-            if tokens:
-                docs.append((item_id, tokens))
+        index = get_search_index(collection, CHROMA_PATH)
+        if index is not None:
+            docs = [(row['id'], row['counts'], row['length']) for row in index['rows']]
+            document_frequency = index['document_frequency']
+        else:
+            # Preserve the uncached path when no stable corpus revision exists.
+            entries = collection.get(where={'type': 'd3fend'}, include=['metadatas'])
+            docs = []
+            for item_id, meta in zip(entries.get('ids', []), entries.get('metadatas', [])):
+                if not isinstance(meta, dict):
+                    continue
+                title = str(meta.get('title_en') or meta.get('title') or '')
+                tokens = _keyword_tokens((title + ' ') * 2 + str(meta.get('search_summary') or ''))
+                if tokens:
+                    docs.append((item_id, Counter(tokens), len(tokens)))
+            document_frequency = Counter(term for _, counts, _ in docs for term in counts if term in terms)
         if not docs:
             return empty
-        avg_len = sum(len(tokens) for _, tokens in docs) / len(docs)
-        document_frequency = Counter(term for _, tokens in docs for term in set(tokens) if term in terms)
+        avg_len = sum(length for _, _, length in docs) / len(docs)
         ranked = []
-        for item_id, tokens in docs:
-            frequencies = Counter(tokens)
-            score = sum(math.log(1 + (len(docs) - document_frequency[term] + 0.5) /
-                                 (document_frequency[term] + 0.5)) *
-                        frequencies[term] * 2.2 /
-                        (frequencies[term] + 1.2 * (0.25 + 0.75 * len(tokens) / avg_len))
-                        for term in terms if frequencies[term])
+        for item_id, frequencies, length in docs:
+            score = sum(math.log(1 + (len(docs) - document_frequency.get(term, 0) + 0.5) /
+                                 (document_frequency.get(term, 0) + 0.5)) *
+                        frequencies.get(term, 0) * 2.2 /
+                        (frequencies.get(term, 0) + 1.2 * (0.25 + 0.75 * length / avg_len))
+                        for term in terms if frequencies.get(term, 0))
             if score > 0:
                 ranked.append((score, item_id))
         ranked.sort(key=lambda item: (-item[0], item[1]))

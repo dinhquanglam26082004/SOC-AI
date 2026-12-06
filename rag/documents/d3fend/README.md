@@ -37,6 +37,29 @@ Các quan hệ là kết quả suy diễn của MITRE, không chứng minh biệ
 quả hoặc phù hợp với sự cố. Tri thức không phải bằng chứng sự cố. ChromaDB lưu
 các tài liệu dạng vector và không hoạt động như một cơ sở dữ liệu đồ thị.
 
+## Phạm vi lab SOC
+
+`soc_lab_exclusions.json` liệt kê các mã được loại khỏi chỉ mục của lab theo
+phạm vi người vận hành đã chọn. Danh sách không có nghĩa các kỹ thuật này không
+hữu ích cho an ninh mạng nói chung; có thể cần dùng lại khi giám sát OT, an ninh
+vật lý hoặc có thông tin mã nguồn ứng dụng. Các tệp ontology, bản tiếng Anh và
+bản dịch gốc không bị sửa. Muốn đưa một kỹ thuật trở lại chỉ mục, bỏ mã đó khỏi
+danh sách rồi chạy lại lệnh nhập D3FEND bên dưới.
+
+## Chỉ mục tìm kiếm
+
+Khi nhập dữ liệu, hệ thống tạo `d3fend-search-index-v2.json` trong `CHROMA_PATH`
+từ các tài liệu D3FEND hiện có trong ChromaDB. Tệp này chứa chỉ mục từ khóa và
+quan hệ ATT&CK–D3FEND được rút từ tài liệu đã lập chỉ mục, không gán cứng theo
+loại tấn công. Các tài liệu gốc và vector vẫn nằm trong ChromaDB.
+
+Ứng dụng kiểm tra collection và số phiên bản đoạn metadata của Chroma trước khi dùng
+chỉ mục trong bộ nhớ. Khi kho thay đổi hoặc tệp chỉ mục thiếu/hỏng, chỉ mục sẽ
+được dựng lại từ ChromaDB; nếu không xác định được phiên bản ổn định, hệ thống
+quay về cách tìm trực tiếp. Với `RAG_PREWARM=true` (mặc định), embedding và chỉ
+mục được chuẩn bị trong nền lúc ứng dụng khởi động. Có thể đặt `RAG_PREWARM=false`
+trong `.env` để tắt nạp sẵn khi cần giảm tải lúc khởi động.
+
 Giấy phép và thông báo bản quyền: xem `MITRE-D3FEND.LICENSE`.
 
 Để bổ sung hoặc cập nhật riêng D3FEND trong collection hiện có, chạy trong môi
@@ -46,7 +69,8 @@ trường dùng cùng model embedding và đường dẫn ChromaDB của ứng d
 python -m rag.ingest --only d3fend
 ```
 
-Lệnh trên upsert theo mã D3FEND mà không xóa các loại tài liệu khác. Khi cần
+Lệnh trên upsert theo mã D3FEND và xóa các mã thuộc danh sách loại trừ khỏi
+chỉ mục, không xóa các loại tài liệu khác. Khi cần
 đổi phiên bản nguồn, phải cập nhật đường dẫn/version trong `rag/ingest.py`,
 kiểm tra giấy phép, rồi lập chỉ mục lại. Định dạng CSV của MITRE có thể thay
 đổi; trình nhập sẽ báo lỗi nếu thiếu cột hoặc có mã trùng.

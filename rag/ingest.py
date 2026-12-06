@@ -24,6 +24,7 @@ from urllib.parse import quote
 from sentence_transformers import SentenceTransformer
 
 from common.config import CHROMA_PATH, EMBEDDING_MODEL, CHROMA_COLLECTION_NAME
+from rag.d3fend_policy import excluded_ids, filter_documents, remove_excluded_from_collection
 
 DOCS_ROOT = os.path.join(os.path.dirname(__file__), "documents")
 COLLECTION_NAME = CHROMA_COLLECTION_NAME
@@ -482,13 +483,35 @@ def load_documents() -> list[dict]:
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
 
+def publish_d3fend_search_index(collection):
+    """Persist derived search indexes; the Chroma documents remain authoritative."""
+    try:
+        from rag.d3fend_search_index import write_search_index
+        count = write_search_index(collection, CHROMA_PATH)
+        print(f"D3FEND keyword and ATT&CK relation index prepared for {count} techniques.")
+    except Exception as exc:
+        # Retrieval can rebuild the index in memory or use its original read path.
+        print(f"D3FEND search index unavailable; retrieval will rebuild it: {type(exc).__name__}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Index SOC knowledge into ChromaDB.")
     parser.add_argument("--only", choices=["d3fend"], help="Upsert just the selected corpus without deleting other knowledge.")
     args = parser.parse_args(argv)
     print("Loading and chunking documents...")
+    exclusions = excluded_ids()
     docs = load_d3fend_documents() if args.only == "d3fend" else load_documents()
+    original_count = len(docs)
+    docs = filter_documents(docs, exclusions)
+    print(f"D3FEND techniques excluded for this lab: {original_count - len(docs)}")
     if not docs:
+        if args.only == 'd3fend' and exclusions:
+            client = chromadb.PersistentClient(path=CHROMA_PATH,
+                settings=chromadb.Settings(anonymized_telemetry=False))
+            collection = client.get_or_create_collection(name=COLLECTION_NAME)
+            removed = remove_excluded_from_collection(collection, exclusions)
+            print(f"Removed {removed} excluded D3FEND records from the existing index.")
+            publish_d3fend_search_index(collection)
         print(f"No documents found in {DOCS_ROOT}.")
         return
 
@@ -524,8 +547,12 @@ def main(argv=None):
             embeddings=embeddings[start:start + batch_size],
             metadatas=[d["metadata"] for d in batch],
         )
+    if args.only == 'd3fend':
+        removed = remove_excluded_from_collection(collection, exclusions)
+        print(f"Removed {removed} excluded D3FEND records from the existing index.")
     # A query makes the asynchronously built HNSW index available before this process exits.
     collection.query(query_embeddings=[embeddings[0]], n_results=1)
+    publish_d3fend_search_index(collection)
     final_count = collection.count()
     print(f"\nDone. ChromaDB collection '{COLLECTION_NAME}' now has {final_count} chunks.")
     print(f"Path: {CHROMA_PATH}")
