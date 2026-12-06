@@ -54,7 +54,7 @@ def test_rare_dns_records_are_telemetry_until_correlated():
     assert base.find("field[@name='qtype_name']").text == '^(NULL|PRIVATE|KEY)$'
     assert 'zeek_telemetry' in base.findtext('group').split(',')
     assert 'zeek_detection' not in base.findtext('group').split(',')
-    assert (alert.get('level'), alert.get('frequency'), alert.get('timeframe'), alert.get('ignore')) == ('5', '5', '60', '300')
+    assert (alert.get('level'), alert.get('frequency'), alert.get('timeframe'), alert.get('ignore')) == ('8', '5', '60', '300')
     assert alert.findtext('if_matched_sid') == '100183'
     assert {field.text for field in alert.findall('same_field')} == {
         'id.orig_h', 'id.resp_h', 'id.resp_p', 'qtype_name'
@@ -81,6 +81,27 @@ def test_rare_dns_candidates_and_correlated_alert_reach_the_right_soc_views(monk
         }
         mapped = map_wazuh_alert(event)
         assert mapped['event_kind'] == expected_kind
-        assert not ai_eligible(mapped)
+        assert ai_eligible(mapped) == (rule_id == '100181')
         if rule_id == '100181':
-            assert mapped['severity'] == 'LOW' and mapped['ai_allowed']
+            assert mapped['severity'] == 'HIGH' and mapped['ai_allowed']
+
+
+def test_level_eight_high_priority_is_limited_to_correlated_rare_dns():
+    raw = {
+        'id': 'test-severity', 'timestamp': '2026-11-18T11:00:00Z',
+        'agent': {'id': '001', 'name': 'ubuntu-agent'},
+        'manager': {'name': 'soc-manager'},
+        'location': '/opt/zeek/logs/current/dns.log',
+        'data': {'query': 'example.test', 'qtype_name': 'NULL'},
+        'rule': {'id': '100181', 'level': 8, 'description': 'Rare DNS',
+                 'groups': ['zeek', 'zeek_detection', 'zeek_dns_anomaly']},
+    }
+    assert map_wazuh_alert(raw)['severity'] == 'HIGH'
+    raw['rule']['id'] = '100184'
+    assert map_wazuh_alert(raw)['severity'] == 'MEDIUM'
+    raw['rule']['id'] = '100181'
+    raw['rule']['level'] = 7
+    assert map_wazuh_alert(raw)['severity'] == 'MEDIUM'
+    raw['rule']['level'] = 8
+    raw['location'] = '/var/log/other.log'
+    assert map_wazuh_alert(raw)['severity'] == 'MEDIUM'
