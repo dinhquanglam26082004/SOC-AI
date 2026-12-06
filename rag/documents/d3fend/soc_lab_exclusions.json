@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "scope": "soc-lab",
+  "description": "D3FEND techniques excluded from this lab's indexed knowledge; the official source files remain intact.",
+  "groups": [
+    {
+      "name": "physical_access",
+      "reason": "Physical access controls and sensors are not monitored by this lab.",
+      "ids": ["D3-PHAM", "D3-VS", "D3-PSM", "D3-MSM", "D3-ELM", "D3-PAM", "D3-EPL"]
+    },
+    {
+      "name": "physical_hardware",
+      "reason": "Physical hardening and dedicated hardware are outside this lab's scope.",
+      "ids": ["D3-RH", "D3-EMH", "D3-RFS", "D3-HBWP", "D3-PEH", "D3-BMA"]
+    },
+    {
+      "name": "operational_technology",
+      "reason": "Industrial device and process telemetry is not available in this lab.",
+      "ids": ["D3-OPM", "D3-OMM", "D3-OPR", "D3-OVAR"]
+    },
+    {
+      "name": "secure_programming",
+      "reason": "These code-level controls need application or source-code context outside this lab's present scope.",
+      "ids": ["D3-VTV", "D3-VI", "D3-RN", "D3-PV", "D3-NPC", "D3-MBSV", "D3-IRV", "D3-DLV", "D3-OLV", "D3-EHPV", "D3-PAN", "D3-DCE"]
+    }
+  ]
+}

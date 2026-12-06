@@ -206,7 +206,7 @@
   </rule>
 
   <!-- Cung agent, nguon, dich, cong va loai query; different_field khong dem so ten duy nhat. -->
-  <rule id="100181" level="5" frequency="5" timeframe="60" ignore="300">
+  <rule id="100181" level="8" frequency="5" timeframe="60" ignore="300">
     <if_matched_sid>100183</if_matched_sid>
     <same_field>id.orig_h</same_field>
     <same_field>id.resp_h</same_field>

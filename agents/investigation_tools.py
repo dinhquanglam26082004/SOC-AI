@@ -8,6 +8,7 @@ import re
 import sqlite3
 import time
 from pathlib import Path
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from common.log_index import utc_stamp
 from common.auth_events import auth_outcome
@@ -39,8 +40,12 @@ class HttpArgs(ScopeArgs):
 
 
 class DnsArgs(ScopeArgs):
-    query: str | None = Field(default=None, min_length=1, max_length=512)
-    domain_suffix: str | None = Field(default=None, min_length=3, max_length=253)
+    query: str | None = Field(default=None, min_length=1, max_length=512,
+        description='DNS name used as an anchor. Use query_mode=exact for this exact name only.')
+    domain_suffix: str | None = Field(default=None, min_length=3, max_length=253,
+        description='Chosen domain or suffix, including the domain and its subdomains; preferred for related activity.')
+    query_mode: Literal['related', 'exact'] = Field(default='related',
+        description='related searches the suffix and subdomains; exact matches only query. A parent is inferred only for names with at least four labels; otherwise supply domain_suffix explicitly.')
     qtype_name: str | None = Field(default=None, min_length=1, max_length=16)
     rcode_name: str | None = Field(default=None, min_length=1, max_length=64)
     uid: str | None = Field(default=None, min_length=1, max_length=128)
@@ -124,9 +129,9 @@ CAPABILITIES = {
     'search_auth_events': ('auth', 'Login/auth records + attempt counts (username,ip=source); PAM sessions are not attempts', 'IP is source; counts only explicit results, not PAM/aggregate alerts'),
     'search_zeek_connections': ('zeek.conn', 'Zeek conn records: endpoints, ports, state, bytes; ip=either endpoint, no port filter', 'IP matches either endpoint; no live socket inspection'),
     'search_zeek_http': ('zeek.http', 'Zeek HTTP: decoded request/response metadata, URL and status filters; no encrypted payload', 'Use host,method,status_code,uri_contains,uid; encrypted content may be absent'),
-    'search_zeek_dns': ('zeek.dns', 'Zeek DNS queries/answers; query exact, domain_suffix includes subdomains', 'Optional rcode_name,uid; retained decoded queries and answers'),
+    'search_zeek_dns': ('zeek.dns', 'Zeek DNS queries/answers; related by default, query_mode=exact for one name', 'Choose domain_suffix to include sibling subdomains; query_mode=exact matches one query. A parent inferred from a name is a lexical hint, not proven ownership'),
     'summarize_zeek_flows': ('zeek.conn', 'TCP totals for IP pair/port and <=30-min window; not peak rate or service impact', 'Observed scoped IPs; interval <=30 min; not peak rate or service impact'),
-    'summarize_dns_activity': ('zeek.dns', 'DNS counts/types/rcodes for domain + subdomains; not proof of tunneling', 'Domain plus subdomains; scoped interval; not proof of tunneling'),
+    'summarize_dns_activity': ('zeek.dns', 'DNS totals/distinct queries/types for domain+subdomains; not proof of tunneling', 'Domain plus subdomains; use for totals rather than returned samples; scoped interval; not proof of tunneling'),
     'compare_dns_baseline': ('zeek.dns', 'DNS domain+subdomain counts; equal nonoverlapping windows, earlier baseline', 'Requires since,until,baseline_since,baseline_until; earlier nonoverlapping baseline'),
     'search_file_changes': ('fim', 'FIM changes/hashes (file_path exact); no file reads or live /proc checks', 'Exact path; attribution requires who-data; not file reads or /proc checks'),
     'search_file_access': ('file_access', 'audit_watch_read: file reads (file_path exact), actor/executable if logged', 'Exact audit file name; only collected audit_watch_read records'),
@@ -423,6 +428,56 @@ def compare_dns_records(path, agent, args, timeout):
             'samples':during['samples'], 'interpretation':'Comparison of retained records only; missing data and normal variability are not ruled out.'}
 
 
+def dns_search_match(args):
+    """Separate exact-name lookups from related-name lookups using a conservative lexical suffix.
+
+    A parent inferred from four or more labels is only a lexical suffix. For
+    shorter names, keep the full query as the suffix unless the caller supplies
+    a broader domain explicitly; no public-suffix list is bundled here and a
+    suffix is not proof of domain ownership or an authoritative boundary.
+    """
+    query = (args.get('query') or '').strip().lower().rstrip('.') or None
+    suffix_value = args.get('domain_suffix')
+    suffix = suffix_value.strip().lower().rstrip('.') if suffix_value is not None else None
+    if suffix_value is not None and not suffix:
+        raise ValueError('domain_suffix is empty after normalization')
+    mode = args.get('query_mode', 'related')
+    if mode == 'exact' or not query:
+        return {'mode': mode, 'requested_query': query, 'exact_query': query,
+                'domain_suffix': suffix, 'suffix_source': 'requested' if suffix else None}
+    if suffix:
+        if query != suffix and not query.endswith('.' + suffix):
+            raise ValueError('query must belong to domain_suffix in related mode')
+        source = 'requested'
+    else:
+        labels = query.split('.')
+        if (len(labels) >= 4 and len(query) <= 253 and
+                all(re.fullmatch(r'[a-z0-9_-]{1,63}', label) for label in labels)):
+            suffix = '.'.join(labels[1:])
+            source = 'inferred_parent'
+        else:
+            suffix = query
+            source = 'full_query'
+    return {'mode': mode, 'requested_query': query, 'exact_query': None,
+            'domain_suffix': suffix, 'suffix_source': source}
+
+
+def dns_scope_interpretation(match):
+    query, suffix, source = match['requested_query'], match['domain_suffix'], match['suffix_source']
+    if match['mode'] == 'exact' and query:
+        return f'Tìm chính xác tên truy vấn {query}.'
+    if source == 'inferred_parent':
+        return (f'Từ tên {query}, tìm hậu tố {suffix} và các subdomain. '
+                'Hậu tố được suy ra từ tên; không xác nhận miền sở hữu hay cùng một hoạt động.')
+    if source == 'full_query':
+        return (f'Tìm {suffix} và các subdomain của tên này; không tự suy ra miền cha. '
+                'Có thể chỉ định domain_suffix để tìm rộng hơn.')
+    if suffix:
+        return (f'Tìm {suffix} và các subdomain theo phạm vi đã yêu cầu; '
+                'các bản ghi không mặc nhiên có cùng chủ sở hữu hay nguyên nhân.')
+    return None
+
+
 class LocalTools:
     def __init__(self, event_store, audit, incident_id, alert, seconds=15, retrieve=None,
                  allowed_tools=None):
@@ -456,7 +511,7 @@ class LocalTools:
             args['until'] = args['until'] or self.until
         for key in ('host', 'query', 'method', 'rcode_name', 'qtype_name', 'domain_suffix', 'domain'):
             if args.get(key) is not None:
-                args[key] = args[key].lower().rstrip('.') if key in {'domain', 'domain_suffix'} else args[key].lower()
+                args[key] = args[key].lower().rstrip('.') if key in {'query', 'domain', 'domain_suffix'} else args[key].lower()
         return args
 
     def scoped_ips(self):
@@ -519,6 +574,7 @@ class LocalTools:
             args.update(agent_id=self.agent,since=since,until=until)
             if name == 'search_rootkit_evidence':
                 return self.rootkit_evidence(args, min(timeout or self.seconds, self.seconds,),)
+            dns_match = dns_search_match(args) if name == 'search_zeek_dns' else None
             deadline=time.monotonic()+min(timeout or self.seconds,self.seconds)
             agent_ip_filter=False
             if name=='search_privilege_events' and args.get('ip'):
@@ -584,15 +640,21 @@ class LocalTools:
                 for arg,path in exact_fields.items():
                     if args.get(arg) is not None:
                         where.append(field(path)+'=?');params.append(args[arg])
-                if args.get('domain_suffix') is not None:
-                    suffix=args['domain_suffix'].lower().rstrip('.')
-                    q='LOWER('+field('zeek_data.query')+')'
+                suffix=dns_match['domain_suffix'] if dns_match is not None else args.get('domain_suffix')
+                if suffix is not None:
+                    suffix=suffix.lower().rstrip('.')
+                    q="RTRIM(LOWER("+field('zeek_data.query')+"),'.')"
                     where.append('('+q+'=? OR substr('+q+',-?)=?)');params.extend([suffix,len(suffix)+1,'.'+suffix])
                 if args.get('qtype_name') is not None:
                     where.append('UPPER('+field('zeek_data.qtype_name')+')=UPPER(?)');params.append(args['qtype_name'])
                 for arg in ('host','query','method','rcode_name'):
-                    if args.get(arg) is not None:
-                        where.append('LOWER('+field('zeek_data.'+arg)+')=LOWER(?)');params.append(args[arg])
+                    value=(dns_match['exact_query'] if arg=='query' and dns_match is not None else args.get(arg))
+                    if value is not None:
+                        column='LOWER('+field('zeek_data.'+arg)+')'
+                        if arg=='query':
+                            column="RTRIM("+column+",'.')"
+                            value=value.rstrip('.')
+                        where.append(column+'=LOWER(?)');params.append(value)
                 if args.get('uri_contains') is not None:
                     where.append('instr('+field('zeek_data.uri')+',?)>0');params.append(args['uri_contains'])
                 if args.get('status_code') is not None:
@@ -668,6 +730,11 @@ class LocalTools:
             elif args['ip']:
                 result['coverage'] += (' ip filters event src_ip only, not agent.ip.'
                     if name=='search_auth_events' else ' '+ip_coverage)
+            if dns_match is not None:
+                result['dns_match'] = dns_match
+                interpretation = dns_scope_interpretation(dns_match)
+                if interpretation:
+                    result['scope_interpretation'] = interpretation
             return result
         except (ValueError,TypeError) as exc:
             return self.envelope('error',error='invalid_scope_or_arguments',detail=str(exc)[:500])

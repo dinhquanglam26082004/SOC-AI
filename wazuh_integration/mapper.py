@@ -164,6 +164,11 @@ def map_wazuh_alert(raw):
         record['raw_line'] = raw.get('full_log')
         record['severity_origin'] = 'wazuh_detection_rule' if detection else 'wazuh_delivery_rule'
         if detection:
+            # The correlated rare-DNS rule is prioritized as high in SOC-AI;
+            # Wazuh level 8 on other rules retains the standard medium mapping.
+            if (rule['id'] == '100181' and level == 8 and record['log_type'] == 'dns'
+                    and 'zeek_dns_anomaly' in groups):
+                record['severity'] = 'HIGH'
             # Wazuh archives and alerts can assign different IDs to the same Zeek
             # event. Only collapse an exact sensor observation with a Zeek UID,
             # same agent, rule, event timestamp and original log line.

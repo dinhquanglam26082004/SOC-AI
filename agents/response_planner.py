@@ -167,7 +167,7 @@ def d3fend_reference_limit():
 def retrieve_d3fend_references(alert, report, playbook=None):
     """Retrieve D3FEND from the local knowledge index."""
     try:
-        from rag.query import d3fend_related_to_attack, keyword_d3fend, smart_retrieve
+        from rag.query import d3fend_related_to_attack, keyword_d3fend, shared_query_vectors, smart_retrieve
         rule = alert.get('rule') or {}
         rule_mitre = rule.get('mitre') if isinstance(rule.get('mitre'), dict) else {}
         alert_mitre = alert.get('mitre') if isinstance(alert.get('mitre'), dict) else {}
@@ -204,9 +204,10 @@ def retrieve_d3fend_references(alert, report, playbook=None):
             question = ' '.join(str(value) for value in parts if value)[:2200]
         limit = d3fend_reference_limit()
         pool = min(100, max(40, limit * 4))
-        semantic = smart_retrieve(question, top_k=pool, doc_type='d3fend', strict_corpus=True)
-        lexical = keyword_d3fend(question, top_k=pool)
-        mapped = d3fend_related_to_attack(question, attack_ids, top_k=min(50, max(20, limit * 2)))
+        with shared_query_vectors():
+            semantic = smart_retrieve(question, top_k=pool, doc_type='d3fend', strict_corpus=True)
+            lexical = keyword_d3fend(question, top_k=pool)
+            mapped = d3fend_related_to_attack(question, attack_ids, top_k=min(50, max(20, limit * 2)))
         if semantic.get('error') and not mapped.get('documents') and not lexical.get('documents'):
             logger.warning('D3FEND reference lookup unavailable')
             return []

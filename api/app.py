@@ -236,10 +236,24 @@ def create_app(db_path=None, workers=True):
         app.state.ai_slots = asyncio.Semaphore(slots)
         tasks = [asyncio.create_task(ai_worker(app)) for _ in range(slots)] if workers else []
         app.state.worker_tasks = tasks
+        async def prewarm_rag():
+            def prepare():
+                from rag.query import prewarm_retrieval
+                prewarm_retrieval()
+            try:
+                await asyncio.to_thread(prepare)
+            except Exception:
+                logger.warning('RAG prewarm failed; searches can retry', exc_info=True)
+        warm = (asyncio.create_task(prewarm_rag()) if workers and
+                os.getenv('RAG_PREWARM', 'true').lower() in {'true', '1', 'yes', 'on'} else None)
+        app.state.rag_prewarm_task = warm
         yield
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        if warm is not None:
+            warm.cancel()
+            await asyncio.gather(warm, return_exceptions=True)
 
     app = FastAPI(title='SOC-AI Wazuh Endpoint Operations', version='3.0.0', lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:8100,http://127.0.0.1:8100').split(','), allow_methods=['GET','POST','PATCH'], allow_headers=['Content-Type','X-Webhook-Token'])

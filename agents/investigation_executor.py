@@ -146,7 +146,7 @@ class TaskToolExecutor:
         if result.get("aggregate_evidence_id"):
             initial.append(result["aggregate_evidence_id"])
         observations = {key: result[key] for key in ("scope", "coverage", "truncated", "total_matched",
-                        "aggregate_evidence_id") if key in result}
+                        "aggregate_evidence_id", "scope_interpretation", "dns_match") if key in result}
         if "authentication_summary" in result:
             observations["authentication_summary"] = compact_auth_summary(result["authentication_summary"])
         if "summary" in result:

@@ -52,10 +52,73 @@ def test_dns_keeps_answers_and_exact_filters(sources):
     _,_,_,tools,add,_=sources
     add('dns',{'query':'lab.test','qtype_name':'A','rcode_name':'NOERROR','answers':['192.0.2.80']})
     add('dns',{'query':'long.lab.test','rcode_name':'NXDOMAIN'})
-    result=tools.execute('search_zeek_dns',{'query':'LAB.TEST','rcode_name':'noerror','uid':'C-lab'})
+    result=tools.execute('search_zeek_dns',{'query':'LAB.TEST','query_mode':'exact',
+        'rcode_name':'noerror','uid':'C-lab'})
     assert result['total_matched']==1
     assert result['items'][0]['dns']['answers']==['192.0.2.80']
     assert tools.execute('search_zeek_dns',{'query':'*.test'})['status']=='empty'
+
+
+def test_dns_related_search_broadens_only_the_dns_name_and_exposes_scope(sources):
+    _,audit,incident,tools,add,_=sources
+    original=add('dns',{'query':'first.zone.lab.test','qtype_name':'NULL'})
+    sibling=add('dns',{'query':'second.zone.lab.test.','qtype_name':'NULL'})
+    nested=add('dns',{'query':'nested.second.zone.lab.test','qtype_name':'NULL'})
+    add('dns',{'query':'notzone.lab.test','qtype_name':'NULL'})
+    add('dns',{'query':'other.zone.lab.test','qtype_name':'TXT'})
+    add('dns',{'query':'outside.zone.lab.test','qtype_name':'NULL'},
+        agent={'id':'002','name':'other'})
+    add('dns',{'query':'late.zone.lab.test','qtype_name':'NULL'},timestamp='2026-11-02T09:00:00Z')
+
+    args={'query':'FIRST.ZONE.LAB.TEST.','qtype_name':'null','ip':'192.0.2.7','limit':2}
+    related=tools.execute('search_zeek_dns',args)
+    assert related['status']=='truncated' and related['total_matched']==3
+    assert related['returned_count']==2
+    assert related['dns_match']['domain_suffix']=='zone.lab.test'
+    assert related['dns_match']['suffix_source']=='inferred_parent'
+    assert 'không xác nhận miền sở hữu' in related['scope_interpretation']
+    assert {item['source_record_id'] for item in audit.evidence(incident)} <= {
+        original['id'],sibling['id'],nested['id']}
+
+    exact=tools.execute('search_zeek_dns',{**args,'query_mode':'exact'})
+    assert exact['status']=='ok' and exact['total_matched']==1
+    assert exact['items'][0]['id']==original['id']
+    assert exact['dns_match']['exact_query']=='first.zone.lab.test'
+    assert 'chính xác' in exact['scope_interpretation']
+    assert tools.normalized_args('search_zeek_dns',args) != tools.normalized_args(
+        'search_zeek_dns',{**args,'query_mode':'exact'})
+
+    explicit=tools.execute('search_zeek_dns',{**args,'domain_suffix':'zone.lab.test'})
+    assert explicit['total_matched']==3 and explicit['dns_match']['suffix_source']=='requested'
+    conflict=tools.execute('search_zeek_dns',{**args,'domain_suffix':'another.lab.test'})
+    assert conflict['error']=='invalid_scope_or_arguments'
+    assert tools.execute('search_zeek_dns',{**args,'query_mode':'unknown'})['error']=='invalid_scope_or_arguments'
+
+
+def test_dns_does_not_guess_short_public_suffixes(sources):
+    _,_,_,tools,add,_=sources
+    add('dns',{'query':'tenant.github.io','qtype_name':'A'})
+    add('dns',{'query':'other.github.io','qtype_name':'A'})
+    result=tools.execute('search_zeek_dns',{'query':'tenant.github.io'})
+    assert result['total_matched']==1
+    assert result['dns_match']['domain_suffix']=='tenant.github.io'
+    assert result['dns_match']['suffix_source']=='full_query'
+    assert 'không tự suy ra miền cha' in result['scope_interpretation']
+    explicit=tools.execute('search_zeek_dns',{'query':'tenant.github.io','domain_suffix':'github.io'})
+    assert explicit['total_matched']==2
+
+
+def test_dns_scope_is_available_to_adaptive_investigation(sources):
+    from types import SimpleNamespace
+    from agents.investigation_executor import TaskToolExecutor
+    _,_,_,tools,add,_=sources
+    add('dns',{'query':'first.zone.lab.test','qtype_name':'NULL'})
+    result=tools.execute('search_zeek_dns',{'query':'first.zone.lab.test'})
+    action=SimpleNamespace(id='A1',task_id='T1',tool='search_zeek_dns',hypothesis_ids=[],
+        question='Tìm DNS liên quan?',rationale='Tìm thêm quan sát',depends_on=[])
+    outcome=TaskToolExecutor._outcome(None,action,result)
+    assert outcome['observations']['dns_match']['domain_suffix']=='zone.lab.test'
+    assert outcome['observations']['scope_interpretation']==result['scope_interpretation']
 
 
 def test_dns_aggregate_and_baseline_use_boundary_safe_suffix(sources):

@@ -260,8 +260,10 @@ def test_incremental_import_preserves_existing_documents(tmp_path, monkeypatch):
     db_path = str(tmp_path / 'db')
     client = chromadb.PersistentClient(path=db_path, settings=chromadb.Settings(anonymized_telemetry=False))
     collection = client.create_collection('test_knowledge')
-    collection.add(ids=['existing'], documents=['Existing playbook'], embeddings=[[1.0, 0.0]],
-                   metadatas=[{'type': 'playbooks'}])
+    collection.add(ids=['existing', 'd3fend_D3-PHAM'],
+                   documents=['Existing playbook', 'Previously indexed physical access'],
+                   embeddings=[[1.0, 0.0], [1.0, 0.0]],
+                   metadatas=[{'type': 'playbooks'}, {'type':'d3fend','d3fend_id':'D3-PHAM'}])
 
     class FakeEmbeddings(list):
         def tolist(self):
@@ -279,11 +281,17 @@ def test_incremental_import_preserves_existing_documents(tmp_path, monkeypatch):
     monkeypatch.setattr(ingest, 'SentenceTransformer', FakeModel)
     ingest.main(['--only', 'd3fend'])
     ingest.main(['--only', 'd3fend'])
-    assert collection.count() == 272
+    assert collection.count() == 243
     assert collection.get(ids=['existing'])['ids'] == ['existing']
+    assert collection.get(ids=['d3fend_D3-PHAM'])['ids'] == []
     assert collection.get(where={'d3fend_id': 'D3-CAA'})['ids'] == ['d3fend_D3-CAA']
     assert 'd3fend_D3-ID' in collection.get(where_document={'$contains':'Identifier Analysis'})['ids']
     assert 'd3fend_D3-ID' in collection.get(where_document={'$contains':'Phân tích định danh'})['ids']
+    from rag.d3fend_search_index import SIDECAR_NAME, storage_revision
+    sidecar = json.loads((Path(db_path) / SIDECAR_NAME).read_text(encoding='utf-8'))
+    assert sidecar['revision'] == storage_revision(db_path, str(collection.id))
+    assert 'D3-DNSTA' in sidecar['index']['relations']['T1071.004']
+    assert all(row['id'] != 'd3fend_D3-PHAM' for row in sidecar['index']['rows'])
 
 
 def test_response_receives_reference_but_cannot_use_it_as_playbook_citation(monkeypatch):
