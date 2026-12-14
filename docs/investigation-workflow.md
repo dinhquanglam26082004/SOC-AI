@@ -1,13 +1,27 @@
-# Evidence-based investigation with LangGraph
+# Evidence-based investigation workflow
 
 ## Scope
 
-`AI_WORKFLOW=langgraph` is the default. Wazuh remains the detection engine and
-assigns severity. Only records passing `is_security_alert()` can enter the AI
-queue, including eligible Zeek detections delivered through Wazuh. Ordinary
-Wazuh/Zeek logs are retained and searchable without launching the model.
+The investigation engine in use is **adaptive V3**
+(`agents/investigation_workflow_v3.py`): a single evidence loop around a shared
+board of hypotheses and questions. It does not use LangGraph.
 
-The workflow uses one local Ollama model (Qwen3:8b). No endpoint shell, arbitrary
+Engine selection has two settings:
+
+| Setting | Value in use | Meaning |
+| --- | --- | --- |
+| `AI_WORKFLOW` | `langgraph` (default) | Historical name of the investigation entry point (`InvestigationGraph`); `legacy` selects the original single-pass agent. |
+| `SOC_AI_INVESTIGATION_ENGINE` | `adaptive_v3` | Runs the V3 loop. `legacy` runs the earlier LangGraph graph, kept only for compatibility and the test suite. |
+
+Sections below titled *Workflow*, *Version 2* and *Ten local tools*, and the
+`AI_GRAPH_*` variables, describe the legacy LangGraph engine.
+
+Wazuh remains the detection engine and assigns severity. Only records passing
+`is_security_alert()` can enter the AI queue, including eligible Zeek detections
+delivered through Wazuh. Ordinary Wazuh/Zeek logs are retained and searchable
+without launching the model.
+
+The workflow uses one local Ollama model (RedSage-Qwen3-8B-DPO). No endpoint shell, arbitrary
 SQL, live process inspection, public threat-intelligence lookup or response
 execution tool is provided. Recommendations require analyst review.
 

@@ -44,7 +44,7 @@ sudo/su and original-event drill-down. Scope remains one agent and ±15 minutes.
 HTTP/DNS/FIM/sudo alerts receive dedicated tool sets; generic signature detections
 do not automatically imply FIM evidence. Report context separates guidance from
 observations and repair excludes guidance from factual citation candidates.
-See `langgraph-investigation.md` for filters, storage, limits and deployment.
+See `investigation-workflow.md` for filters, storage, limits and deployment.
 
 ## Storage, safety and compatibility
 

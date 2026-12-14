@@ -11,7 +11,7 @@ Hồ sơ bằng chứng, lịch sử tool và thông tin lượt gọi model đ�
 chọn điều tra, phân trang 20 mục. Khi khôi phục sau gián đoạn, graph giữ ID,
 bằng chứng, thời điểm bắt đầu và ngân sách lượt gọi. Nếu một lượt model bị ngắt
 mà chưa lưu phản hồi, điều tra báo lỗi rõ ràng để người dùng chủ động thử lại.
-Xem [hướng dẫn LangGraph](langgraph-investigation.md).
+Xem [hướng dẫn quy trình điều tra](investigation-workflow.md).
 
 ## Workflow legacy và báo cáo lịch sử
 

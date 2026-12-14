@@ -81,4 +81,4 @@ Post-deployment checks succeeded:
 New eligible alerts use LangGraph. Historical reports remain historical; the
 rollout does not automatically regenerate them.
 
-See [configuration and rollback](langgraph-investigation.md).
+See [configuration and rollback](investigation-workflow.md).

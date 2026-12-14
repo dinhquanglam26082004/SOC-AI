@@ -15,8 +15,12 @@ riêng; không dùng mật khẩu hoặc địa chỉ IP cố định của ngư
 
 ## Tổng quan
 
-AI điều tra cảnh báo bằng **LangGraph**, thu thập bằng chứng cục bộ rồi kiểm tra
-báo cáo có cấu trúc. Xem [workflow, cấu hình, lưu trữ và rollback](docs/langgraph-investigation.md).
+AI điều tra cảnh báo bằng engine **adaptive_v3**: một vòng lặp quanh bảng giả thuyết
+và câu hỏi dùng chung. AI lập giả thuyết, tự chọn công cụ chỉ đọc, đánh giá bằng chứng
+sau mỗi vòng và quyết định khi nào kết luận; code thực thi truy vấn, giới hạn tài nguyên
+và kiểm tra trích dẫn. Báo cáo có cấu trúc được tổng hợp từ lần đánh giá cuối. Chọn
+engine bằng `SOC_AI_INVESTIGATION_ENGINE=adaptive_v3`; engine `legacy` (LangGraph) chỉ
+còn giữ để tương thích. Xem [workflow, cấu hình, lưu trữ và rollback](docs/investigation-workflow.md).
 Log thông thường không kích hoạt AI. Kết quả thiếu bằng chứng được giữ ở trạng thái
 `inconclusive`; đề xuất phản ứng không tự thực thi.
 
