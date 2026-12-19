@@ -371,7 +371,7 @@
     /* SOC overview: compact report hierarchy */
     .soc-overview-compact{font:inherit;min-width:0;color:var(--text)}
     .soc-overview-compact>h3{font-size:14px;margin:0 0 14px;font-weight:600}
-    .soc-overview-compact .soc-overview-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px;padding:0 0 16px}
+    .soc-overview-compact .soc-overview-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;padding:0 0 16px}
     .soc-overview-kpis>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
     .soc-overview-kpis small{font-size:12px;color:var(--muted);line-height:1.45}
     .soc-overview-kpis strong,.soc-overview-kpis .soc-severity{font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
@@ -441,7 +441,7 @@
     .soc-overview-compact .soc-overview-response .response-workspace>summary,.soc-overview-compact .soc-overview-response .assessment-section>details>summary{padding:0;color:var(--text);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
     .soc-overview-compact .soc-overview-response .response-workspace[open]>summary{margin-bottom:10px}
     .soc-overview-compact .soc-report-links{margin-top:2px}
-    @container(max-width:480px){.soc-overview-compact .soc-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.soc-overview-kpis>div:last-child{grid-column:1/-1}.soc-overview-hyp-line{grid-template-columns:minmax(0,1fr) minmax(65px,32%);gap:8px}}
+    @container(max-width:480px){.soc-overview-compact .soc-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.soc-overview-hyp-line{grid-template-columns:minmax(0,1fr) minmax(65px,32%);gap:8px}}
     /* Investigation journal: explicit foregrounds avoid inherited dark text. */
     #investigation-dossier .audit-log{color:var(--text);min-width:0}
     #investigation-dossier .audit-log>summary{color:var(--text);font-size:15px;font-weight:600;cursor:pointer;padding:12px 0}
@@ -1124,7 +1124,6 @@
       const reportSeverity=r.severity||a?.severity;
       const verdict=String(r.verdict||'').toLowerCase();
       const verdictTone=['malicious','benign','inconclusive'].includes(verdict)?verdict:'unknown';
-      const quality=r.assessment_status==='partial'||r.generated_by==='workflow_budget_stop'?'Chưa đầy đủ':['complete','completed'].includes(r.assessment_status)?'Đầy đủ':r.stop_reason?'Có giới hạn':'Chưa ghi nhận';
       const stop=r.stop_reason?investigationLabel(r.stop_reason):'';
       const confidence=Number.isFinite(r.confidence)&&r.confidence>=0&&r.confidence<=1?` · Độ tin cậy ước lượng: ${Math.round(r.confidence*100)}% (chưa hiệu chuẩn)`:'';
       const section=(title,body,extra='')=>`<section class="soc-overview-block ${extra}"><h4>${title}</h4>${body}</section>`;
@@ -1144,7 +1143,6 @@
         <div class="soc-overview-kpis">
           <div><small>Kết luận</small><strong class="soc-overview-verdict ${verdictTone}"${confidence?` title="${esc(confidence.slice(3))}"`:''}>${esc(verdictName(r.verdict))}</strong></div>
           <div><small>Mức độ nghiêm trọng</small>${reportSeverity?socPlainSeverity(reportSeverity):'<strong>Chưa ghi nhận</strong>'}</div>
-          <div><small>Mức độ hoàn thiện báo cáo</small><strong>${esc(quality)}</strong>${stop?`<span class="soc-overview-stop" title="${esc(stop)}">${esc(stop)}</span>`:''}</div>
         </div>
         ${section('Tóm tắt điều tra',`<p>${r.reasoning?socText(r.reasoning):'Chưa có tóm tắt được ghi nhận.'}</p>`)}
         ${hypotheses.length?section('Giả thuyết điều tra',`<div class="soc-overview-table-wrap" role="region" aria-label="Giả thuyết điều tra" tabindex="0"><table class="soc-overview-table soc-overview-hyp-table" aria-label="Giả thuyết điều tra"><colgroup><col class="soc-overview-id"><col><col class="soc-overview-status-col"><col class="soc-overview-evidence-col"></colgroup><thead><tr><th scope="col" class="soc-overview-id">ID</th><th scope="col">Nội dung giả thuyết</th><th scope="col">Trạng thái</th><th scope="col">Bằng chứng</th></tr></thead><tbody>${hypotheses.map(h=>`<tr><td class="soc-overview-id">${esc(h.id||'—')}</td><td>${socText(hypothesisContent(h))}${hypothesisAssessment(h)?`<details class="soc-overview-assessment"><summary>Nhận định điều tra</summary><div>${socText(hypothesisAssessment(h))}</div></details>`:''}</td><td>${esc(investigationLabel(h.status))}</td><td>${socList(h.supporting).length?`<div class="soc-overview-evidence-group"><span>Ủng hộ:</span>${socEvidenceButtons(h.supporting)}</div>`:''}${socList(h.refuting).length?`<div class="soc-overview-evidence-group"><span>Phản bác:</span>${socEvidenceButtons(h.refuting)}</div>`:''}${!socList(h.supporting).length&&!socList(h.refuting).length?(socEvidenceButtons(h.evidence_ids)||'<span class="soc-muted">Chưa có</span>'):''}</td></tr>`).join('')}</tbody></table></div>`):''}
